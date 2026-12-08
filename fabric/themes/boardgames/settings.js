@@ -1,12 +1,13 @@
 // Theme settings. Copy the actual saved IDs from Loom → Copy embed.
 // Empty IDs leave a small setup link; they never create or overwrite weaves.
 export const settings = {
-  title: 'The boardgame shelf.',
-  games: 'games',
-  plays: 'plays',
+  title: "The boardgame shelf.",
+  games: "games",
+  plays: "plays",
   recentPlays: 5,
   weaves: {
-    picker: 'available-game-picker',
-    played: 'record-a-play'
-  }
+    picker: "available-game-picker",
+    played: "record-a-play",
+    expansion: "owned-expansions",
+  },
 };

@@ -195,3 +195,21 @@ For `generateEmbed()`, `basePath` is relative to the HTML source file. It suppli
 ## Contextual conditions and reference choices
 
 `filterKnots(records, filters, {context, schema})` and `select(records, config, {context, schema})` support named page values in conditions. Missing context throws. `mountWeave` and `mountWeaves` pass the supplied context through. `referenceChoices(client, field, {source, id})` in `knott/core/references.js` resolves display labels, literal filters and optional self-exclusion, returning `{value, label}` entries. The selected value is always the record ID. Filters are UI choice constraints rather than destructive data migrations or integrity rules.
+
+## Conditional field visibility (04.5)
+
+An optional `visibleWhen` list on any schema field uses the fixed-value condition syntax from Weaves. Unlike a Reference field's `filters`, it evaluates sibling fields of the knot being edited, not candidate referenced knots. No list, or an empty list, means always visible. For example:
+
+```yaml
+- name: base_game
+  label: Base game
+  type: reference
+  string: games
+  required: true
+  visibleWhen:
+    - field: expansion
+      operator: eq
+      value: true
+```
+
+The `expansion` checkbox must exist in the same schema. `knott/core/visibility.js` exports `fieldVisible(field, record, schema)` for editor-like presentation. Core validation uses it for conditional requiredness but continues validating all retained values. Conditions use the current record's data, treat missing checkboxes as false, require all rules to match, and reject circular/self/missing dependencies and contextual page values. Visibility does not remove data, restrict API reads or writes, or change page templates. Older versions do not interpret `visibleWhen`; remove/restore compatible schemas and ensure formerly conditional required fields are valid before rolling back.

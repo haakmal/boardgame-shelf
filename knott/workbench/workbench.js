@@ -1,11 +1,11 @@
-import { knott } from '../core/knott.js?v=0.6.0-rc.5';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.5';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.5';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
-import { referenceEditor } from './reference-editor.js';
+import { referenceEditor, visibilityEditor } from './reference-editor.js?v=04.5';
 import { validateConditions } from '../core/conditions.js';
-import { assertSchema } from '../core/validation.js';
+import { assertSchema } from '../core/validation.js?v=04.5';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { createAppearance } from './appearance.js';
@@ -14,7 +14,7 @@ import { recordView, fieldsTable, observeTableValues } from './records.js?v=0.6.
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.4';
+import { recordFields, fieldTypes } from './fields.js?v=04.5';
 import { createToast } from './toasts.js';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -106,7 +106,7 @@ async function switchWorkspace(next) {
   if(next==='loom'&&!loom) {
     $('loom-view').disabled=true;
     try {
-      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.4').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.5').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
       loom=await loomMount;
     } catch(error) { loomMount=null;throw error; }
     finally { $('loom-view').disabled=false; }
@@ -468,6 +468,7 @@ async function renderStructure(current,ticket) {
       else field.default=field.type==='number'?Number(value):field.type==='list'?value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):value;
       modified();
     },{type:field.type==='number'?'number':field.type==='date'?'date':['list','textarea','markdown'].includes(field.type)?'textarea':'text',hint:'Optional. Used for new knots.'}).wrapper);
+    body.append(visibilityEditor(field,structure,modified));
     const controls=el('div',null,'structure-actions');
     const up=button('',()=>{[structure.fields[index-1],structure.fields[index]]=[structure.fields[index],structure.fields[index-1]];current.openField=index-1;modified();renderEditor();},'icon-button','arrow-up'); up.title='Move field up'; up.disabled=index===0; up.setAttribute('aria-label',`Move ${field.label || field.name} up`);
     const down=button('',()=>{[structure.fields[index],structure.fields[index+1]]=[structure.fields[index+1],structure.fields[index]];current.openField=index+1;modified();renderEditor();},'icon-button','arrow-down'); down.title='Move field down'; down.disabled=index===structure.fields.length-1; down.setAttribute('aria-label',`Move ${field.label || field.name} down`);

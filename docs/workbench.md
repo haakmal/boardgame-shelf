@@ -1,6 +1,6 @@
 # Workbench
 
-**Release candidate 04.3 · 0.6.0-rc.5**
+**Knott 04.5 · 0.6.0-rc.5**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
 
@@ -34,6 +34,16 @@ Images store paths; add files to `fabric/media/` through Git. URL fields also ac
 **Presentation** sets the primary label, supporting columns and page fields. Details show all declared fields by default, with the primary label as heading. Checkbox choices use two columns when space permits. Edit `presentation.detail` in schema source for explicit ordering.
 
 Structure changes must remain valid for existing records. Removing a field keeps its stored values. Referenced records cannot be deleted until their references change.
+
+## Conditional field visibility
+
+In **Fields**, open the field you want to reveal conditionally, then expand **Visibility** and choose **Add condition**. Select another field in the same String, a comparison, and a value. All conditions must match the knot being edited. Remove all conditions to restore always-visible behaviour. The collapsed heading shows the number of configured conditions.
+
+For a Games collection, set Base game visibility to **Expansion → is → Yes**. This is independent of the Reference field's own Conditions, which can limit the dropdown to core games (Expansion → is not → Yes). A checkbox that is absent from older records is treated as unchecked for visibility conditions.
+
+Visibility updates immediately in the record form as values change. Hidden controls are disabled and omitted from keyboard navigation. Hiding a field preserves stored values and unsaved edits; it does not clear the YAML. A required field is required only when visible, but any retained value must still be valid (including references). Schema saving also checks existing knots against the rule. Conditions cannot reference the field itself, missing fields, page values, or form a circular dependency. They evaluate the actual record values, even if a controlling field is itself hidden.
+
+Visibility is an editing convenience, not an access control: table columns, Source, API data and generated pages are unaffected. To exclude a field from page presentation, use Presentation or your theme. Input Form weaves respect the same visibility rules; explicitly configured compact Input controls continue to target their selected field.
 
 ## Play history
 

@@ -1,5 +1,6 @@
 import { el, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js';
+import { fieldVisible } from '../core/visibility.js';
 import { referenceChoices } from '../core/references.js';
 let controlSequence = 0;
 const fieldHelp = {
@@ -16,6 +17,16 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
   let checkboxGroup;
+  const entries = [], groups = [];
+  function updateVisibility() {
+    for (const {field,wrapper,input} of entries) {
+      const visible = fieldVisible(field,data,schema);
+      wrapper.hidden = !visible;
+      input.disabled = !visible;
+      input.required = visible && field.required === true && field.type !== 'boolean';
+    }
+    for (const group of groups) group.hidden = Array.from(group.children).every(child => child.hidden);
+  }
   for (const field of schema.fields) {
     const wrapper = el('div', null, 'field');
     const id = `field-${++controlSequence}`;
@@ -50,8 +61,10 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       wrapper.append(label,input);
     }
     input.id = id; input.name = field.name;
+    entries.push({field,wrapper,input});
     input.addEventListener('input', () => {
       data[field.name] = fieldInputValue(field, input);
+      updateVisibility();
       onChange(field.name);
     });
     const help = field.description || fieldHelp[field.type];
@@ -65,7 +78,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     if (field.type === 'boolean') {
       if (!checkboxGroup) {
         checkboxGroup=el('div',null,'checkbox-grid');
-        form.append(checkboxGroup);
+        form.append(checkboxGroup); groups.push(checkboxGroup);
       }
       checkboxGroup.append(wrapper);
     } else {
@@ -73,5 +86,6 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       form.append(wrapper);
     }
   }
+  updateVisibility();
   return form;
 }

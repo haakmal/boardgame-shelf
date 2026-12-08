@@ -422,3 +422,31 @@ test('malformed context is isolated to its section while a valid neighbouring em
   assert.ok(message(invalid));assert.equal(button(invalid,'Add entry'),undefined);assert.equal(button(valid,'Add entry').disabled,false);
   await click(valid);const records=await store.get('plays');assert.equal(records.length,before+1);assert.equal(records.at(-1).game_id,'azul');dispose();
 });
+
+test('conditional Input fields reveal on edit, validate when visible, and retain entered values when hidden again',async()=>{
+  const {files,create}=await inputProject();
+  const schema=parse(files.get('data/schemas/games.yaml'));
+  schema.fields.push({name:'expansion',type:'boolean'},{name:'base_game',label:'Base game',type:'reference',string:'games',required:true,visibleWhen:[{field:'expansion',operator:'eq',value:true}]});
+  files.set('data/schemas/games.yaml',stringify(schema));
+  const store=create(),node=root();
+  const config={type:'form',source:'games',fields:['title','expansion','base_game'],values:{min_players:1,max_players:2,available:true}};
+  await mountWeave(node,{knott:store,writer:store,config});
+  const baseGame=control(node,'base_game'); assert.ok(baseGame); assert.equal(baseGame.disabled,true); assert.equal(baseGame.required,false);
+  await enter(node,'title','New expansion'); await enter(node,'expansion',true);
+  assert.equal(baseGame.disabled,false); assert.equal(baseGame.required,true);
+  await submit(node); assert.match(message(node),/Base game is required/);
+  await enter(node,'base_game','azul'); await enter(node,'expansion',false); assert.equal(baseGame.disabled,true);
+  await enter(node,'expansion',true); assert.equal(baseGame.value,'azul'); await enter(node,'expansion',false);
+  await submit(node); assert.match(message(node),/Draft saved/);const record=(await store.get('games')).at(-1);
+  assert.equal(record.base_game,'azul'); assert.equal(record.expansion,false);
+  const edit=root(); await mountWeave(edit,{knott:store,writer:store,config:{type:'form',mode:'update',source:'games',targetId:record.id,fields:['expansion','base_game']}});
+  assert.equal(control(edit,'base_game').disabled,true); await enter(edit,'expansion',true); assert.equal(control(edit,'base_game').value,'azul'); await submit(edit);assert.equal((await store.get('games',record.id)).base_game,'azul');
+});
+
+test('create Input skips untouched hidden fields rather than writing an empty value',async()=>{
+  const {files,create}=await inputProject(); const schema=parse(files.get('data/schemas/games.yaml'));
+  schema.fields.push({name:'expansion',type:'boolean'},{name:'base_game',type:'reference',string:'games',required:true,visibleWhen:[{field:'expansion',operator:'eq',value:true}]});
+  files.set('data/schemas/games.yaml',stringify(schema)); const store=create(),node=root();
+  await mountWeave(node,{knott:store,writer:store,config:{type:'form',source:'games',fields:['title','expansion','base_game'],values:{min_players:1,max_players:2,available:true}}});
+  await enter(node,'title','New base'); await submit(node); assert.match(message(node),/Draft saved/); assert.equal(Object.hasOwn((await store.get('games')).at(-1),'base_game'),false);
+});

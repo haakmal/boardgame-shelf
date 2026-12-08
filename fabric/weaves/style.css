@@ -109,3 +109,6 @@
 .knott-weave-toggle input { margin-top: 0; }
 .knott-weave-input-toggle .knott-weave-actions:not(:has(> :not([hidden]))) { display: none; }
 @media (max-width: 360px) { .knott-weave-checkboxes { grid-template-columns: 1fr; } }
+
+/* Conditional Input fields, including empty checkbox groups. */
+.knott-weave-field[hidden], .knott-weave-checkboxes[hidden] { display: none !important; }

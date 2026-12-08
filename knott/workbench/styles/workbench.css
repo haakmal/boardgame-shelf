@@ -218,3 +218,8 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:v
 #knott-version { flex:none; white-space:nowrap; }
 .reference-editor { display:flex; flex-direction:column; gap:var(--space-3); }
 .reference-editor h3 { margin:0; font-size:13px; }
+
+.visibility-editor { border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); }
+.visibility-editor>summary { cursor:pointer; font-weight:500; }
+.visibility-body { display:flex; flex-direction:column; gap:var(--space-3); margin-top:var(--space-3); }
+.visibility-body p { margin:0; }

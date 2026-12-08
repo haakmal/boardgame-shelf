@@ -1,11 +1,12 @@
 /** Schema-driven Input controls. Writes are browser drafts, never Git requests. */
-import { assertRecords } from '../../knott/core/validation.js';
+import { fieldVisible } from '../../knott/core/visibility.js';
+import { assertRecords } from '../../knott/core/validation.js?v=04.5';
 import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js';
 import { sameData } from '../../knott/core/layout.js';
 import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
-import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.5';
 
-export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5';
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=04.5';
 
 const copy = value => structuredClone(value);
 let sequence = 0;
@@ -22,7 +23,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   const control = inputControl(config), mode = inputMode(config), compact = control !== 'form';
   let alive = true, busy = false, completed = false, client, schema, baseline, activeId = '', loadTicket = 0, storageReady = false;
   let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe;
-  let controls = new Map(), touched = new Set(), fieldListeners = [];
+  let controls = new Map(), touched = new Set(), fieldListeners = [], groups = [];
   const listeners = [];
   const current = () => alive && isCurrent();
   function cleanup() { alive = false; loadTicket++; syncTicket++; unsubscribe?.(); fieldListeners.splice(0).forEach(dispose => dispose()); listeners.splice(0).forEach(dispose => dispose()); }
@@ -64,9 +65,26 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   form.append(targetArea, fieldsArea, actions);
   root.replaceChildren(title, note, form, status);
 
+  function draftValues(data = baseline || {}) {
+    const draft = {...data};
+    for (const [name, {field,node}] of controls) {
+      if (touched.has(name)) draft[name] = fieldInputValue(field,node);
+    }
+    return draft;
+  }
+  function updateVisibility(data = baseline || {}) {
+    if (control !== 'form') return;
+    const draft = draftValues(data);
+    for (const {field,node,row} of controls.values()) {
+      row.hidden = !fieldVisible(field,draft,schema);
+      node.required = !row.hidden && field.required === true && field.type !== 'boolean';
+      node.disabled = row.hidden || busy || completed || !schema || !baseline;
+    }
+    for (const group of groups) group.hidden = Array.from(group.children).every(row => row.hidden);
+  }
   function setBusy(value) {
     busy = value;
-    for (const {node} of controls.values()) node.disabled = busy || completed || !schema || !baseline;
+    for (const {node,row} of controls.values()) node.disabled = !!row.hidden || busy || completed || !schema || !baseline;
     for (const node of targetArea.querySelectorAll('select')) node.disabled = busy;
     submit.disabled = busy || completed || !schema || !baseline;
     fresh.disabled = busy; reload.disabled = busy; refreshChoices.disabled = busy || completed;
@@ -82,7 +100,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   function dirty() { return touched.size > 0; }
   function clearFields() {
     fieldListeners.splice(0).forEach(dispose => dispose());
-    controls = new Map(); touched = new Set(); valueOutput = null; fieldsArea.replaceChildren();
+    controls = new Map(); touched = new Set(); groups = []; valueOutput = null; fieldsArea.replaceChildren();
   }
   function fillChoices(node, options, value, {emptyLabel = 'Choose…', missingLabel = 'missing'} = {}) {
     const empty = make('option', emptyLabel); empty.value = ''; const items = [empty];
@@ -116,6 +134,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         node.value = fieldInputText(field, record[name]);
       }
     }
+    updateVisibility(record);
     if (valueOutput) {
       const value = numericValue(inputField(config, schema), record);
       valueOutput.textContent = value === undefined ? '—' : String(value);
@@ -176,11 +195,11 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         const text = make('p', help); text.id = `${id}-help`; node.setAttribute('aria-describedby', text.id); hint.append(toggle, text); head.append(hint);
       }
       row.append(head); if (field.type !== 'boolean') row.append(node);
-      const change = () => { if (!busy && !completed) touched.add(field.name); };
+      const change = () => { if (!busy && !completed) { touched.add(field.name); updateVisibility(); } };
       listen(node, 'input', change, true);
       listen(node, 'change', event => { change(); if (control === 'toggle') return submitInput(event); }, true);
-      controls.set(field.name, {field, node});
-      if (field.type === 'boolean') { if (!booleans) { booleans = make('div', undefined, 'knott-weave-checkboxes'); fieldsArea.append(booleans); } booleans.append(row); }
+      controls.set(field.name, {field, node, row});
+      if (field.type === 'boolean') { if (!booleans) { booleans = make('div', undefined, 'knott-weave-checkboxes'); fieldsArea.append(booleans); groups.push(booleans); } booleans.append(row); }
       else { booleans = null; fieldsArea.append(row); }
     }
   }
@@ -203,6 +222,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       baseline = nextBaseline; activeId = mode === 'update' ? id : '';
       simulated = null;
       completed = false; fresh.hidden = true;
+      updateVisibility();
       showChoicesAction();
       reload.hidden = compact || mode !== 'update';
       status.textContent = compact && preview ? 'Preview only; no draft is saved.' : control === 'form' && schema.fields.some(field => field.required && (config.fields || schema.fields.map(item => item.name)).includes(field.name)) ? '* Required fields' : '';
@@ -224,7 +244,8 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       storageCheck();
       const nextSchema = await client.schema(config.source); validate(config, nextSchema);
       const values = mode === 'create' ? resolveInputValues(config, nextSchema, suppliedContext) : {}, expected = {};
-      for (const [name, {field, node}] of controls) {
+      for (const [name, {field, node, row}] of controls) {
+        if (row.hidden && !touched.has(name)) continue;
         const value = fieldInputValue(field, node);
         if (mode === 'create' || (touched.has(name) && !sameData(value, baseline[name]))) {
           values[name] = value; expected[name] = copy(baseline[name]);

@@ -1,8 +1,8 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.4';
-import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.5';
+import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.5';
 
 import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js';
 export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';

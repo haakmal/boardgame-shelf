@@ -1,7 +1,7 @@
 // The publisher rebases this module's script src; its own imports stay stable.
 import { createKnott } from '../../knott/core/knott.js';
-import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=04.4';
-import { pageKnotContext } from '../../knott/core/routes.js?v=04.4';
+import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=04.5';
+import { pageKnotContext } from '../../knott/core/routes.js?v=04.5';
 
 // Configurations and read-only weaves use published files. Input forms share a
 // separate draft client, created only when a form needs it. Its default project

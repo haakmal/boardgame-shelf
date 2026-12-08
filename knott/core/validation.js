@@ -1,3 +1,4 @@
+import { assertVisibility, fieldVisible } from './visibility.js';
 import { validateConditions } from './conditions.js';
 import { validateData } from './yaml.js';
 import { resolveContentURL } from './content.js';
@@ -33,6 +34,7 @@ export function assertSchema(schema) {
     if (Object.hasOwn(field, 'default')) assertField(field, field.default, { defaults: true });
   }
   for (const field of schema.fields) if (field.lessThanOrEqualTo && !seen.has(field.lessThanOrEqualTo)) throw new Error(`${field.name}: comparison field does not exist.`);
+  assertVisibility(schema);
   if (schema.presentation !== undefined) {
     if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
     const { primary, secondary, detail } = schema.presentation;
@@ -59,9 +61,9 @@ export function assertSchema(schema) {
   return schema;
 }
 
-export function assertField(field, value, { defaults = false } = {}) {
+export function assertField(field, value, { defaults = false, required = field.required } = {}) {
   const label = field.label || field.name;
-  if (!present(value)) { if (field.required && !defaults) throw new Error(`${label} is required.`); return; }
+  if (!present(value)) { if (required && !defaults) throw new Error(`${label} is required.`); return; }
   switch (field.type) {
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${label} must be a number.`);
@@ -96,7 +98,7 @@ export async function assertRecords(records, schema, getReference) {
     seen.add(record.id);
     isEntryOnly(record);
     for (const field of schema.fields) {
-      const value = record[field.name]; assertField(field, value);
+      const value = record[field.name]; assertField(field, value, {required: field.required && fieldVisible(field, record, schema)});
       if (field.type === 'reference' && present(value)) {
         if (!referenceCache.has(field.string)) referenceCache.set(field.string, await getReference(field.string));
         if (!referenceCache.get(field.string).some(knot => knot.id === value)) throw new Error(`${field.label || field.name}: the referenced knot ${value} does not exist.`);

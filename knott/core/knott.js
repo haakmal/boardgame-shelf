@@ -1,6 +1,6 @@
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import { parse, stringify, validateData } from './yaml.js';
-import { assertSchema, assertRecords, isObject, validKey } from './validation.js';
+import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.5';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
 import { fieldDefaults } from './field-values.js';

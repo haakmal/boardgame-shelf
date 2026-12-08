@@ -1,5 +1,5 @@
 /** Shared Input configuration and explicit page values. No DOM or data writes. */
-import { assertField, assertSchema, validKey } from '../../knott/core/validation.js';
+import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=04.5';
 import { fieldDefaults } from '../../knott/core/field-values.js';
 import { validateData } from '../../knott/core/yaml.js';
 
@@ -78,10 +78,10 @@ export function validateInputWeave(config, schema) {
       if (!field) throw new Error(`Input field not found: ${name}.`);
       const kind = binding(value);
       if (kind === 'today' && field.type !== 'date') throw new Error(`${field.label || name}: Today needs a date field.`);
-      if (!kind) assertField(field, value);
+      if (!kind) assertField(field, value, {required: field.required && !field.visibleWhen?.length});
     }
     for (const field of fields.values()) {
-      if (!field.required || selected.has(field.name) || Object.hasOwn(config.values || {}, field.name)) continue;
+      if (!field.required || field.visibleWhen?.length || selected.has(field.name) || Object.hasOwn(config.values || {}, field.name)) continue;
       try { assertField(field, field.default); }
       catch { throw new Error(`${buttonCreate ? 'Supply' : 'Include'} ${field.label || field.name}: it is required and has no valid default.`); }
     }
@@ -104,7 +104,8 @@ export function resolveInputValues(config, schema, context = {}, {now = new Date
       if (!Number.isFinite(now.getTime())) throw new Error('Today requires a valid local date.');
       resolved = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
-    assertField(schema.fields.find(field => field.name === name), resolved);
+    const field = schema.fields.find(field => field.name === name);
+    assertField(field, resolved, {required: field.required && !field.visibleWhen?.length});
     result[name] = structuredClone(resolved);
   }
   return result;

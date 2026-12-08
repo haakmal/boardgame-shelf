@@ -175,3 +175,24 @@ test('reference dropdown filters expansions and excludes current knot without er
  const form=await recordFields({fields:[field]},data,client,()=>{},{source:'games'});
  const select=form.querySelector('select');assert.deepEqual(select.querySelectorAll('option').map(x=>x.value),['','exp','base']);assert.equal(select.value,'exp');assert.equal(data.base_game,'exp');
 });
+
+test('conditional fields update immediately, retain input, and remove hidden controls from keyboard navigation', async t => {
+  installDocument(t);
+  const schema = {fields:[
+    {name:'expansion',type:'boolean'},
+    {name:'base_game',type:'reference',string:'games',required:true,visibleWhen:[{field:'expansion',operator:'eq',value:true}]},
+    {name:'other',type:'boolean',visibleWhen:[{field:'expansion',operator:'eq',value:true}]}
+  ]};
+  const data={id:'exp',base_game:'base'}, changes=[];
+  const client={get:async()=>[{id:'base',title:'Core'}],schema:async()=>({fields:[{name:'title',type:'text'}]})};
+  const form=await recordFields(schema,data,client,name=>changes.push(name),{source:'games'});
+  const [expansion,base,other]=controls(form);
+  assert.equal(base.parentElement.hidden,true); assert.equal(base.disabled,true); assert.equal(base.required,false);
+  assert.equal(other.disabled,true); assert.equal(data.base_game,'base');
+  expansion.checked=true; await expansion.fire('input');
+  assert.equal(base.parentElement.hidden,false); assert.equal(base.disabled,false); assert.equal(base.required,true);
+  assert.equal(base.value,'base'); assert.equal(other.disabled,false);
+  base.value=''; await base.fire('input'); expansion.checked=false; await expansion.fire('input');
+  assert.equal(data.base_game,''); assert.equal(base.disabled,true); assert.equal(form.querySelectorAll('.checkbox-grid').at(-1).hidden,true);
+  expansion.checked=true; await expansion.fire('input'); assert.equal(base.value,''); assert.deepEqual(changes,['expansion','base_game','expansion','expansion']);
+});

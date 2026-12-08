@@ -29,6 +29,9 @@ Changing Type preserves the name, String, conditions, selected knots, result lab
 
 ## Input forms
 
+Input **Form** controls honour the field schema's optional visibility conditions. Conditions evaluate the current knot, including fixed/default/page-supplied values and unsaved form changes. Hidden fields retain previously stored values and edits; untouched hidden fields are not submitted as blank values. A conditional required field may be omitted from a configured form, but saving is refused if the resulting record makes it visible and its required value is missing. Include controlling fields or supply their values when configuring a restricted form. Explicit compact controls (Button, Number, Text area, Toggle) retain their configured behaviour; visibility is not a permission rule.
+
+
 Choose **Type → Input**, select its String, then choose a **Control**. The saved YAML keeps `type: form`; an omitted `control` means Form. Existing forms and embeds continue to work.
 
 | Control | Use | Saves on the website |

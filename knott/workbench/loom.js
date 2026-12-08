@@ -2,12 +2,12 @@ import { referenceChoices } from '../core/references.js';
 import { toggle } from './forms.js';
 import { conditionContextKeys } from '../core/conditions.js';
 import { stringify } from '../core/yaml.js';
-import { assertField } from '../core/validation.js';
+import { assertField } from '../core/validation.js?v=04.5';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.4';
-import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.5';
+import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.5';
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
@@ -109,7 +109,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const needsRecords = () => (usesSelection() && selectionMode === 'selected') || (current?.type === 'form' && inputMode(current) === 'update');
   const waitingForRecords = () => needsRecords() && recordsLoading;
   const requiredInput = item => {
-    if (!item.required || Object.hasOwn(current.values || {}, item.name)) return false;
+    if (!item.required || item.visibleWhen?.length || Object.hasOwn(current.values || {}, item.name)) return false;
     try { assertField(item, item.default); return false; }
     catch { return true; }
   };
