@@ -1,0 +1,5 @@
+/* Index: a simple, quiet list. */
+body { max-width: 44rem; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 650; letter-spacing: -.045em; }
+.knot-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.knot-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); }

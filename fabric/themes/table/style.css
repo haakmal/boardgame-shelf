@@ -1,0 +1,9 @@
+/* Table: compare the same records as structured data. */
+body { max-width: 75rem; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 650; letter-spacing: -.035em; }
+.table-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9rem; }
+th, td { padding: .8rem 1rem; vertical-align: top; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 7rem; }
+thead th { font-size: .8rem; color: var(--muted); background: var(--surface); }
+tbody th { font-weight: 600; }
+tr + tr > *, tbody tr:first-child > * { border-top: 1px solid var(--line); }

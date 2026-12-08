@@ -1,0 +1,486 @@
+// Actual theme controller + Knott/Input integration with test-owned data and DOM.
+// These tests do not establish browser layout or fetch external cover images.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createKnott} from '../core/knott.js?v=0.6.0-rc.5';
+import {parse, stringify} from '../core/yaml.js';
+import {mountBoardgames} from '../../fabric/themes/boardgames/app.js';
+import {boardgameDocument} from './boardgames-dom.js';
+
+const base = new URL('https://boardgames.test/renamed-fork/');
+const fixture = new URL('./fixtures/project/', import.meta.url);
+const options = {title: 'Test shelf.', games: 'games', plays: 'plays', recentPlays: 5, weaves: {picker: 'test-picker', played: 'test-played'}};
+const games = [
+  {id: 'azul', slug: 'blue-tiles', title: 'Azul', min_players: 2, max_players: 4, categories: ['Abstract', 'Strategy'], available: true, image: 'https://covers.test/azul.jpg', notes: '<script>not markup</script>'},
+  {id: 'root', title: 'Root', min_players: 2, max_players: 4, categories: ['Strategy'], available: false, image: 'javascript:alert(1)', notes: ''},
+  {id: 'solo', title: 'Solo', min_players: 1, max_players: 1, categories: ['Solo'], available: true, notes: ''},
+  {id: 'spare', entryOnly: true, title: 'Spare', min_players: 2, max_players: 4, categories: ['Strategy'], available: true, image: 'fabric/media/missing.jpg', notes: ''},
+  {id: 'unknown', title: 'Unknown range', max_players: 4, categories: ['Strategy'], available: true, notes: ''}
+];
+const plays = [
+  {id: 'one', game_id: 'azul', date: '2000-01-01'},
+  {id: 'two', game_id: 'root', date: '2000-01-02'},
+  {id: 'three', game_id: 'azul', date: '2000-01-03'}
+];
+const weaves = [
+  {id: 'test-picker', name: 'Pick from saved rules', type: 'randomiser', source: 'games', display: 'title', selectedIds: ['azul', 'root'], filters: [{field: 'available', operator: 'eq', value: true}], buttonLabel: 'Choose tonight'},
+  {id: 'test-played', name: 'Record a play', type: 'form', source: 'plays', control: 'button', mode: 'create', buttonLabel: 'Played', values: {game_id: {context: 'gameId'}, date: {preset: 'today'}}},
+  {id: 'test-total', name: 'Recorded plays', type: 'counter', source: 'plays'}
+];
+
+async function project() {
+  const names = ['knott.yaml', 'data/schemas/games.yaml', 'data/schemas/plays.yaml'];
+  const files = new Map(await Promise.all(names.map(async name => [name, await readFile(new URL(name, fixture), 'utf8')])));
+  const manifest = parse(files.get('knott.yaml'));
+  manifest.strings.games.publish = {enabled: true, path: 'library'};
+  files.set('knott.yaml', stringify(manifest));
+  files.set('data/strings/games.yaml', stringify(games)); files.set('data/strings/plays.yaml', stringify(plays));
+  files.set('fabric/weaves/saved.yaml', stringify(weaves));
+  const values = new Map();
+  const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)};
+  const fetcher = async url => {
+    const path = new URL(url).pathname.slice(base.pathname.length), value = files.get(path);
+    return {ok: value !== undefined, status: value === undefined ? 404 : 200, text: async () => value ?? ''};
+  };
+  const create = (extra = {}) => createKnott({base, storage, fetcher, ...extra});
+  const store = create(); let subscriptions = 0;
+  const client = {...store, subscribe(...args) { subscriptions++; const off = store.subscribe(...args); return () => { subscriptions--; off(); }; }};
+  return {files, storage, create, client, subscriptions: () => subscriptions};
+}
+
+async function mount(t, {page = 'catalog', built = false, path, settings = options, extraWeave, prepare, prepareDocument} = {}) {
+  const state = await project(); await prepare?.(state);
+  const {doc, hooks} = boardgameDocument({page, built, extraWeave});
+  prepareDocument?.(doc, hooks);
+  const location = {href: new URL(path || 'fabric/themes/boardgames/', base).href};
+  const dispose = await mountBoardgames({document: doc, location, base, client: state.client, options: structuredClone(settings), storage: state.storage});
+  t.after(dispose);
+  return {...state, doc, hooks, dispose};
+}
+async function until(predicate) {
+  for (let i = 0; i < 100; i++) { if (predicate()) return; await new Promise(resolve => setImmediate(resolve)); }
+  assert.fail('Theme state did not settle.');
+}
+const button = (node, label) => node.querySelectorAll('button').find(item => item.textContent === label);
+const shelfNames = hooks => hooks.collection.querySelectorAll('.bg-card-title').map(node => node.textContent);
+const tableNames = hooks => hooks.collection.querySelector('tbody').querySelectorAll('tr').map(row => row.children[0].textContent);
+const logButton = (hooks, title) => hooks.collection.querySelectorAll('button').find(node => node.getAttribute('aria-label') === `Log a play of ${title}`);
+async function change(hooks, name, value, event = 'input') {
+  if (name === 'neglected') hooks[name].checked = value; else hooks[name].value = value;
+  await hooks[name].fire(event);
+}
+
+test('appearance mounts on catalogue and game pages without writing content or replacing a Played input', async t => {
+  for (const page of ['catalog', 'detail']) {
+    const state = await mount(t, {page, path: page === 'detail' ? 'fabric/themes/boardgames/knot.html?game=azul' : '',
+      prepareDocument(doc, hooks) {
+        const heading = doc.createElement('header'); heading.className = 'bg-heading';
+        const workbench = doc.createElement('a'); workbench.setAttribute('data-bg-workbench', '');
+        workbench.setAttribute('href', 'knott/'); workbench.textContent = 'Workbench';
+        heading.append(hooks.title, workbench); hooks.page.prepend(heading);
+      }
+    });
+    const {doc, hooks, client, storage} = state;
+    if (page === 'catalog') await logButton(hooks, 'Azul').fire('click');
+    await until(() => !!button(hooks.played, 'Played'));
+    const input = button(hooks.played, 'Played'), menu = doc.querySelector('[data-bg-appearance]');
+    const total = page === 'catalog' ? shelfNames(hooks) : hooks.stats.textContent;
+    assert.ok(menu); menu.open = true;
+    await menu.querySelector('[data-bg-mode="light"]').fire('click');
+    assert.equal(doc.documentElement.getAttribute('data-bg-mode'), 'light');
+    assert.equal(storage.getItem(`knott:boardgames:appearance:${base.href}`), 'light');
+    assert.equal(menu.open, false);
+    assert.equal(button(hooks.played, 'Played'), input, 'Appearance leaves the mounted Input intact.');
+    assert.deepEqual(page === 'catalog' ? shelfNames(hooks) : hooks.stats.textContent, total);
+    assert.equal(client.changes().length, 0, 'A colour preference does not stage content.');
+    state.dispose();
+    assert.equal(doc.querySelector('[data-bg-appearance]'), null);
+  }
+});
+
+test('shelf and table retain the same live filters, accessible headings and project-relative routes', async t => {
+  const {hooks, doc, client} = await mount(t, {built: true, path: 'library/'});
+  assert.equal(hooks.status.textContent, '');
+  assert.deepEqual(shelfNames(hooks), ['Azul', 'Root', 'Solo', 'Spare', 'Unknown range']);
+  assert.equal(hooks.catalog.hidden, false); assert.equal(hooks.static.hidden, true);
+  const face = hooks.collection.querySelector('.bg-card-link');
+  assert.equal(face.href, '/renamed-fork/library/blue-tiles/');
+  assert.equal(hooks.collection.querySelectorAll('.bg-card-link')[3].tagName, 'DIV', 'Entry only is not linked.');
+  await change(hooks, 'players', '3'); await change(hooks, 'category', 'Strategy', 'change');
+  assert.deepEqual(shelfNames(hooks), ['Azul', 'Root', 'Spare']);
+  await doc.querySelector('[data-bg-view="table"]').fire('click');
+  assert.deepEqual(tableNames(hooks), ['Azul', 'Root', 'Spare']);
+  assert.deepEqual(hooks.collection.querySelector('thead').querySelectorAll('th').map(node => node.textContent), ['Game', 'Players', 'Type', 'Plays', 'Last played', 'Status', 'Play']);
+  assert.ok(hooks.collection.querySelector('thead').querySelectorAll('th').every(node => node.scope === 'col'));
+  assert.equal(hooks.collection.querySelector('.bg-table-wrap').tabIndex, 0);
+  assert.match(hooks.collection.querySelector('.bg-table-wrap').getAttribute('aria-label'), /scroll horizontally/);
+  await change(hooks, 'search', 'azu'); assert.deepEqual(tableNames(hooks), ['Azul']);
+  await doc.querySelector('[data-bg-view="shelf"]').fire('click'); assert.deepEqual(shelfNames(hooks), ['Azul']);
+  assert.equal(doc.querySelector('[data-bg-view="shelf"]').getAttribute('aria-pressed'), 'true');
+  await change(hooks, 'players', '2.5'); assert.match(hooks.collection.textContent, /No games match/);
+  assert.equal(hooks.pick.disabled, true); assert.equal(client.changes().length, 0);
+});
+
+test('source links use the game ID preview while published links use clean slugs and Entry only stays plain', async t => {
+  const {hooks, doc} = await mount(t);
+  const links = hooks.collection.querySelectorAll('.bg-card-link');
+  assert.equal(links[0].href, 'https://boardgames.test/renamed-fork/fabric/themes/boardgames/knot.html?game=azul');
+  assert.equal(links[3].tagName, 'DIV');
+  assert.equal(links[3].href, undefined);
+  assert.equal(doc.title, 'Test shelf.');
+  assert.equal(hooks.home.href, new URL('fabric/themes/boardgames/', base).href);
+  const home = await mount(t, {path: 'index.html'});
+  assert.equal(home.hooks.home.href, base.href, 'The source homepage keeps its own project-root Home link.');
+});
+
+test('source title is readable before data resolves and when the catalogue cannot load', async t => {
+  const state = await project(), {doc, hooks} = boardgameDocument();
+  doc.title = '<!--knott:title-->Old shelf<!--/knott:title-->';
+  let rejectConfig;
+  const config = new Promise((resolve, reject) => { rejectConfig = reject; });
+  const loading = mountBoardgames({document: doc, location: {href: base.href}, base,
+    client: {...state.client, config: () => config}, options, storage: state.storage});
+  assert.equal(doc.title, 'Test shelf.');
+  rejectConfig(new Error('Fixture loading failure'));
+  const dispose = await loading; t.after(dispose);
+  assert.equal(doc.title, 'Test shelf.');
+  assert.match(hooks.status.textContent, /Fixture loading failure/);
+});
+
+test('compact shelf statistics and icon actions retain full accessible names and status information', async t => {
+  const {hooks} = await mount(t);
+  const cards = hooks.collection.querySelectorAll('.bg-card');
+  for (const card of cards) {
+    const title = card.querySelector('.bg-card-title');
+    assert.equal(title.title, title.textContent);
+    assert.equal(card.querySelector('.bg-cover-name').title, title.textContent);
+    assert.equal(card.querySelector('.bg-card-link').getAttribute('aria-label'), title.textContent);
+    assert.equal(card.querySelectorAll('.bg-card-meta').length, 1);
+    const action = card.querySelector('.bg-log-play');
+    assert.equal(action.getAttribute('aria-label'), `Log a play of ${title.textContent}`);
+    assert.equal(action.title, action.getAttribute('aria-label'));
+    assert.equal(action.textContent, '');
+    assert.equal(action.querySelector('svg').getAttribute('aria-hidden'), 'true');
+    for (const item of card.querySelectorAll('.bg-stat')) {
+      assert.equal(item.getAttribute('role'), 'img');
+      assert.ok(item.getAttribute('aria-label'));
+      assert.equal(item.querySelector('svg').getAttribute('focusable'), 'false');
+    }
+  }
+  const stats = cards[0].querySelectorAll('.bg-stat');
+  assert.equal(stats[0].getAttribute('aria-label'), '2–4 players');
+  assert.match(stats[1].getAttribute('aria-label'), /2 plays · Recent/);
+  assert.equal(cards[0].querySelector('.bg-badge'), null, 'Shelf status is included in its count rather than another row.');
+  assert.equal(cards[1].querySelector('.bg-card-availability').getAttribute('aria-label'), 'Unavailable');
+  assert.match(cards[2].querySelector('[data-state="unplayed"]').getAttribute('aria-label'), /0 plays · Unplayed/);
+  assert.doesNotMatch(cards[0].textContent, /Abstract|Strategy/);
+});
+
+test('clear selection disposes its Input without writing and restores focus to the invoking control', async t => {
+  const {hooks, doc, client} = await mount(t);
+  const trigger = logButton(hooks, 'Root');
+  await trigger.fire('click'); await until(() => button(hooks.played, 'Played')?.disabled === false);
+  const action = button(hooks.played, 'Played');
+  await doc.querySelector('[data-bg-clear]').fire('click');
+  assert.equal(hooks.selection.hidden, true); assert.equal(hooks.played.children.length, 0);
+  assert.equal(doc.activeElement, trigger);
+  await action.fire('click');
+  assert.equal((await client.get('plays')).length, 3);
+  await hooks.pick.fire('click'); await until(() => button(hooks.played, 'Played')?.disabled === false);
+  await doc.querySelector('[data-bg-clear]').fire('click');
+  assert.equal(doc.activeElement, hooks.pick);
+});
+
+test('Filters reports active controls, closes on Escape or outside press, and preserves their values', async t => {
+  const {hooks, doc} = await mount(t, {prepareDocument(doc, hooks) {
+    const menu = doc.createElement('details'); menu.dataset.bgFilters = '';
+    const summary = doc.createElement('summary'); summary.textContent = 'Filters';
+    const count = doc.createElement('span'); count.dataset.bgFilterCount = ''; summary.append(count);
+    menu.append(summary, hooks.players, hooks.category, hooks.neglected); hooks.catalog.append(menu);
+  }});
+  const menu = doc.querySelector('[data-bg-filters]'), summary = menu.querySelector('summary'), count = doc.querySelector('[data-bg-filter-count]');
+  assert.equal(count.hidden, true);
+  await change(hooks, 'players', '3'); await change(hooks, 'category', 'Strategy', 'change');
+  assert.equal(count.textContent, '2'); assert.equal(count.hidden, false);
+  assert.equal(summary.getAttribute('aria-label'), 'Filters, 2 active');
+  menu.open = true;
+  const event = await menu.fire('keydown', {key: 'Escape'});
+  assert.equal(event.defaultPrevented, true); assert.equal(menu.open, false); assert.equal(doc.activeElement, summary);
+  assert.equal(hooks.players.value, '3'); assert.equal(hooks.category.value, 'Strategy');
+  menu.open = true;
+  await doc.documentElement.fire('pointerdown', {target: hooks.players}); assert.equal(menu.open, true);
+  await doc.documentElement.fire('pointerdown', {target: hooks.pick}); assert.equal(menu.open, false);
+  assert.match(hooks['picker-status'].className, /bg-sr-only/);
+  await change(hooks, 'search', 'no such game');
+  assert.doesNotMatch(hooks['picker-status'].className, /bg-sr-only/);
+  assert.match(hooks['picker-status'].textContent, /No eligible games/);
+});
+
+test('cover images keep title fallbacks for missing, unsafe and failed loads', async t => {
+  const {hooks} = await mount(t);
+  const cards = hooks.collection.querySelectorAll('.bg-card');
+  const azul = cards[0].querySelector('.bg-cover'), image = azul.querySelector('img'), fallback = azul.querySelector('.bg-cover-name');
+  assert.equal(image.src, 'https://covers.test/azul.jpg'); assert.equal(image.alt, '');
+  assert.equal(image.referrerPolicy, 'no-referrer'); assert.equal(image.loading, 'lazy');
+  assert.equal(image.hidden, false); assert.equal(fallback.hidden, false);
+  await image.fire('load'); assert.equal(fallback.hidden, true);
+  await image.fire('error'); assert.equal(image.hidden, true); assert.equal(fallback.hidden, false);
+  assert.equal(cards[1].querySelector('img'), null, 'javascript URLs are never image sources.');
+  assert.equal(cards[1].querySelector('.bg-cover-name').textContent, 'Root');
+  assert.equal(cards[2].querySelector('img'), null, 'Missing URLs retain the title.');
+  const missing = cards[3].querySelector('img');
+  assert.equal(missing.src, '/renamed-fork/fabric/media/missing.jpg');
+  await missing.fire('error'); assert.equal(cards[3].querySelector('.bg-cover-name').hidden, false);
+});
+
+test('picker combines saved conditions and shortlist with live filters without logging or widening an empty pool', async t => {
+  const {hooks, client} = await mount(t);
+  assert.equal(hooks.pick.textContent, 'Choose tonight');
+  assert.equal(hooks['picker-status'].textContent, '1 eligible game');
+  await hooks.pick.fire('click'); await until(() => !!button(hooks.played, 'Played'));
+  assert.equal(hooks['selected-title'].textContent, 'Azul'); assert.equal(client.changes().length, 0);
+  await change(hooks, 'search', 'Root');
+  assert.deepEqual(shelfNames(hooks), ['Root']); assert.equal(hooks.pick.disabled, true);
+  assert.equal(hooks.selection.hidden, true); assert.match(hooks['picker-status'].textContent, /No eligible games/);
+  await hooks.pick.fire('click'); assert.equal(hooks.selection.hidden, true); assert.equal(client.changes().length, 0);
+  await change(hooks, 'search', ''); await change(hooks, 'neglected', true, 'change');
+  assert.deepEqual(shelfNames(hooks), ['Solo', 'Spare', 'Unknown range']);
+  assert.equal(hooks.pick.disabled, true, 'The saved shortlist is not replaced with other neglected games.');
+  await change(hooks, 'neglected', false, 'change');
+  const saved = structuredClone(weaves); saved[0].selectedIds = ['spare']; saved[0].buttonLabel = 'Choose spare';
+  await client.stageFile('fabric/weaves/saved.yaml', stringify(saved));
+  await until(() => hooks.pick.textContent === 'Choose spare' && hooks.pick.disabled === false);
+  await hooks.pick.fire('click'); await until(() => hooks['selected-title'].textContent === 'Spare');
+  assert.equal(hooks['selected-link'].hidden, true, 'Entry-only results can be logged without a detail link.');
+});
+
+test('Played uses page context, saves one history draft and updates shared counts without replacing its completed Input', async t => {
+  const {hooks, client, create, subscriptions, dispose} = await mount(t, {extraWeave: 'test-total'});
+  assert.equal(hooks['extra-weaves'].querySelector('.knott-weave-count').textContent, '3');
+  await logButton(hooks, 'Azul').fire('click'); await until(() => button(hooks.played, 'Played')?.disabled === false);
+  const section = hooks.played.querySelector('[data-knott-weave]'), form = section.querySelector('form');
+  const played = button(section, 'Played');
+  assert.deepEqual(JSON.parse(section.dataset.knottContext), {gameId: 'azul'});
+  const now = new Date(), localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await Promise.all([played.fire('click'), played.fire('click')]);
+  await until(() => hooks['selected-meta'].textContent.includes('3 plays') && hooks['extra-weaves'].querySelector('.knott-weave-count')?.textContent === '4');
+  const saved = await client.get('plays'); assert.equal(saved.length, 4);
+  assert.equal(saved.at(-1).game_id, 'azul'); assert.equal(saved.at(-1).date, localToday);
+  assert.equal(saved.at(-1).players, undefined); assert.equal((await client.get('games', 'azul')).play_count, undefined);
+  assert.equal(hooks.played.querySelector('[data-knott-weave]'), section); assert.equal(section.querySelector('form'), form);
+  assert.equal(button(section, 'Played'), played); assert.equal(played.disabled, true);
+  assert.equal(button(section, 'New entry').hidden, false); assert.match(hooks.drafts.textContent, /1 file with local changes/);
+  await form.fire('submit'); assert.equal((await client.get('plays')).length, 4);
+  assert.equal((await create().get('plays')).length, 4, 'A same-project client sees the draft.');
+  assert.equal((await create({storage: null}).get('plays')).length, 3, 'The published reader still sees source history.');
+  await button(section, 'New entry').fire('click'); await played.fire('click');
+  await until(() => hooks['selected-meta'].textContent.includes('4 plays'));
+  assert.equal((await client.get('plays')).length, 5);
+  dispose(); assert.equal(subscriptions(), 0, 'The page, saved Input and extra weave all unsubscribe.');
+});
+
+test('source detail previews and published slug routes resolve the same game with safe draft-aware details', async t => {
+  const preview = await mount(t, {page: 'detail', path: 'fabric/themes/boardgames/knot.html?game=azul'});
+  await until(() => !!button(preview.hooks.played, 'Played'));
+  assert.equal(preview.hooks.title.textContent, 'Azul'); assert.equal(preview.hooks.detail.hidden, false);
+  assert.match(preview.hooks.stats.textContent, /Plays2/);
+  assert.match(preview.hooks.static.innerHTML, /&lt;script&gt;not markup&lt;\/script&gt;/);
+  assert.equal(preview.hooks.back.href, 'https://boardgames.test/renamed-fork/fabric/themes/boardgames/');
+  const built = await mount(t, {page: 'detail', built: true, path: 'library/blue-tiles/'});
+  await until(() => !!button(built.hooks.played, 'Played'));
+  assert.equal(built.hooks.title.textContent, 'Azul'); assert.equal(built.hooks.detail.hidden, false);
+  assert.match(built.hooks.static.innerHTML, /&lt;script&gt;not markup&lt;\/script&gt;/);
+  await built.client.update('games', 'azul', {notes: 'Draft note'});
+  await until(() => built.hooks.static.innerHTML.includes('Draft note'));
+  assert.equal(built.hooks.back.href, '/renamed-fork/library/');
+  const entryOnly = await mount(t, {page: 'detail', path: 'fabric/themes/boardgames/knot.html?game=spare'});
+  assert.equal(entryOnly.hooks.detail.hidden, true); assert.match(entryOnly.hooks.status.textContent, /page-enabled game/);
+  assert.equal(entryOnly.hooks.played.querySelector('form'), null);
+});
+
+test('missing weave IDs leave a usable catalog, explicit setup/errors and recover when a configuration is saved', async t => {
+  const {hooks, client} = await mount(t, {settings: {...options, weaves: {picker: 'missing-picker', played: 'missing-played'}}});
+  assert.equal(hooks.catalog.hidden, false); assert.equal(hooks.pick.disabled, true);
+  assert.match(hooks['picker-status'].textContent, /could not be found.*Set up picker/);
+  await logButton(hooks, 'Azul').fire('click'); await until(() => hooks.played.textContent.includes('Set up Played'));
+  assert.equal(hooks.played.querySelector('form'), null); assert.equal(client.changes().length, 0);
+  const replacement = structuredClone(weaves[1]); replacement.id = 'missing-played';
+  await client.stageFile('fabric/weaves/saved.yaml', stringify([...weaves, replacement]));
+  await until(() => !!button(hooks.played, 'Played'));
+  assert.equal(button(hooks.played, 'Played').disabled, false);
+  const unconfigured = await mount(t, {settings: {...options, weaves: {picker: '', played: ''}}});
+  assert.match(unconfigured.hooks['picker-status'].textContent, /Set up picker/);
+  await logButton(unconfigured.hooks, 'Azul').fire('click');
+  assert.equal(unconfigured.hooks.played.querySelector('a').textContent, 'Set up Played');
+  assert.equal(unconfigured.client.changes().length, 0);
+});
+
+test('Played rejects a fixed game binding and disposes its former action before accepting the corrected weave', async t => {
+  const {hooks, client} = await mount(t);
+  await logButton(hooks, 'Root').fire('click');
+  await until(() => button(hooks.played, 'Played')?.disabled === false);
+  const oldAction = button(hooks.played, 'Played');
+  const invalid = structuredClone(weaves); invalid[1].values.game_id = 'azul';
+  await client.stageFile('fabric/weaves/saved.yaml', stringify(invalid));
+  await until(() => hooks.played.textContent.includes('Values → Game to Page value'));
+  assert.equal(hooks.played.querySelector('form'), null); assert.match(hooks.played.textContent, /Set up Played/);
+  await oldAction.fire('click'); assert.equal((await client.get('plays')).length, 3);
+  await client.stageFile('fabric/weaves/saved.yaml', stringify(weaves));
+  await until(() => button(hooks.played, 'Played')?.disabled === false);
+  await button(hooks.played, 'Played').fire('click');
+  assert.equal((await client.get('plays')).at(-1).game_id, 'root');
+  assert.equal((await client.get('plays')).length, 4);
+});
+
+test('Played supplies the selected game through the page-value name saved in Loom', async t => {
+  const renamed = structuredClone(weaves);
+  renamed[1].values.game_id = {context: 'game_id'};
+  // Loom's preview data is separate from the saved configuration. The live
+  // theme must supply Root here, irrespective of the game used for testing.
+  const {hooks, client} = await mount(t, {prepare: ({files}) => {
+    files.set('fabric/weaves/saved.yaml', stringify(renamed));
+  }});
+  await logButton(hooks, 'Root').fire('click');
+  await until(() => button(hooks.played, 'Played')?.disabled === false);
+  const section = hooks.played.querySelector('[data-knott-weave]');
+  assert.deepEqual(JSON.parse(section.dataset.knottContext), {game_id: 'root'});
+  const action = button(section, 'Played');
+  await Promise.all([action.fire('click'), action.fire('click')]);
+  await until(() => hooks['selected-meta'].textContent.includes('2 plays'));
+  assert.equal((await client.get('plays')).length, 4);
+  assert.equal((await client.get('plays')).at(-1).game_id, 'root');
+  assert.equal(hooks.played.querySelector('[data-knott-weave]'), section);
+  assert.equal(action.disabled, true);
+});
+
+test('Played identifies incompatible settings without changing a weave or saving history', async t => {
+  const cases = [
+    {name: 'type', edit: item => { item.type = 'counter'; }, message: /Type → Input/},
+    {name: 'source', edit: item => { item.source = 'games'; }, message: /Play history String \(plays\)/},
+    {name: 'control', edit: item => { item.control = 'form'; }, message: /Control → Button/},
+    {name: 'action', edit: item => { item.mode = 'update'; }, message: /Action → Add entry/},
+    {name: 'fixed Game', edit: item => { item.values.game_id = 'azul'; }, message: /Values → Game to Page value/},
+    {name: 'fixed Date', edit: item => { item.values.date = '2000-01-01'; }, message: /Values → Date to Today/},
+    {name: 'extra page value', edit: item => { item.values.players = {context: 'playerCount'}; }, message: /supplies Game only.*players/}
+  ];
+  for (const entry of cases) await t.test(entry.name, async child => {
+    const saved = structuredClone(weaves); entry.edit(saved[1]);
+    const yaml = stringify(saved);
+    const {hooks, client} = await mount(child, {prepare: ({files}) => files.set('fabric/weaves/saved.yaml', yaml)});
+    await logButton(hooks, 'Root').fire('click');
+    assert.match(hooks.played.textContent, entry.message);
+    assert.equal(hooks.played.querySelector('form'), null);
+    assert.equal(client.changes().length, 0);
+    assert.equal((await client.get('plays')).length, 3);
+    assert.equal(await client.readFile('fabric/weaves/saved.yaml'), yaml);
+  });
+});
+
+const customSettings = {
+  ...options, games: 'library', plays: 'sessions',
+  fields: {
+    games: {title: 'name', minPlayers: 'players_from', maxPlayers: 'players_to', categories: 'genres', available: 'owned', image: 'cover'},
+    plays: {game: 'game', date: 'played_on'}
+  }
+};
+
+function customProject({files}) {
+  const manifest = parse(files.get('knott.yaml'));
+  manifest.strings = {library: manifest.strings.games, sessions: manifest.strings.plays};
+  manifest.fabric.string = 'library';
+  files.set('knott.yaml', stringify(manifest));
+  files.set('data/schemas/games.yaml', stringify({
+    presentation: {primary: 'name', secondary: ['genres'], detail: ['notes', 'cover']},
+    fields: [
+      {name: 'name', label: 'Game name', type: 'text', required: true},
+      {name: 'players_from', label: 'From', type: 'number', min: 1},
+      {name: 'players_to', label: 'To', type: 'number', min: 1},
+      {name: 'genres', label: 'Genre', type: 'list'},
+      {name: 'owned', label: 'Owned', type: 'boolean', default: true},
+      {name: 'cover', label: 'Cover', type: 'image'},
+      {name: 'notes', label: 'Notes', type: 'textarea'}
+    ]
+  }));
+  files.set('data/schemas/plays.yaml', stringify({
+    presentation: {primary: 'game', secondary: ['played_on']},
+    fields: [
+      {name: 'game', label: 'Game played', type: 'reference', string: 'library', display: 'name', required: true},
+      {name: 'played_on', label: 'Played on', type: 'date', required: true}
+    ]
+  }));
+  const renamedGames = games.map(({title, min_players, max_players, categories, available, image, ...rest}) => ({
+    ...rest, name: title, ...(min_players !== undefined ? {players_from: min_players} : {}),
+    ...(max_players !== undefined ? {players_to: max_players} : {}), genres: categories, owned: available,
+    ...(image && !image.startsWith('javascript:') ? {cover: image} : {})
+  }));
+  const renamedPlays = plays.map(({game_id, date, ...rest}) => ({...rest, game: game_id, played_on: date}));
+  files.set('data/strings/games.yaml', stringify(renamedGames));
+  files.set('data/strings/plays.yaml', stringify(renamedPlays));
+  files.set('fabric/weaves/saved.yaml', stringify([
+    {...weaves[0], source: 'library', display: 'name', filters: [{field: 'owned', operator: 'eq', value: true}]},
+    {...weaves[1], source: 'sessions', values: {game: {context: 'selectedGame'}, played_on: {preset: 'today'}}}
+  ]));
+}
+
+test('mapped schema fields drive the shelf, filters, picker and actual Played writes without adding old keys', async t => {
+  const {hooks, doc, client} = await mount(t, {settings: customSettings, prepare: customProject, built: true, path: 'library/'});
+  assert.equal(hooks.status.textContent, '');
+  assert.deepEqual(shelfNames(hooks), ['Azul', 'Root', 'Solo', 'Spare', 'Unknown range']);
+  const beforeGames = await client.readFile('data/strings/games.yaml');
+  const beforeWeaves = await client.readFile('fabric/weaves/saved.yaml');
+  const cards = hooks.collection.querySelectorAll('.bg-card');
+  assert.equal(cards[0].querySelector('img').src, 'https://covers.test/azul.jpg');
+  assert.equal(cards[0].querySelector('.bg-card-link').href, '/renamed-fork/library/blue-tiles/');
+  assert.equal(cards[0].querySelectorAll('.bg-stat')[0].getAttribute('aria-label'), '2–4 players');
+  assert.match(cards[0].querySelectorAll('.bg-stat')[1].getAttribute('aria-label'), /2 plays/);
+  assert.equal(cards[1].querySelector('.bg-card-availability').getAttribute('aria-label'), 'Unavailable');
+  await change(hooks, 'players', '3'); await change(hooks, 'category', 'Strategy', 'change');
+  assert.deepEqual(shelfNames(hooks), ['Azul', 'Root', 'Spare']);
+  await doc.querySelector('[data-bg-view="table"]').fire('click');
+  assert.deepEqual(tableNames(hooks), ['Azul', 'Root', 'Spare']);
+  const firstRow = hooks.collection.querySelector('tbody').querySelector('tr');
+  assert.equal(firstRow.children[1].textContent, '2–4');
+  assert.equal(firstRow.children[2].textContent, 'Abstract / Strategy');
+  assert.equal(firstRow.children[3].textContent, '2');
+  await change(hooks, 'search', 'azu');
+  assert.deepEqual(tableNames(hooks), ['Azul']);
+  await hooks.pick.fire('click');
+  await until(() => button(hooks.played, 'Played')?.disabled === false);
+  assert.equal(hooks['selected-title'].textContent, 'Azul');
+  const section = hooks.played.querySelector('[data-knott-weave]');
+  assert.deepEqual(JSON.parse(section.dataset.knottContext), {selectedGame: 'azul'});
+  await button(section, 'Played').fire('click');
+  await until(() => hooks['selected-meta'].textContent.includes('3 plays'));
+  const history = await client.get('sessions'), record = history.at(-1), now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  assert.equal(history.length, 4); assert.equal(record.game, 'azul'); assert.equal(record.played_on, today);
+  assert.equal(Object.hasOwn(record, 'game_id'), false); assert.equal(Object.hasOwn(record, 'date'), false);
+  assert.equal(await client.readFile('data/strings/games.yaml'), beforeGames);
+  assert.equal(await client.readFile('fabric/weaves/saved.yaml'), beforeWeaves);
+});
+
+test('mapped detail fields preserve original records and render the mapped cover once', async t => {
+  const {hooks, client} = await mount(t, {settings: customSettings, prepare: customProject,
+    page: 'detail', built: true, path: 'library/blue-tiles/'});
+  await until(() => button(hooks.played, 'Played')?.disabled === false);
+  assert.equal(hooks.title.textContent, 'Azul'); assert.equal(hooks.detail.hidden, false);
+  assert.equal(hooks.cover.querySelector('img').src, 'https://covers.test/azul.jpg');
+  assert.match(hooks.static.innerHTML, /&lt;script&gt;not markup&lt;\/script&gt;/);
+  assert.equal(hooks.static.innerHTML.includes('https://covers.test/azul.jpg'), false);
+  assert.equal(hooks.back.href, '/renamed-fork/library/');
+  await client.update('library', 'azul', {notes: 'Mapped draft note'});
+  await until(() => hooks.static.innerHTML.includes('Mapped draft note'));
+  const record = await client.get('library', 'azul');
+  assert.equal(record.name, 'Azul'); assert.equal(record.slug, 'blue-tiles');
+  assert.equal(record.title, undefined); assert.equal(record.image, undefined);
+});
+
+test('data load failures retain the static fallback, report the error and cannot write a play', async t => {
+  const {hooks, client} = await mount(t, {prepare: ({files}) => files.delete('data/strings/plays.yaml')});
+  assert.equal(hooks.catalog.hidden, true); assert.equal(hooks.static.hidden, false);
+  assert.equal(hooks.static.textContent, 'Published fallback content');
+  assert.match(hooks.status.textContent, /Could not load the catalog/);
+  assert.equal(hooks.pick.disabled, true); assert.equal(hooks.played.querySelector('form'), null);
+  assert.equal(client.changes().length, 0);
+});

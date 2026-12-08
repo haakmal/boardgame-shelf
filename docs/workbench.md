@@ -1,0 +1,95 @@
+# Workbench
+
+**Release candidate 04.3 · 0.6.0-rc.5**
+
+Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
+
+**Workbench** and **Loom** are separate views selected in the header, with visible labels and distinct icons. Workbench uses the data-table symbol; Loom uses connected nodes. The String selector stays within Workbench. Switching views preserves search, list/table selection, the open editor and unfinished form values. The Loom has its own configuration and preview; see [Loom](loom.md).
+
+Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Presentation uses a separate sliders icon. Question icons open hints.
+
+## Knots and fields
+
+Choose a record or **New knot**, edit and **Save**. **Source** edits YAML. Invalid input remains available for correction. Saving keeps a browser draft; it does not commit or deploy.
+
+IDs identify records and references. New published records receive a readable **Page slug** once; title changes leave it alone. Existing records without a slug use their stable ID. Editing a slug changes the URL; redirects are not generated.
+
+**Entry only**, beside **Page slug**, is available for every knot. It keeps the record in lists, references and weaves, with no page or preview modal. You can still open and edit it in the workbench. The automatic slug control is disabled while Entry only is on; an existing slug is retained. A schema-defined `slug` remains an editable data field.
+
+Switch Entry only off to make the knot eligible for a page again. The string's **Pages** setting must also be enabled, and normal slug validation applies. New entry-only records need no slug. In Source, the setting is `entryOnly: true`; absent or `false` uses the normal page behavior.
+
+Fields describe the values a record can hold:
+
+The Fields table labels its columns **Field**, **Type** and **Key**. Field is the human-readable label; Key is the name stored in YAML. Select the field label or its row to edit it. Headers remain visible when a search has no matches. Like the Knots table, it retains its columns and scrolls horizontally on narrow screens.
+
+| Types | Values |
+| --- | --- |
+| `text`, `textarea`, `markdown` | Short text, multiline text or basic Markdown |
+| `url`, `image` | Safe HTTP(S) URL or project-relative path |
+| `number`, `boolean`, `date` | Number, true/false or `YYYY-MM-DD` |
+| `list`, `select`, `reference` | Text list, configured option or linked record |
+
+Images store paths; add files to `fabric/media/` through Git. URL fields also accept `mailto:`. Markdown escapes raw HTML.
+
+**Presentation** sets the primary label, supporting columns and page fields. Details show all declared fields by default, with the primary label as heading. Checkbox choices use two columns when space permits. Edit `presentation.detail` in schema source for explicit ordering.
+
+Structure changes must remain valid for existing records. Removing a field keeps its stored values. Referenced records cannot be deleted until their references change.
+
+## Play history
+
+Games describes the collection. Play history records separate events: `game_id` links to a game, `date` records when it was played, and `players` records the player count. Counting these events gives each game's play count; the dates support last-played and neglected-game views. This avoids maintaining a second count manually. The CMS does not require play history for other applications.
+
+Use **New knot** here to record a session, or configure an **Input** weave in Loom for the website. A Form can ask for the game, date and players; a [Played button](weave-recipes.md#played-button) can receive the game from its page and use today's date. Both stage the same browser drafts, visible here before publishing. Number, Text area and Toggle controls edit one existing field when a full form is unnecessary. See [Input controls](loom.md#input-forms).
+
+## Remove a string
+
+Select the string, then choose **String actions → Remove string** and confirm. This unregisters it from the manifest, workbench and generated pages. Its YAML files and any saved file drafts are retained. Review all pending files before committing.
+
+Removal is blocked while another string has a reference field pointing to it, or a saved weave uses it. Remove or change those dependencies first. If it supplied the homepage, the first remaining string becomes the fallback.
+
+Handwritten frontend code can also depend on a string; update that code when removing its source. For example, the board-game example uses Play history to calculate activity.
+
+Restore the manifest entry through Git or a manual edit using the original data/schema paths. Retained files cannot be overwritten by creating the same key again; after deployment this check may occur at Git commit. Restore the original entry instead.
+
+## Status and feedback
+
+**Connected** with a green dot means this session has a GitHub repository connection. **Local** with a red dot means no repository is connected. Saved drafts remain in browser storage. Neither label reports deployment; publishing has its own status.
+
+One notification at the bottom centre stays visible for ten seconds of active countdown time. Hovering over it or focusing a control inside pauses the remaining time. The border shows the countdown; the **×** button dismisses it immediately. Brighter green and red accents mark success/error borders and connection state. The interface otherwise retains its monochrome appearance.
+
+**Appearance**, marked with a gear, separates **Workbench** preferences from the **Website** theme. Workbench offers Automatic/Light/Dark and spacing density; these apply immediately in this browser. The header button shows a sun in light mode and a moon in dark mode; its accessible name describes the switch it will make.
+
+Under Website, choose a **Theme** and use **Preview** to inspect it without saving. **Save** keeps the website choice as a project draft for the normal Publish workflow. **Add theme** registers an existing folder under `fabric/themes/` after checking its required files. See [Choose a theme](fabric.md#choose-a-theme) and [Add a theme](fabric.md#add-a-theme). Changing the website theme does not change Workbench's Mode or Density.
+
+## Project menu
+
+**Getting started** opens a short guide in the project dialog. Use it to explore the example, connect a repository or configure publishing. It can be reopened at any time and does not replace your data or require a setup tour. **Documentation** opens the browser guide; the Markdown reference files remain available in `docs/`.
+
+**Repository** connects GitHub, reviews remote changes and exports/discards drafts. Connections survive refresh in the same tab. Select **Remember on this device**, then connect or **Reconnect**, to keep the credential after closing it. **Disconnect** forgets this project's saved connection and retains drafts. Credentials are separate from YAML, exports and commits.
+
+**Publishing** selects the branch, homepage String and pages; the website theme is selected in **Appearance**. These settings and publish review open in a project dialog, leaving the current workspace and its unfinished form intact. Disabling a string's Pages keeps its list labels as plain text, including in source previews. Save, then review **Publish**; data-only setups use **Commit**. Include only the files you want to publish; unchecked files remain drafts. See [Publishing](publishing.md) for GitHub conflict review.
+
+Publishing and Publish use the cloud upload icon; Commit and Repository use the Git branch. **Open website** opens the site homepage using the external-link icon.
+
+**Check publishing** checks the matching commit's deployment and links to GitHub if status is unavailable. See [Publishing](publishing.md).
+
+## Issue destination
+
+**Report an issue** opens Knott's GitHub issue chooser in a new tab. The current destination is `https://github.com/haakmal/knott`, set by the `repository` value at the top of `knott/project.js`. Change that value when the project moves. Set it to `null` to hide the menu item; an invalid or unsupported URL also hides it.
+
+This setting is independent of the repository connected for editing site content. Connecting a recipe collection or board-game site does not redirect Knott bug reports to that content repository. The link makes no GitHub API request and includes no token, content or browser draft in its URL.
+
+A fork copies the same configured destination. Keep it when reporting problems with Knott itself, or replace it with the fork's repository URL when maintaining that version independently. The destination needs Issues enabled and must be accessible to the person reporting. See [GitHub's fork reference](https://docs.github.com/en/pull-requests/reference/forks) and [repository Issues settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-issues).
+
+## Brand assets
+
+The Workbench wordmark uses a rounded scribbled knot in place of its **o**, retaining the existing live typography and letter spacing. The same knot supplies the standalone logo mark and favicon. `knott/workbench/styles/brand.css` controls the mark's size and alignment within the original letter space.
+
+Reusable assets live in `knott/brand/`:
+
+- `knot.svg`: the standalone knot on a transparent background.
+- `wordmark.svg`: dark lettering for light backgrounds.
+- `wordmark-light.svg`: light lettering for dark backgrounds.
+- `favicon.svg` and `favicon.ico`: the same knot on a solid dark tile.
+
+Keep the artwork's proportions when scaling it. Public themes can use these assets explicitly; the Workbench does not impose its wordmark on site templates.

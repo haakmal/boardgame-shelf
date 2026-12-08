@@ -1,0 +1,77 @@
+import { icon } from './dom.js';
+
+const modes = new Set(['auto', 'light', 'dark']);
+const densities = new Set(['comfortable', 'compact']);
+
+/** Browser preferences are separate from project data and repository settings. */
+export function createAppearance({
+  button,
+  root = document.documentElement,
+  media = matchMedia('(prefers-color-scheme: dark)'),
+  notify = () => {}
+}) {
+  let mode = 'auto';
+  let density = 'comfortable';
+
+  try {
+    const savedMode = localStorage.getItem('knott-theme');
+    const savedDensity = localStorage.getItem('knott-density');
+    if (modes.has(savedMode)) mode = savedMode;
+    if (densities.has(savedDensity)) density = savedDensity;
+  } catch {}
+
+  function save(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      notify('This preference will last for this visit only.');
+    }
+  }
+
+  function render() {
+    const dark = mode === 'dark' || (mode === 'auto' && media.matches);
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.dataset.density = density;
+    button.replaceChildren(icon(dark ? 'moon' : 'sun'));
+    button.title = button.ariaLabel = dark ? 'Switch to light' : 'Switch to dark';
+    const selector = document.getElementById('appearance-mode');
+    if (selector) selector.value = mode;
+  }
+
+  function setMode(value) {
+    if (!modes.has(value)) return;
+    mode = value;
+    save('knott-theme', mode);
+    render();
+  }
+
+  function setDensity(value) {
+    if (!densities.has(value)) return;
+    density = value;
+    save('knott-density', density);
+    render();
+  }
+
+  function systemChanged() {
+    if (mode === 'auto') render();
+  }
+
+  function toggle() {
+    setMode(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  }
+
+  media.addEventListener('change', systemChanged);
+  button.addEventListener('click', toggle);
+  render();
+
+  return {
+    get mode() { return mode; },
+    get density() { return density; },
+    setMode,
+    setDensity,
+    destroy() {
+      media.removeEventListener?.('change', systemChanged);
+      button.removeEventListener?.('click', toggle);
+    }
+  };
+}

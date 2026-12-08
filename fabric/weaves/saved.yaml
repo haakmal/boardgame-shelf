@@ -1,0 +1,22 @@
+- id: available-game-picker
+  name: Game picker
+  type: randomiser
+  source: games
+  display: title
+  filters:
+    - field: available
+      operator: eq
+      value: true
+  selectedIds: []
+  buttonLabel: Pick a game
+- id: available-games-count
+  name: Available games
+  type: counter
+  source: games
+  display: title
+  filters:
+    - field: available
+      operator: eq
+      value: true
+  selectedIds: []
+  buttonLabel: Pick a knot

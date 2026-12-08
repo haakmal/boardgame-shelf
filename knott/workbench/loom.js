@@ -1,0 +1,883 @@
+import { stringify } from '../core/yaml.js';
+import { assertField } from '../core/validation.js';
+import { fieldInputValue, fieldInputText } from '../core/field-values.js';
+import { el, button, icon, helpHint } from './dom.js';
+import { labelledField } from './forms.js';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5';
+import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5';
+
+const copy = value => structuredClone(value);
+const serialise = value => JSON.stringify(value);
+const types = { randomiser: 'Randomiser', filter: 'Filtered list', counter: 'Counter', form: 'Input' };
+const inputControls = { form: 'Form', button: 'Button', number: 'Number', textarea: 'Text area', toggle: 'Toggle' };
+const emptyOperators = new Set(['empty', 'filled']);
+const siteBase = new URL('../../', import.meta.url).pathname;
+let controlSequence = 0;
+
+function option(value, label) {
+  const node = el('option', label);
+  node.value = String(value);
+  return node;
+}
+function field(label, control, hint) {
+  control.id ||= `loom-control-${++controlSequence}`;
+  return labelledField(label, control, {
+    hint,
+    className: 'loom-field',
+    headClassName: 'field-head loom-field-head'
+  });
+}
+function allowedOperators(type) {
+  if (['boolean', 'select', 'reference'].includes(type)) return ['eq', 'neq', 'empty', 'filled'];
+  if (type === 'list') return ['contains', 'empty', 'filled'];
+  if (['number', 'date'].includes(type)) return ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'filled'];
+  return ['eq', 'neq', 'contains', 'empty', 'filled'];
+}
+function initialRule(field) {
+  return { field: field.name, operator: field.type === 'list' ? 'contains' : 'eq', value: field.type === 'boolean' ? true : field.type === 'number' ? 0 : '' };
+}
+function makeId(name, saved) {
+  const stem = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'weave';
+  const ids = new Set(saved.map(item => item.id));
+  let id = stem, suffix = 2;
+  while (ids.has(id)) id = `${stem}-${suffix++}`;
+  return id;
+}
+
+/** A full workspace. Keep it mounted while switching views to retain form state. */
+export async function mountLoom({ host, knott, notify = () => {}, onDirty = () => {} }) {
+  let alive = true, busy = false, refreshing = false, sourceLoading = false, pendingRefresh = false;
+  let manifest = { strings: {} }, saved = [], current = null, selected = '', clean = '', baselineRecord = null;
+  let schema = { fields: [] }, references = new Map(), filePath = '', sourceError = '', loadError = '';
+  let previewTicket = 0, sourceTicket = 0, previewDispose, previewFingerprint = '', embedPath = './';
+  let previewContext = {}, contextFingerprint = '';
+  let selectionMode = 'all', cleanSelectionMode = 'all', cleanEmptySelection = false, selectionOpen = false, selectionQuery = '';
+  let records = [], recordsSource = '', recordsReady = false, recordsLoading = false, recordsError = '', recordsTicket = 0, selectionUI, inputUI;
+  let unsubscribe;
+
+  const root = el('div', null, 'loom');
+  const toolbar = el('div', null, 'loom-toolbar');
+  const selector = el('select');
+  selector.id = 'loom-weave'; selector.name = 'weave'; selector.setAttribute('aria-label', 'Weave');
+  const selectorLabel = el('label', null, 'context-select loom-selector');
+  selectorLabel.htmlFor = selector.id;
+  selectorLabel.append(el('span', 'Weave'), selector);
+  const create = button('New weave', () => chooseNew(), '', 'plus'); create.id = 'loom-new';
+  const saveButton = button('Save', () => save(), 'primary', 'floppy-disk'); saveButton.id = 'loom-save';
+  const discard = button('Discard', () => discardChanges(), 'quiet', 'xmark'); discard.id = 'loom-discard';
+  const remove = button('Delete', () => removeCurrent(), 'quiet', 'trash'); remove.id = 'loom-delete';
+  const dirtyState = el('span', '', 'loom-state'); dirtyState.setAttribute('aria-live', 'polite');
+  const loomHelp = helpHint('Choose or create a weave. Save keeps a draft; Publish applies it to the website. A placed embed follows its saved weave. Switching workspaces keeps your unfinished form.', 'Help: Loom');
+  toolbar.append(selectorLabel, create, saveButton, discard, dirtyState, el('span', null, 'grow'), remove, loomHelp);
+
+  const columns = el('div', null, 'loom-columns');
+  const configPane = el('section', null, 'loom-config'); configPane.setAttribute('aria-label', 'Weave configuration');
+  const testPane = el('section', null, 'loom-test'); testPane.setAttribute('aria-label', 'Weave preview');
+  const previewHead = el('div', null, 'field-head loom-preview-head');
+  const previewTitle = el('h2', 'Preview');
+  const previewHelp = helpHint('Try the website component with your current data and configuration. Input controls check your values here without saving them. Other weaves also leave data unchanged. Page links open in a new tab and need a published or locally built site.', 'Help: Preview');
+  previewHead.append(previewTitle, previewHelp);
+  const previewValues = el('section', null, 'loom-preview-values'); previewValues.hidden = true;
+  const preview = el('div', null, 'loom-preview'); preview.id = 'loom-preview';
+  const embedActions = el('div', null, 'loom-embed-actions');
+  const copyButton = button('Copy embed', () => copyEmbed(), '', 'copy'); copyButton.id = 'loom-copy';
+  const codeButton = button('View code', () => toggleCode(), 'quiet', 'code'); codeButton.id = 'loom-code-toggle';
+  codeButton.setAttribute('aria-expanded', 'false'); codeButton.setAttribute('aria-controls', 'loom-code');
+  const embedHint = el('span', '', 'loom-embed-hint'); embedHint.setAttribute('role', 'status');
+  embedActions.append(copyButton, codeButton, embedHint);
+  const codePanel = el('section', null, 'loom-code'); codePanel.id = 'loom-code'; codePanel.hidden = true;
+  const pathInput = el('input'); pathInput.name = 'embedPath'; pathInput.value = embedPath; pathInput.spellcheck = false;
+  pathInput.addEventListener('input', () => { embedPath = pathInput.value; updateEmbed(); });
+  const source = el('textarea'); source.readOnly = true; source.rows = 11; source.setAttribute('aria-label', 'Embed code'); source.spellcheck = false;
+  codePanel.append(field('Path to site root', pathInput, 'Set this relative to the source HTML file where you paste the embed. Use ./ for root index.html or ../../../ for fabric/themes/index/index.html. Publishing adjusts the paths for generated pages.'), source);
+  testPane.append(previewHead, previewValues, preview, embedActions, codePanel);
+  columns.append(configPane, testPane);
+  root.append(toolbar, columns);
+  host.replaceChildren(root);
+
+  const dirty = () => current !== null && (serialise(current) !== clean || selectionMode !== cleanSelectionMode);
+  const normalFields = () => [{ name: 'id', label: 'ID', type: 'text' }, ...(schema.fields || []).filter(item => item.name !== 'id')];
+  const primaryField = () => schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
+  const labelFields = () => [...normalFields(), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
+  const missingDisplay = () => !!current?.display && !labelFields().some(item => item.name === current.display);
+  const defaultConfig = () => ({ name: '', type: 'randomiser', source: Object.keys(manifest.strings)[0] || '', filters: [], buttonLabel: 'Pick a knot' });
+  const createsKnots = () => current?.type === 'form' && inputMode(current) === 'create';
+  const usesSelection = () => !createsKnots();
+  const needsRecords = () => (usesSelection() && selectionMode === 'selected') || (current?.type === 'form' && inputMode(current) === 'update');
+  const waitingForRecords = () => needsRecords() && recordsLoading;
+  const requiredInput = item => {
+    if (!item.required || Object.hasOwn(current.values || {}, item.name)) return false;
+    try { assertField(item, item.default); return false; }
+    catch { return true; }
+  };
+  function includeRequiredInputs() {
+    if (!createsKnots() || inputControl(current) !== 'form' || !Array.isArray(current.fields)) return;
+    for (const item of schema.fields || []) if (requiredInput(item) && !current.fields.includes(item.name)) current.fields.push(item.name);
+  }
+  function compactFields() {
+    const control = inputControl(current);
+    const allowed = control === 'textarea' ? ['text', 'textarea', 'markdown'] : control === 'toggle' ? ['boolean'] : ['number'];
+    return (schema.fields || []).filter(item => allowed.includes(item.type));
+  }
+  function chooseCompactField() {
+    if (inputControl(current) === 'form' || (inputControl(current) === 'button' && createsKnots())) return;
+    const allowed = compactFields();
+    const selected = allowed.find(item => current.fields?.includes(item.name)) || allowed[0];
+    current.fields = selected ? [selected.name] : [];
+  }
+
+  function markClean() {
+    clean = serialise(current); cleanSelectionMode = selectionMode;
+    cleanEmptySelection = Array.isArray(current?.selectedIds) && current.selectedIds.length === 0;
+  }
+  function useAllKnots() {
+    selectionMode = 'all';
+    if (cleanEmptySelection) current.selectedIds = [];
+    else delete current.selectedIds;
+  }
+  function resetRecords() {
+    recordsTicket++; records = []; recordsSource = ''; recordsReady = false; recordsLoading = false; recordsError = '';
+  }
+
+  function problem() {
+    if (loadError || sourceError) return loadError || sourceError;
+    if (!current?.source) return 'Create a String in Workbench before making a weave.';
+    if (!Object.hasOwn(manifest.strings, current.source)) return 'Choose an existing String for this weave.';
+    if (!current.name?.trim()) return 'Give this weave a name.';
+    if (needsRecords() && recordsError) return `Unable to load knots: ${recordsError}`;
+    if (usesSelection() && selectionMode === 'selected' && !current.selectedIds?.length) return 'Choose at least one knot, or use All matching knots.';
+    try {
+      validateWeave(current, schema);
+      if (current.type === 'form' && inputMode(current) === 'update' && current.targetId && recordsReady && !select(records, current).some(record => record.id === current.targetId)) {
+        return 'The chosen entry is unavailable. Adjust the conditions or selected knots, or choose another entry.';
+      }
+      return '';
+    }
+    catch (error) { return error.message; }
+  }
+  function updateOptions() {
+    selector.replaceChildren();
+    if (!selected) selector.append(option('', current?.name?.trim() || 'New weave'));
+    for (const item of saved) selector.append(option(item.id, item.name || item.id));
+    if (selected && !saved.some(item => item.id === selected)) selector.append(option(selected, `${current.name || selected} — missing`));
+    selector.value = selected;
+  }
+  function updateControls() {
+    if (!alive) return;
+    root.setAttribute('aria-busy', String(busy || refreshing || sourceLoading || waitingForRecords()));
+    saveButton.disabled = busy || refreshing || sourceLoading || waitingForRecords() || !!problem() || (!!selected && !dirty());
+    create.disabled = busy || refreshing || sourceLoading || !!loadError;
+    selector.disabled = busy || refreshing || sourceLoading || !!loadError;
+    remove.disabled = busy || refreshing || sourceLoading || !selected || !!loadError;
+    discard.hidden = !dirty(); discard.disabled = busy || refreshing || sourceLoading;
+    dirtyState.textContent = busy ? 'Saving…' : dirty() ? 'Unsaved' : selected ? 'Saved' : '';
+    configPane.querySelectorAll('input,select,textarea,button').forEach(node => { node.disabled = busy || refreshing || sourceLoading || node.dataset.unavailable === 'true' || (['selected-knot', 'targetId'].includes(node.name) && (recordsLoading || !!recordsError)); });
+    updateEmbed();
+    onDirty();
+  }
+  function updateEmbed() {
+    const blocked = !selected ? 'Save this weave to create its embed.' : dirty() ? 'Save changes before copying the embed.' : problem();
+    let text = '';
+    try { if (!blocked) text = generateEmbed(selected, { basePath: embedPath }); }
+    catch (error) { embedHint.textContent = error.message; source.value = ''; copyButton.disabled = true; return; }
+    source.value = text;
+    copyButton.disabled = busy || refreshing || sourceLoading || waitingForRecords() || !!blocked;
+    const bindings = current?.type === 'form' ? inputContextKeys(current) : [];
+    embedHint.textContent = blocked || (bindings.length ? `Supply page values when embedding: ${bindings.join(', ')}. Preview values are not copied.` : '');
+  }
+  function toggleCode() {
+    codePanel.hidden = !codePanel.hidden;
+    codeButton.setAttribute('aria-expanded', String(!codePanel.hidden));
+    codeButton.replaceChildren(icon('code'), el('span', codePanel.hidden ? 'View code' : 'Hide code'));
+    if (!codePanel.hidden) updateEmbed();
+  }
+  async function copyEmbed() {
+    updateEmbed();
+    if (copyButton.disabled || !source.value) return;
+    try { await globalThis.navigator.clipboard.writeText(source.value); notify('Embed copied.', 'success'); }
+    catch {
+      if (codePanel.hidden) toggleCode();
+      source.focus(); source.select?.();
+      notify('Select and copy the code shown below.');
+    }
+  }
+  async function updatePreview() {
+    renderPreviewValues();
+    const message = problem();
+    const fingerprint = serialise({ current, previewContext, selectionMode, recordsError, schema, loadError, sourceError, message, routes: manifest.strings });
+    if (fingerprint === previewFingerprint) return;
+    previewFingerprint = fingerprint;
+    const ticket = ++previewTicket;
+    previewDispose?.(); previewDispose = undefined;
+    if (message) { preview.replaceChildren(el('p', message, 'loom-preview-message')); return; }
+    const surface = el('section', null, 'knott-weave');
+    preview.replaceChildren(surface);
+    try {
+      const dispose = await mountWeave(surface, { knott, config: copy(current), context: copy(previewContext), preview: true, basePath: siteBase, linkTarget: '_blank' });
+      if (!alive || ticket !== previewTicket) dispose();
+      else previewDispose = dispose;
+    } catch (error) {
+      if (alive && ticket === previewTicket) preview.replaceChildren(el('p', error.message, 'loom-preview-message'));
+    }
+  }
+  async function changed() { inputUI?.update(); updateControls(); await updatePreview(); }
+  function textControl(name, value, action) {
+    const input = el('input'); input.type = 'text'; input.name = name; input.value = value ?? '';
+    input.addEventListener('input', async () => { action(input.value); await changed(); });
+    return input;
+  }
+  function valueControl(item, value, name, action, { optional = false } = {}) {
+    let input, event = 'input';
+    if (item.type === 'boolean') {
+      input = el('select'); event = 'change';
+      if (optional) input.append(option('', 'Choose…'));
+      input.append(option('true', 'Yes'), option('false', 'No'));
+      input.value = value === undefined && optional ? '' : String(value === true);
+    } else if (item.type === 'select' || (item.type === 'reference' && references.has(item.name))) {
+      input = el('select'); event = 'change'; input.append(option('', 'Choose…'));
+      const options = item.type === 'reference' ? references.get(item.name) : (item.options || []).map(value => typeof value === 'object' ? value : {value, label: value});
+      if (value != null && value !== '' && !options.some(option => String(option.value) === String(value))) input.append(option(value, `${value} — unavailable`));
+      for (const entry of options) input.append(option(entry.value, String(entry.label)));
+      input.value = value ?? '';
+    } else {
+      input = el(['textarea', 'markdown', 'list'].includes(item.type) ? 'textarea' : 'input');
+      if (input.tagName === 'TEXTAREA') input.rows = 3;
+      else input.type = item.type === 'number' ? 'number' : item.type === 'date' ? 'date' : 'text';
+      if (item.type === 'number') input.step = 'any';
+      input.value = fieldInputText(item, value);
+    }
+    input.name = name;
+    const read = () => optional && ['boolean', 'number', 'select', 'reference'].includes(item.type) && input.value === ''
+      ? undefined : fieldInputValue(item, {value: input.value, checked: input.value === 'true', validity: input.validity});
+    input.addEventListener(event, async () => { await action(read()); });
+    return {input, read};
+  }
+  function renderPreviewValues() {
+    const keys = current?.type === 'form' ? inputContextKeys(current).filter(key => /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(key) && !['constructor', 'prototype'].includes(key)) : [];
+    const fields = keys.map(key => ({key, item: inputMode(current) === 'update' ? {name: key, type: 'text'}
+      : (schema.fields || []).find(item => current.values?.[item.name]?.context === key) || {name: key, type: 'text'}}));
+    const fingerprint = serialise({fields, references: [...references]});
+    previewValues.hidden = !keys.length;
+    if (fingerprint === contextFingerprint) return;
+    contextFingerprint = fingerprint; previewValues.replaceChildren();
+    if (!keys.length) return;
+    const heading = el('div', null, 'field-head loom-section-head');
+    heading.append(el('h3', 'Preview values'), helpHint('Temporary page values for this preview. They are never saved in the weave or copied with its embed. Supply the same named values from the page using data-knott-context or the JavaScript context option.', 'Help: Preview values'));
+    const controls = el('div', null, 'loom-context-fields');
+    for (const {key, item} of fields) {
+      const {input} = valueControl(item, previewContext[key], `preview-${key}`, async value => {
+        if (value === undefined) delete previewContext[key]; else previewContext[key] = value;
+        await updatePreview();
+      }, {optional: true});
+      controls.append(field(key, input, inputMode(current) === 'update' ? 'An entry ID from the chosen String, such as azul. Conditions and selected knots still apply.' : `A temporary ${item.type} value for ${item.label || item.name}.`));
+    }
+    previewValues.append(heading, controls);
+  }
+  async function readRecords({ reload = false } = {}) {
+    if (!needsRecords()) {
+      if (reload) { resetRecords(); selectionUI?.update(true); inputUI?.update(true); }
+      return;
+    }
+    if (!current?.source || sourceError || !Object.hasOwn(manifest.strings, current.source)) return;
+    const source = current.source, form = current;
+    if (!reload && recordsSource === source && (recordsReady || recordsLoading)) return;
+    const ticket = ++recordsTicket;
+    recordsSource = source; recordsLoading = true; recordsError = '';
+    selectionUI?.update(); inputUI?.update(); updateControls();
+    try {
+      const next = await knott.get(source);
+      if (!alive || ticket !== recordsTicket || current !== form || current.source !== source) return;
+      records = next; recordsReady = true;
+    } catch (error) {
+      if (alive && ticket === recordsTicket && current === form && current.source === source) {
+        recordsError = error.message; recordsReady = false;
+      }
+    } finally {
+      if (alive && ticket === recordsTicket && current === form && current.source === source) {
+        recordsLoading = false; selectionUI?.update(true); inputUI?.update(true); updateControls();
+      }
+    }
+  }
+  function renderSelection() {
+    const section = el('section', null, 'loom-selection');
+    const panel = el('div', null, 'loom-selection-options'); panel.id = 'loom-selection-options';
+    const toggle = button('Selection and labels', async () => {
+      selectionOpen = !selectionOpen; update();
+      if (selectionOpen) { await readRecords(); await changed(); }
+    }, 'quiet', 'sliders');
+    toggle.id = 'loom-selection-toggle'; toggle.setAttribute('aria-controls', panel.id);
+    const chevron = icon('chevron-right'); chevron.className += ' loom-selection-chevron'; toggle.append(chevron);
+    const mode = el('select'); mode.name = 'selectionMode';
+    mode.append(option('all', 'All matching knots'), option('selected', 'Choose knots'));
+    mode.addEventListener('change', async () => {
+      if (!['all', 'selected'].includes(mode.value)) { mode.value = selectionMode; return; }
+      if (mode.value === 'all') useAllKnots(); else selectionMode = 'selected';
+      update(); await changed(); await readRecords(); await changed();
+    });
+    panel.append(field('Knots', mode, 'Choose a shortlist, or use all matching knots. Conditions still apply to every chosen knot. An empty saved selection means all knots; choose at least one before saving a shortlist.'));
+    const chooser = el('div', null, 'loom-knot-chooser');
+    const search = el('input'); search.name = 'knotSearch'; search.type = 'search'; search.value = selectionQuery; search.placeholder = 'Search knots';
+    search.addEventListener('input', () => { selectionQuery = search.value; filterRows(); });
+    const list = el('div', null, 'loom-knot-list checkbox-grid'); list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Choose knots');
+    const status = el('p', '', 'loom-muted'); status.setAttribute('role', 'status');
+    const clear = button('Clear selection', async () => {
+      useAllKnots(); update(); mode.focus(); await changed();
+    }, 'quiet', 'xmark');
+    const retry = button('Reload knots', async () => { await readRecords({reload: true}); await changed(); }, 'quiet', 'arrow-down');
+    const actions = el('div', null, 'loom-selection-actions'); actions.append(clear, retry);
+    chooser.append(field('Search knots', search), list, status, actions); panel.append(chooser);
+    const display = el('select'); display.name = 'display';
+    const choices = labelFields(), primary = primaryField();
+    const primaryLabel = choices.find(item => item.name === primary)?.label || primary;
+    display.append(option('', `String default (${primaryLabel})`));
+    if (missingDisplay()) display.append(option(current.display, `${current.display} — missing`));
+    choices.forEach(item => display.append(option(item.name, item.label || item.name)));
+    display.value = current.display || '';
+    display.addEventListener('change', async () => {
+      if (display.value) current.display = display.value; else delete current.display;
+      update(); inputUI?.update(); if (displayGroup.hidden) mode.focus(); await changed();
+    });
+    const displayGroup = el('div', null, 'loom-result-label');
+    const primaryButton = button('Use primary field', async () => {
+      delete current.display; display.value = ''; update(); inputUI?.update();
+      (displayGroup.hidden ? mode : display).focus(); await changed();
+    }, 'quiet', 'eye');
+    displayGroup.append(field('Result label', display, 'Use the String’s primary field, or choose another value to label results and the Input entry chooser. Changing this label does not change the knot or its page link.'), primaryButton);
+    panel.append(displayGroup); section.append(toggle, panel); configPane.append(section);
+    let rows = [], listFingerprint = '';
+    function rebuildRows() {
+      const available = new Map(records.map(record => [record.id, record]));
+      const values = records.map(record => {
+        const value = record[primary];
+        const label = value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
+          ? record.id : Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        return {id: record.id, label, missing: false};
+      });
+      for (const id of new Set(current.selectedIds || [])) if (!available.has(id)) values.push({id, label: `${id} — missing`, missing: true});
+      const fingerprint = serialise(values);
+      if (fingerprint === listFingerprint) return;
+      listFingerprint = fingerprint; list.replaceChildren(); rows = [];
+      const labels = new Map();
+      values.forEach(item => labels.set(item.label, (labels.get(item.label) || 0) + 1));
+      for (const item of values) {
+        const row = el('label', null, 'checkbox-label loom-knot-option');
+        const check = el('input'); check.type = 'checkbox'; check.name = 'selected-knot'; check.value = item.id;
+        const label = el('span', item.label); label.className = 'loom-knot-label';
+        if (!item.missing && labels.get(item.label) > 1) label.append(el('small', item.id, 'loom-muted'));
+        row.append(check, label); list.append(row);
+        check.addEventListener('change', async () => {
+          const ids = current.selectedIds || [];
+          current.selectedIds = check.checked ? ids.includes(item.id) ? ids : [...ids, item.id] : ids.filter(id => id !== item.id);
+          if (item.missing && !check.checked) {
+            if ((host.ownerDocument || globalThis.document).activeElement === check) search.focus();
+            rows = rows.filter(entry => entry.check !== check);
+            list.replaceChildren(...rows.map(entry => entry.row)); listFingerprint = '';
+          }
+          update(); await changed();
+        });
+        rows.push({row, check, searchable: `${item.label} ${item.id}`.toLocaleLowerCase()});
+      }
+    }
+    function filterRows() {
+      const query = selectionQuery.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const item of rows) { item.row.hidden = !!query && !item.searchable.includes(query); if (!item.row.hidden) visible++; }
+      const count = new Set(current.selectedIds || []).size;
+      status.textContent = recordsLoading ? 'Loading knots…' : recordsError ? 'Unable to load knots.'
+        : !visible ? (query ? 'No knots match this search.' : 'No knots available.')
+        : `${count} ${count === 1 ? 'knot' : 'knots'} selected`;
+    }
+    function update(rebuild = false) {
+      section.hidden = !usesSelection();
+      panel.hidden = !selectionOpen; toggle.setAttribute('aria-expanded', String(selectionOpen));
+      mode.value = selectionMode; chooser.hidden = selectionMode !== 'selected';
+      displayGroup.hidden = current.type === 'counter' && !missingDisplay();
+      primaryButton.hidden = !current.display;
+      retry.hidden = !recordsError;
+      if (rebuild) rebuildRows();
+      for (const item of rows) item.check.checked = !!current.selectedIds?.includes(item.check.value);
+      filterRows();
+    }
+    selectionUI = {update}; update(true);
+  }
+  function renderInputControls(section, onModeChange) {
+    const control = el('select'); control.name = 'control';
+    Object.entries(inputControls).forEach(([value, label]) => control.append(option(value, label)));
+    control.value = inputControl(current);
+    control.addEventListener('change', async () => {
+      if (!Object.hasOwn(inputControls, control.value)) { control.value = inputControl(current); return; }
+      const previous = inputControl(current);
+      current.control = control.value;
+      if (['number', 'textarea', 'toggle'].includes(control.value)) current.mode = 'update';
+      else current.mode ||= 'create';
+      if (previous === 'form' && current.control !== 'form' && current.buttonLabel === 'Pick a knot') {
+        delete current.buttonLabel; labelInput.value = '';
+      }
+      if (current.control === 'button' && inputMode(current) === 'create') valuesOpen = true;
+      chooseCompactField(); includeRequiredInputs(); onModeChange(); update();
+      await changed(); await readRecords(); await changed();
+    });
+    section.append(field('Control', control, 'Form shows several fields. Button adds an entry or adjusts a number. Number, Text area and Toggle each update one compatible field. All changes are browser drafts until published from Workbench.'));
+    const mode = el('select'); mode.name = 'mode';
+    mode.append(option('create', 'Add knot'), option('update', 'Update knot'));
+    mode.value = inputMode(current);
+    mode.addEventListener('change', async () => {
+      if (!['create', 'update'].includes(mode.value)) { mode.value = inputMode(current); return; }
+      current.mode = mode.value;
+      if (inputControl(current) === 'button' && mode.value === 'create') valuesOpen = true;
+      chooseCompactField(); includeRequiredInputs(); onModeChange(); update();
+      await changed(); await readRecords(); await changed();
+    });
+    const modeGroup = field('Action', mode, 'Add creates a new entry; Update edits an existing one. A button can add an entry or adjust a number. Changes stay in the current browser until published from Workbench on this same site. Inputs do not send visitors’ submissions to the site owner.');
+    section.append(modeGroup);
+    const target = el('select'); target.name = 'targetId';
+    target.addEventListener('change', async () => {
+      if (target.value) current.targetId = target.value; else delete current.targetId;
+      delete current.targetContext;
+      await changed();
+    });
+    const targetGroup = el('div', null, 'loom-input-target');
+    const targetRetry = button('Reload entries', async () => { await readRecords({reload: true}); await changed(); }, 'quiet', 'arrow-down');
+    const targetField = field('Entry', target, 'Let the person using the Input choose an entry, or choose one here. Conditions and selected knots still limit which entries can be edited.');
+    const targetFromPage = el('input'); targetFromPage.type = 'checkbox'; targetFromPage.name = 'targetFromPage';
+    const targetSwitch = el('label', null, 'checkbox-label loom-input-context-switch'); targetSwitch.append(targetFromPage, el('span', 'Use a page value'));
+    const targetContext = textControl('targetContext', current.targetContext, value => { current.targetContext = value; delete current.targetId; });
+    targetContext.placeholder = 'entryId'; targetContext.spellcheck = false;
+    const targetContextField = field('Page value name', targetContext, 'The page supplies an entry ID under this name. For example, entryId can identify the current entry. This stores the name of the value, not an entry ID or JavaScript expression.');
+    targetFromPage.addEventListener('change', async () => {
+      if (targetFromPage.checked) { current.targetContext = targetContext.value; delete current.targetId; }
+      else delete current.targetContext;
+      update(); await changed();
+    });
+    targetGroup.append(targetField, targetSwitch, targetContextField, targetRetry);
+    section.append(targetGroup);
+    const fields = el('section', null, 'loom-input-fields');
+    const heading = el('div', null, 'field-head loom-section-head');
+    heading.append(el('h3', 'Fields'), helpHint('Choose the fields shown in the form. Required fields stay included unless a default or supplied value covers them. Updates leave every other field unchanged. Labels, help, types and limits come from the String’s fields.', 'Help: Input fields'));
+    const choices = el('div', null, 'loom-input-field-list checkbox-grid');
+    choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Input fields');
+    const available = schema.fields || [];
+    const shown = [...available];
+    for (const name of current.fields || []) if (!available.some(item => item.name === name)) shown.push({name, label: `${name} — missing`});
+    const rows = [];
+    for (const item of shown) {
+      const row = el('label', null, 'checkbox-label loom-input-field');
+      const input = el('input'); input.type = 'checkbox'; input.name = 'input-field'; input.value = item.name;
+      const label = el('span', item.label || item.name);
+      input.addEventListener('change', async () => {
+        const selectedFields = current.fields || available.map(field => field.name);
+        current.fields = input.checked ? selectedFields.includes(item.name) ? selectedFields : [...selectedFields, item.name] : selectedFields.filter(name => name !== item.name);
+        update(); await changed();
+      });
+      row.append(input, label); choices.append(row); rows.push({item, input});
+    }
+    fields.append(heading, choices);
+    if (!shown.length) fields.append(el('p', 'Add fields to this String in Workbench.', 'loom-muted'));
+    section.append(fields);
+    const compactField = el('select'); compactField.name = 'inputField';
+    compactField.addEventListener('change', async () => { current.fields = compactField.value ? [compactField.value] : []; await changed(); });
+    const compactGroup = field('Field', compactField, 'Only fields compatible with this control are available. Updating this field leaves the rest of the entry unchanged.');
+    const step = el('input'); step.name = 'step'; step.type = 'number'; step.step = 'any'; step.value = current.step ?? 1;
+    step.addEventListener('input', async () => { current.step = fieldInputValue({type: 'number'}, step); await changed(); });
+    const stepGroup = field('Step', step, 'Use 1 to increment, -1 to decrement, or another nonzero number. The field’s limits still apply.');
+    const labelInput = textControl('inputButtonLabel', current.buttonLabel, value => { current.buttonLabel = value; });
+    const labelGroup = field('Button text', labelInput, 'The action shown on the website. Leave blank to use the control’s default label.');
+    section.append(compactGroup, stepGroup, labelGroup);
+
+    const valuesSection = el('section', null, 'loom-input-values');
+    const valuesPanel = el('div', null, 'loom-input-values-panel'); valuesPanel.id = 'loom-input-values-panel';
+    let valuesOpen = !!Object.keys(current.values || {}).length || (inputControl(current) === 'button' && createsKnots());
+    const valuesToggle = button('Values', () => { valuesOpen = !valuesOpen; update(); }, 'quiet');
+    valuesToggle.id = 'loom-input-values-toggle'; valuesToggle.setAttribute('aria-controls', valuesPanel.id);
+    const valuesChevron = icon('chevron-right'); valuesChevron.className += ' loom-selection-chevron'; valuesToggle.append(valuesChevron);
+    const valuesHead = el('div', null, 'field-head loom-section-head');
+    valuesHead.append(valuesToggle, helpHint('Supply values when adding an entry. Schema defaults are used unless replaced here. Fixed values are saved in the weave; Today is the local date at use; Page value reads a named value supplied by the page. Values shown in a form remain editable. A button needs every required value supplied here or by the schema.', 'Help: Input values'));
+    const valueRows = [];
+    const addValueField = el('select'); addValueField.name = 'valueField';
+    const addValueButton = button('Add value', async () => {
+      const entry = valueRows.find(row => row.item.name === addValueField.value);
+      if (!entry) return;
+      current.values = {...current.values, [entry.item.name]: entry.fixed.read()};
+      valuesOpen = true; update(); await changed(); entry.fixed.input.focus();
+    }, 'quiet', 'plus');
+    const addValueGroup = el('div', null, 'loom-input-value-add');
+    addValueGroup.append(field('Field', addValueField), addValueButton);
+    const valueFields = [...available];
+    for (const name of Object.keys(current.values || {})) if (!available.some(item => item.name === name)) valueFields.push({name, label: `${name} — missing`, type: 'text'});
+    for (const item of valueFields) {
+      const row = el('fieldset', null, 'loom-input-value');
+      const value = current.values?.[item.name];
+      const source = el('select'); source.name = `value-source-${item.name}`;
+      source.append(option('default', 'Schema default'), option('fixed', 'Fixed value'));
+      if (item.type === 'date') source.append(option('today', 'Today'));
+      source.append(option('context', 'Page value'));
+      const currentSource = () => !Object.hasOwn(current.values || {}, item.name) ? 'default'
+        : current.values[item.name]?.context !== undefined ? 'context' : current.values[item.name]?.preset === 'today' ? 'today' : 'fixed';
+      source.value = currentSource();
+      function setValue(value) {
+        current.values = {...current.values, [item.name]: value};
+      }
+      const fixed = valueControl(item, source.value === 'fixed' ? value : item.default, `value-fixed-${item.name}`, async value => { setValue(value); await changed(); });
+      const fixedGroup = field('Fixed value', fixed.input, item.type === 'list' ? 'Enter one item per line.' : undefined);
+      const contextInput = textControl(`value-context-${item.name}`, source.value === 'context' ? value.context : '', value => { setValue({context: value}); });
+      contextInput.placeholder = item.name; contextInput.spellcheck = false;
+      const contextGroup = field('Page value name', contextInput, 'A simple name supplied by the page. Supply its temporary test value in Preview values.');
+      source.addEventListener('change', async () => {
+        if (source.value === 'default') {
+          if (current.values) { delete current.values[item.name]; if (!Object.keys(current.values).length) delete current.values; }
+        } else if (source.value === 'today' && item.type === 'date') setValue({preset: 'today'});
+        else if (source.value === 'context') setValue({context: contextInput.value});
+        else if (source.value === 'fixed') setValue(fixed.read());
+        else { source.value = currentSource(); return; }
+        const removed = source.value === 'default';
+        includeRequiredInputs(); update(); await changed();
+        if (removed) addValueField.focus();
+      });
+      row.append(el('legend', item.label || item.name), field('Value source', source, `${item.name} · ${item.type}. Choose how a new entry receives this value. Schema default removes this override.`), fixedGroup, contextGroup);
+      valuesPanel.append(row); valueRows.push({row, item, source, currentSource, fixed, fixedGroup, contextGroup});
+    }
+    if (!valueFields.length) valuesPanel.append(el('p', 'Add fields to this String in Workbench.', 'loom-muted'));
+    valuesPanel.append(addValueGroup);
+    valuesSection.append(valuesHead, valuesPanel); section.append(valuesSection);
+    let targetFingerprint = '', compactFingerprint = '', valueChoicesFingerprint = '', modeControl = '';
+    function update(rebuild = false) {
+      section.hidden = current.type !== 'form';
+      const chosenControl = inputControl(current), chosenMode = inputMode(current);
+      control.value = chosenControl;
+      if (modeControl !== chosenControl) {
+        modeControl = chosenControl;
+        mode.replaceChildren(option('create', chosenControl === 'button' ? 'Add entry' : 'Add knot'), option('update', chosenControl === 'button' ? 'Adjust number' : 'Update knot'));
+      }
+      mode.value = chosenMode;
+      modeGroup.hidden = !['form', 'button'].includes(chosenControl);
+      targetGroup.hidden = chosenMode !== 'update';
+      targetFromPage.checked = Object.hasOwn(current, 'targetContext');
+      targetField.hidden = targetFromPage.checked;
+      targetContextField.hidden = !targetFromPage.checked;
+      targetRetry.hidden = !recordsError;
+      fields.hidden = chosenControl !== 'form';
+      compactGroup.hidden = chosenControl === 'form' || (chosenControl === 'button' && chosenMode === 'create');
+      stepGroup.hidden = chosenControl !== 'button' || chosenMode !== 'update';
+      labelGroup.hidden = !['button', 'number', 'textarea'].includes(chosenControl);
+      valuesSection.hidden = !createsKnots();
+      valuesPanel.hidden = !valuesOpen; valuesToggle.setAttribute('aria-expanded', String(valuesOpen));
+      for (const row of valueRows) {
+        row.source.value = row.currentSource();
+        row.row.hidden = row.source.value === 'default';
+        row.fixedGroup.hidden = row.source.value !== 'fixed';
+        row.contextGroup.hidden = row.source.value !== 'context';
+      }
+      const unconfigured = available.filter(item => !Object.hasOwn(current.values || {}, item.name));
+      const nextValueChoices = serialise(unconfigured);
+      if (nextValueChoices !== valueChoicesFingerprint) {
+        const selected = addValueField.value;
+        valueChoicesFingerprint = nextValueChoices;
+        addValueField.replaceChildren(...unconfigured.map(item => option(item.name, item.label || item.name)));
+        addValueField.value = unconfigured.some(item => item.name === selected) ? selected : unconfigured[0]?.name || '';
+      }
+      addValueGroup.hidden = !unconfigured.length;
+      addValueButton.dataset.unavailable = String(!unconfigured.length);
+      for (const {item, input} of rows) {
+        input.checked = !current.fields || current.fields.includes(item.name);
+        input.dataset.unavailable = String(createsKnots() && chosenControl === 'form' && requiredInput(item) && input.checked);
+      }
+      const compactChoices = compactFields(), chosenField = current.fields?.length === 1 ? current.fields[0] : '';
+      const nextCompact = serialise({compactChoices, chosenField});
+      if (nextCompact !== compactFingerprint) {
+        compactFingerprint = nextCompact;
+        compactField.replaceChildren(option('', compactChoices.length ? 'Choose a field' : 'No compatible fields'));
+        if (chosenField && !compactChoices.some(item => item.name === chosenField)) {
+          const unavailable = option(chosenField, `${chosenField} — incompatible or missing`); unavailable.disabled = true; compactField.append(unavailable);
+        }
+        for (const item of compactChoices) compactField.append(option(item.name, item.label || item.name));
+        compactField.value = chosenField;
+      }
+      const primary = current.display || primaryField();
+      let eligible = [];
+      if (current.type === 'form' && chosenMode === 'update') {
+        try { validateWeave(current, schema); eligible = select(records, current); }
+        catch { /* problem() explains incomplete conditions without widening the choices. */ }
+      }
+      const values = eligible.map(record => ({id: record.id, label: record[primary] == null || record[primary] === '' ? record.id : String(record[primary])}));
+      const fingerprint = serialise({values, targetId: current.targetId, recordsLoading, control: chosenControl});
+      if (rebuild || fingerprint !== targetFingerprint) {
+        targetFingerprint = fingerprint; target.replaceChildren(option('', chosenControl === 'form' ? 'Choose in form' : 'Choose on website'));
+        if (current.targetId && !values.some(item => item.id === current.targetId)) target.append(option(current.targetId, `${current.targetId} — ${recordsLoading ? 'loading' : 'unavailable'}`));
+        const labels = new Map(); values.forEach(item => labels.set(item.label, (labels.get(item.label) || 0) + 1));
+        for (const item of values) target.append(option(item.id, labels.get(item.label) > 1 ? `${item.label} (${item.id})` : item.label));
+        target.value = current.targetId || '';
+      }
+    }
+    inputUI = {update}; update(true);
+  }
+  function renderConfig() {
+    selectionUI = null; inputUI = null;
+    configPane.replaceChildren();
+    if (!current) return;
+    const typeSelect = el('select'); typeSelect.name = 'type';
+    Object.entries(types).forEach(([value, label]) => typeSelect.append(option(value, label)));
+    typeSelect.value = current.type;
+    typeSelect.addEventListener('change', async () => {
+      const next = typeSelect.value;
+      if (!alive || busy || refreshing || sourceLoading || !Object.hasOwn(types, next)) { typeSelect.value = current.type; return; }
+      if (next === current.type) return;
+      current.type = next;
+      if (next === 'form') { current.mode ||= inputMode(current); includeRequiredInputs(); }
+      // Retain the actual condition inputs, including incomplete native number input.
+      renderButtonText(); updateType(); await changed(); await readRecords(); await changed();
+    });
+    configPane.append(field('Type', typeSelect, 'Randomiser picks one matching record. Filtered list shows every match. Counter counts matches. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
+    const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
+    configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
+    const sourceSelect = el('select'); sourceSelect.name = 'source';
+    if (!Object.keys(manifest.strings).length) sourceSelect.append(option('', 'No Strings available'));
+    else if (!Object.hasOwn(manifest.strings, current.source)) sourceSelect.append(option(current.source || '', 'Choose a String'));
+    for (const [id, definition] of Object.entries(manifest.strings)) sourceSelect.append(option(id, definition.label || id));
+    sourceSelect.value = current.source;
+    sourceSelect.addEventListener('change', async () => {
+      const next = sourceSelect.value;
+      if (!alive || busy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields and supplied values. Continue?')) { sourceSelect.value = current.source; return; }
+      const form = current, ticket = sourceTicket + 1;
+      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values;
+      previewContext = {}; contextFingerprint = '';
+      selectionMode = 'all'; selectionQuery = ''; resetRecords();
+      await readSchema();
+      if (!alive || ticket !== sourceTicket || current !== form || current.source !== next) return;
+      if (current.type === 'form') chooseCompactField();
+      renderConfig(); await changed(); await readRecords(); await changed();
+    });
+    configPane.append(field('String', sourceSelect, 'The collection this weave uses. Inputs write to this String; other weaves read it. Fields and conditions come from its structure.'));
+    const buttonSlot = el('div');
+    function renderButtonText() {
+      buttonSlot.hidden = current.type !== 'randomiser';
+      buttonSlot.replaceChildren();
+      if (!buttonSlot.hidden) buttonSlot.append(field('Button text', textControl('buttonLabel', current.buttonLabel || '', value => { current.buttonLabel = value; }), 'The action shown on the website. Leave blank to use “Pick a knot”.'));
+    }
+    renderButtonText(); configPane.append(buttonSlot);
+    const inputSection = el('section', null, 'loom-input-config'); configPane.append(inputSection);
+    const conditions = el('section', null, 'loom-conditions');
+    const conditionsHead = el('div', null, 'field-head loom-section-head');
+    conditionsHead.append(el('h3', 'Conditions'), helpHint('Every condition must match, including when you choose specific knots. Without conditions, all chosen knots are eligible. Numbers, dates and Yes/No values retain their types.', 'Help: Conditions'));
+    const rules = el('div', null, 'loom-rules');
+    conditions.append(conditionsHead, rules);
+    const add = button('Add condition', async () => {
+      const first = schema.fields?.[0] || normalFields()[0];
+      current.filters ??= []; current.filters.push(initialRule(first));
+      renderRules(); await changed(); [...rules.querySelectorAll('select')].at(-2)?.focus();
+    }, 'quiet', 'plus');
+    add.dataset.unavailable = String(!current.source || !!sourceError);
+    conditions.append(add); configPane.append(conditions);
+    function renderRules() {
+      rules.replaceChildren();
+      if (!current.filters?.length) rules.append(el('p', 'No conditions', 'loom-muted'));
+      (current.filters || []).forEach((rule, index) => {
+        const row = el('div', null, 'loom-rule');
+        const fieldSelect = el('select'); fieldSelect.name = `rule-${index}-field`;
+        const choices = normalFields();
+        if (!choices.some(item => item.name === rule.field)) fieldSelect.append(option(rule.field, `${rule.field} — missing`));
+        choices.forEach(item => fieldSelect.append(option(item.name, item.label || item.name)));
+        fieldSelect.value = rule.field;
+        const definition = choices.find(item => item.name === rule.field);
+        fieldSelect.addEventListener('change', async () => {
+          current.filters[index] = initialRule(choices.find(item => item.name === fieldSelect.value));
+          renderRules(); await changed(); [...rules.querySelectorAll('select')].find(node => node.name === `rule-${index}-field`)?.focus();
+        });
+        const comparison = el('select'); comparison.name = `rule-${index}-operator`;
+        const allowed = allowedOperators(definition?.type);
+        if (!allowed.includes(rule.operator)) comparison.append(option(rule.operator, `${rule.operator} — unavailable`));
+        allowed.forEach(key => comparison.append(option(key, operators[key])));
+        comparison.value = rule.operator;
+        comparison.addEventListener('change', async () => {
+          rule.operator = comparison.value;
+          if (emptyOperators.has(rule.operator)) delete rule.value;
+          else if (!Object.hasOwn(rule, 'value')) rule.value = initialRule(definition || { name: rule.field }).value;
+          renderRules(); await changed(); [...rules.querySelectorAll('select')].find(node => node.name === `rule-${index}-operator`)?.focus();
+        });
+        row.append(field('Field', fieldSelect), field('Comparison', comparison));
+        if (!emptyOperators.has(rule.operator)) {
+          let value;
+          if (definition?.type === 'boolean') {
+            value = el('select'); value.append(option(true, 'Yes'), option(false, 'No')); value.value = String(rule.value);
+            value.addEventListener('change', async () => { rule.value = value.value === 'true'; await changed(); });
+          } else if (definition?.type === 'select' || (definition?.type === 'reference' && references.has(definition.name))) {
+            value = el('select'); value.append(option('', 'Choose…'));
+            const options = definition.type === 'reference' ? references.get(definition.name) : (definition.options || []).map(item => typeof item === 'object' ? item : { value: item, label: item });
+            if (rule.value && !options.some(item => String(item.value) === String(rule.value))) value.append(option(rule.value, `${rule.value} — missing`));
+            options.forEach(item => value.append(option(item.value, String(item.label)))); value.value = rule.value ?? '';
+            value.addEventListener('change', async () => { rule.value = value.value; await changed(); });
+          } else {
+            value = el('input'); value.type = definition?.type === 'number' ? 'number' : definition?.type === 'date' ? 'date' : 'text';
+            if (definition?.type === 'number') value.step = 'any';
+            value.value = rule.value ?? '';
+            value.addEventListener('input', async () => { rule.value = definition?.type === 'number' ? value.value === '' ? null : Number(value.value) : value.value; await changed(); });
+          }
+          value.name = `rule-${index}-value`;
+          row.append(field('Value', value));
+        }
+        const removeRule = button('Remove condition', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet loom-remove-condition', 'xmark');
+        row.append(removeRule); rules.append(row);
+      });
+    }
+    renderRules();
+    renderSelection();
+    renderInputControls(inputSection, updateType);
+    function updateType() {
+      conditions.hidden = createsKnots();
+      selectionUI?.update(); inputUI?.update();
+    }
+    updateType();
+  }
+  async function readSchema() {
+    const ticket = ++sourceTicket;
+    sourceLoading = true; updateControls();
+    sourceError = ''; references = new Map();
+    try {
+      if (!current?.source || !Object.hasOwn(manifest.strings, current.source)) { schema = { fields: [] }; return; }
+      const next = await knott.schema(current.source);
+      if (!alive || ticket !== sourceTicket) return;
+      schema = next;
+      const links = (schema.fields || []).filter(item => item.type === 'reference' && item.string);
+      const results = await Promise.allSettled(links.map(async field => {
+        const [records, structure] = await Promise.all([knott.get(field.string), knott.schema(field.string)]);
+        return records.map(item => ({ value: item.id, label: item[field.display || structure.presentation?.primary || 'title'] ?? item.id }));
+      }));
+      if (!alive || ticket !== sourceTicket) return;
+      results.forEach((result, index) => { if (result.status === 'fulfilled') references.set(links[index].name, result.value); });
+    } catch (error) { if (alive && ticket === sourceTicket) { schema = { fields: [] }; sourceError = error.message; } }
+    finally { if (alive && ticket === sourceTicket) { sourceLoading = false; updateControls(); } }
+  }
+  function canLeave() { return !dirty() || globalThis.confirm('Discard unsaved changes to this weave?'); }
+  async function setCurrent(value) {
+    current = copy(value || defaultConfig()); selected = value?.id || '';
+    previewContext = {}; contextFingerprint = '';
+    const form = current;
+    baselineRecord = value ? serialise(value) : null;
+    selectionMode = current.selectedIds?.length ? 'selected' : 'all'; selectionQuery = ''; resetRecords();
+    markClean(); updateOptions();
+    await readSchema(); if (!alive || current !== form) return;
+    selectionOpen = selectionMode === 'selected' || missingDisplay() || (current.type !== 'counter' && !!current.display && current.display !== primaryField());
+    renderConfig(); await readRecords();
+    if (!alive || current !== form) return;
+    updateControls(); await updatePreview();
+  }
+  async function chooseNew() {
+    if (busy || refreshing || sourceLoading || !canLeave()) return;
+    await setCurrent(null); configPane.querySelector('input')?.focus();
+  }
+  selector.addEventListener('change', async () => {
+    if (busy || refreshing || sourceLoading || !canLeave()) { selector.value = selected; return; }
+    await setCurrent(saved.find(item => item.id === selector.value) || null);
+  });
+  async function discardChanges() {
+    if (busy || refreshing || sourceLoading || !canLeave()) return;
+    try {
+      manifest = await knott.config(); filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
+      saved = await loadWeaves(knott);
+      await setCurrent(saved.find(item => item.id === selected) || null);
+    } catch (error) { notify(error.message, 'error'); }
+  }
+  async function latestForWrite() {
+    const nextManifest = await knott.config();
+    const path = nextManifest.weaves || 'fabric/weaves/saved.yaml';
+    if (path !== filePath) throw new Error('The weave file location changed. Discard this form and reopen the weave before saving.');
+    const latest = await loadWeaves(knott);
+    const previous = latest.find(item => item.id === selected);
+    if (selected && serialise(previous) !== baselineRecord) throw new Error('This weave changed elsewhere. Your form is still here. Discard it to load the saved version before editing again.');
+    return { path, latest };
+  }
+  async function finishWrite() {
+    busy = false; updateControls();
+    if (pendingRefresh) { pendingRefresh = false; await refresh(); }
+  }
+  async function save() {
+    if (busy || refreshing || sourceLoading || waitingForRecords() || !current) return false;
+    const message = problem();
+    if (message) { notify(message, 'error'); return false; }
+    if (selected && !dirty()) return true;
+    busy = true; updateControls();
+    try {
+      const { path, latest } = await latestForWrite();
+      const snapshot = copy(current); snapshot.name = snapshot.name.trim();
+      if (!snapshot.id) snapshot.id = makeId(snapshot.name, latest);
+      validateWeave(snapshot, schema);
+      const index = latest.findIndex(item => item.id === snapshot.id);
+      if (index >= 0) latest[index] = snapshot; else latest.push(snapshot);
+      await knott.stageFile(path, stringify(latest));
+      if (!alive) return false;
+      saved = latest; current.id = snapshot.id; current.name = snapshot.name; selected = snapshot.id;
+      baselineRecord = serialise(snapshot); markClean(); updateOptions();
+      const name = [...configPane.querySelectorAll('input')].find(item => item.name === 'name'); if (name) name.value = current.name;
+      notify(knott.status?.().storageAvailable === false ? 'Weave kept for this visit. Export drafts or publish before closing.' : 'Weave draft saved.', 'success');
+      return true;
+    } catch (error) { if (alive) notify(error.message, 'error'); return false; }
+    finally { if (alive) await finishWrite(); }
+  }
+  async function removeCurrent() {
+    if (busy || refreshing || sourceLoading || !selected || !globalThis.confirm(`Delete “${current.name || selected}”? Placed embeds will no longer have this configuration after publishing. Unsaved changes to this weave will also be discarded.`)) return;
+    busy = true; updateControls();
+    try {
+      const { path, latest } = await latestForWrite();
+      const next = latest.filter(item => item.id !== selected);
+      await knott.stageFile(path, stringify(next));
+      if (!alive) return;
+      saved = next; await setCurrent(saved[0] || null);
+      notify('Weave removal saved as a draft.', 'success');
+    } catch (error) { if (alive) notify(error.message, 'error'); }
+    finally { if (alive) await finishWrite(); }
+  }
+  async function refresh() {
+    if (!alive) return;
+    if (busy || refreshing) { pendingRefresh = true; return; }
+    refreshing = true; updateControls();
+    try {
+      const nextManifest = await knott.config();
+      const latest = await loadWeaves(knott);
+      if (!alive) return;
+      const stringsChanged = serialise(manifest.strings) !== serialise(nextManifest.strings);
+      manifest = nextManifest; saved = latest; loadError = '';
+      if (!current) {
+        filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
+        await setCurrent(saved[0] || null);
+      } else if (!dirty()) {
+        filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
+        const item = selected ? saved.find(item => item.id === selected) : null;
+        if ((selected && (!item || serialise(item) !== baselineRecord))) await setCurrent(item || saved[0] || null);
+        else {
+          const before = serialise(schema), previousReferences = serialise([...references]), previousSource = sourceError;
+          await readSchema();
+          if (stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references]) || previousSource !== sourceError) renderConfig();
+          await readRecords({reload: true});
+          updateOptions(); await updatePreview();
+        }
+      } else {
+        const before = serialise(schema), previousReferences = serialise([...references]);
+        await readSchema();
+        if (stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references])) renderConfig();
+        await readRecords({reload: true});
+        updateOptions(); await updatePreview();
+      }
+    } catch (error) {
+      if (!alive) return;
+      loadError = error.message;
+      if (!current) { current = defaultConfig(); selectionMode = 'all'; markClean(); renderConfig(); }
+      await updatePreview();
+    } finally {
+      if (alive) { refreshing = false; updateControls(); }
+    }
+    if (pendingRefresh && alive && !busy) { pendingRefresh = false; await refresh(); }
+  }
+
+  await refresh();
+  unsubscribe = knott.subscribe?.('*', () => { void refresh(); });
+  return {
+    refresh,
+    save,
+    isDirty: () => busy || dirty(),
+    focus() { selector.focus(); },
+    destroy() {
+      alive = false; previewTicket++; sourceTicket++; recordsTicket++; selectionUI = null; inputUI = null;
+      unsubscribe?.(); previewDispose?.(); host.replaceChildren();
+    }
+  };
+}

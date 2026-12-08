@@ -1,0 +1,23 @@
+project:
+  name: Playground
+  theme: light
+weaves: fabric/weaves/saved.yaml
+fabric:
+  theme: index
+  string: games
+publishing:
+  enabled: true
+  branch: main
+  workflow: knott-publish.yml
+strings:
+  games:
+    label: Games
+    publish:
+      enabled: true
+      path: games
+    schema: data/schemas/games.yaml
+    data: data/strings/games.yaml
+  plays:
+    label: Play history
+    schema: data/schemas/plays.yaml
+    data: data/strings/plays.yaml

@@ -1,0 +1,9 @@
+{
+  "name": "boardgames",
+  "version": "01.3",
+  "date": "2026-12-08",
+  "requiresKnott": "0.6.0-rc.5",
+  "archive": "knott-boardgames-01.3-update.tar",
+  "walkthrough": "WALKTHROUGH.md",
+  "changelog": "CHANGELOG.md"
+}

@@ -1,0 +1,72 @@
+name: Publish Knott
+
+on:
+  push:
+    # knott.yaml chooses the publishing branch. No second branch setting to edit.
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knott-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      enabled: ${{ steps.target.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check publishing settings
+        id: target
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, appendFile } from 'node:fs/promises';
+          import { parse } from './knott/core/yaml.js';
+          const config = parse(await readFile('knott.yaml', 'utf8'));
+          const enabled = config.publishing?.enabled === true
+            && process.env.GITHUB_REF === `refs/heads/${config.publishing.branch || 'main'}`;
+          await appendFile(process.env.GITHUB_OUTPUT, `enabled=${enabled}\n`);
+          if (!enabled) console.log('Publishing is disabled for this branch.');
+          NODE
+      - name: Configure Pages
+        if: steps.target.outputs.enabled == 'true'
+        id: pages
+        uses: actions/configure-pages@v6
+      - name: Build pages
+        if: steps.target.outputs.enabled == 'true'
+        env:
+          KNOTT_SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: node knott/publish.mjs --base-url "$KNOTT_SITE_URL"
+      - name: Upload site
+        if: steps.target.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

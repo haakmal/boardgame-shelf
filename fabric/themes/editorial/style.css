@@ -1,0 +1,12 @@
+/* Editorial: larger typography and supporting values. */
+body { max-width: 52rem; }
+h1 { font: 400 clamp(2.75rem, 7vw, 5rem)/1.05 Georgia, serif; letter-spacing: -.045em; }
+.knot-list { list-style: none; padding: 0; margin: 0; counter-reset: entry; border-top: 1px solid var(--line); }
+.knot-list > li { counter-increment: entry; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; padding: 1.35rem 0; border-bottom: 1px solid var(--line); }
+.knot-list > li::before { content: counter(entry, decimal-leading-zero); color: var(--muted); font-size: .8rem; padding-top: .5rem; font-variant-numeric: tabular-nums; }
+.knot-title { font: 400 clamp(1.5rem, 3vw, 2.25rem)/1.2 Georgia, serif; }
+.knot-details { display: flex; flex-wrap: wrap; gap: .65rem 1.75rem; margin: .75rem 0 0; font-size: .82rem; }
+.knot-details > div { min-width: 0; max-width: 100%; }
+.knot-details dt { color: var(--muted); }
+.knot-details dd { margin: .15rem 0 0; }
+@media (max-width: 420px) { .knot-list > li { grid-template-columns: 1.65rem minmax(0, 1fr); gap: .5rem; } }

@@ -1,0 +1,135 @@
+/** A small reader for Knott's own Markdown guides. No arbitrary files are fetched. */
+import { escapeHTML, renderMarkdown } from '../knott/core/content.js';
+
+export const GUIDES = Object.freeze([
+  ['getting-started', 'Getting started', 'getting-started.md'],
+  ['overview', 'Guide overview', 'README.md'],
+  ['workbench', 'Workbench', 'workbench.md'],
+  ['loom', 'Loom', 'loom.md'],
+  ['publishing', 'Publishing', 'publishing.md'],
+  ['fabric', 'Themes', 'fabric.md'],
+  ['api', 'Data API', 'api.md'],
+  ['weave-recipes', 'Weave recipes', 'weave-recipes.md'],
+  ['weave-patterns', 'Weave patterns', 'weave-patterns.md'],
+  ['weave-runtime', 'Weave runtime', '../fabric/weaves/README.md'],
+  ['decisions', 'Decisions', 'decisions.md'],
+  ['updates', 'Updates', 'updates.md'],
+  ['verification', 'Verification', 'verification.md'],
+  ['readme', 'Project README', '../README.md'],
+  ['contributing', 'Contributing', '../CONTRIBUTING.md'],
+  ['notices', 'Third-party notices', '../THIRD_PARTY_NOTICES.md'],
+  ['changelog', 'Changelog', '../CHANGELOG.md'],
+  ['brand', 'Brand assets', '../knott/brand/README.md']
+].map(([id, label, path]) => Object.freeze({ id, label, path })));
+
+export function guideFor(id = 'getting-started') {
+  const guide = GUIDES.find(item => item.id === id);
+  if (!guide) throw new Error('Guide not found. Choose a guide from the menu.');
+  return guide;
+}
+
+/** Resolve from the Markdown file, including files outside docs/. */
+export function resolveGuideLink(value, id, baseURL) {
+  const guide = guideFor(id);
+  if (typeof value !== 'string' || !value) return null;
+  try {
+    const decoded = decodeURIComponent(value);
+    if (/[\x00-\x20\x7f\\]/.test(value) || /[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith('//')) return null;
+    const base = new URL(baseURL), target = new URL(value, new URL(guide.path, base));
+    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) return null;
+    const match = GUIDES.find(item => {
+      const file = new URL(item.path, base);
+      return file.origin === target.origin && file.pathname === target.pathname;
+    });
+    return match ? new URL(`?guide=${match.id}${target.hash}`, base).href : target.href;
+  } catch { return null; }
+}
+
+function rewriteLinks(text, id, baseURL) {
+  return text.replace(/(`[^`]*`)|(!?\[[^\]\n]*\]\()([^\n)]*)(\))/g, (match, code, start, value, end) => {
+    if (code) return code;
+    const link = resolveGuideLink(value, id, baseURL);
+    return link ? `${start}${link}${end}` : match.replace('[', '\\[');
+  });
+}
+
+export function headingId(text) {
+  return text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[`*_]/g, '')
+    .normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-') || 'section';
+}
+
+function cells(line) {
+  const source = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  const result = []; let cell = '', code = false;
+  for (let i = 0; i < source.length; i++) {
+    const character = source[i];
+    if (character === '\\' && i + 1 < source.length) { cell += character + source[++i]; continue; }
+    if (character === '`') code = !code;
+    if (character === '|' && !code) { result.push(cell.trim()); cell = ''; }
+    else cell += character;
+  }
+  result.push(cell.trim()); return result;
+}
+
+export function renderGuide(source, id = 'getting-started', baseURL = 'https://knott.invalid/docs/') {
+  guideFor(id);
+  const lines = String(source).replace(/\r\n?/g, '\n').split('\n'), output = [], used = new Set();
+  const inline = text => renderMarkdown(`x ${rewriteLinks(text, id, baseURL)}`).replace(/^<p>x /, '').replace(/<\/p>$/, '');
+  const fence = line => /^\s{0,3}(`{3,}|~{3,})/.exec(line);
+  const table = i => i + 1 < lines.length && lines[i].includes('|')
+    && cells(lines[i + 1]).every(value => /^:?-{3,}:?$/.test(value))
+    && cells(lines[i]).length === cells(lines[i + 1]).length;
+  for (let i = 0; i < lines.length;) {
+    const opening = fence(lines[i]);
+    if (opening) {
+      const code = []; i++;
+      while (i < lines.length && !(fence(lines[i])?.[1].startsWith(opening[1]))) code.push(lines[i++]);
+      if (i < lines.length) i++;
+      output.push(`<pre tabindex="0"><code>${escapeHTML(code.join('\n'))}</code></pre>`); continue;
+    }
+    const heading = /^(#{1,6})\s+(.+)$/.exec(lines[i]);
+    if (heading) {
+      const base = headingId(heading[2]); let anchor = base, suffix = 1;
+      while (used.has(anchor)) anchor = `${base}-${suffix++}`;
+      used.add(anchor);
+      output.push(`<h${heading[1].length} id="${escapeHTML(anchor)}">${inline(heading[2])}</h${heading[1].length}>`); i++; continue;
+    }
+    if (table(i)) {
+      const headers = cells(lines[i]), rows = []; i += 2;
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|') && !fence(lines[i])) rows.push(cells(lines[i++]));
+      output.push(`<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table><thead><tr>${headers.map(text => `<th scope="col">${inline(text)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${headers.map((_, index) => `<td>${inline(row[index] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); continue;
+    }
+    const block = [lines[i++]];
+    while (i < lines.length && !fence(lines[i]) && !/^#{1,6}\s/.test(lines[i]) && !table(i)) block.push(lines[i++]);
+    output.push(renderMarkdown(block.map(line => rewriteLinks(line, id, baseURL)).join('\n')));
+  }
+  return output.join('\n');
+}
+
+export async function mountGuide({ doc, location, fetcher = globalThis.fetch?.bind(globalThis), baseURL }) {
+  const select = doc.getElementById('guide-select'), content = doc.getElementById('guide-content');
+  const status = doc.getElementById('guide-status'), source = doc.getElementById('guide-source');
+  for (const guide of GUIDES) {
+    const option = doc.createElement('option'); option.value = guide.id; option.textContent = guide.label; select.append(option);
+  }
+  select.addEventListener('change', () => location.assign(new URL(`?guide=${select.value}`, baseURL).href));
+  let available = false;
+  try {
+    const id = new URL(location.href).searchParams.get('guide') || 'getting-started', guide = guideFor(id);
+    select.value = id; source.href = new URL(guide.path, baseURL).href; available = true;
+    doc.title = `Knott / ${guide.label}`;
+    const response = await fetcher(source.href, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`Could not load this guide (HTTP ${response.status}). Open its Markdown source or choose another guide.`);
+    content.innerHTML = renderGuide(await response.text(), id, baseURL);
+    status.hidden = true;
+    if (location.hash) {
+      let anchor; try { anchor = decodeURIComponent(location.hash.slice(1)); } catch { anchor = ''; }
+      doc.getElementById(anchor)?.scrollIntoView?.();
+    }
+  } catch (error) { status.textContent = error.message; source.hidden = !available; }
+  finally { content.setAttribute('aria-busy', 'false'); }
+}
+
+if (typeof document !== 'undefined' && document.querySelector('[data-knott-guide]')) {
+  await mountGuide({ doc: document, location: window.location, baseURL: new URL('./', import.meta.url) });
+}

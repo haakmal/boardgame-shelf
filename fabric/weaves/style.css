@@ -1,0 +1,111 @@
+/* Optional weave styles. Override these classes in an ordinary theme stylesheet. */
+.knott-weave[hidden] { display: none; }
+.knott-weave {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--text, inherit);
+  background: var(--bg, var(--background, transparent));
+  border: 1px solid var(--border, var(--line, currentColor));
+  border-radius: var(--radius, 5px);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  font: inherit;
+}
+.knott-weave-title {
+  margin: 0;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.knott-weave-output { min-width: 0; width: 100%; }
+.knott-weave-selection, .knott-weave-count {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.knott-weave a { color: inherit; text-underline-offset: .15em; text-decoration-thickness: 1px; }
+.knott-weave a:hover { text-decoration-thickness: 2px; }
+.knott-weave-list { margin: 0; padding-left: 1.25rem; }
+.knott-weave-list li + li { margin-top: .4rem; }
+.knott-weave-status { margin: 0; color: var(--muted, inherit); font-size: .8rem; overflow-wrap: anywhere; }
+.knott-weave-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 36px;
+  max-width: 100%;
+  margin: 0;
+  border: 1px solid var(--text, currentColor);
+  border-radius: var(--radius, 5px);
+  padding: .5rem .75rem;
+  background: var(--text, #171717);
+  color: var(--bg, var(--background, #fff));
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.knott-weave-action:hover:not(:disabled) { background: var(--muted, #626262); }
+.knott-weave-action:disabled { opacity: .45; cursor: not-allowed; }
+.knott-weave :focus-visible { outline: 2px solid var(--text, currentColor); outline-offset: 3px; }
+.knott-weave-action [data-icon="shuffle"] {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background: currentColor;
+  mask: url('../../knott/workbench/icons/shuffle.svg') center/contain no-repeat;
+  -webkit-mask: url('../../knott/workbench/icons/shuffle.svg') center/contain no-repeat;
+}
+
+/* Input weaves use the same border, type and colour tokens as read weaves. */
+.knott-weave-note { margin: 0; color: var(--muted, inherit); font-size: .8rem; line-height: 1.5; }
+.knott-weave-note[hidden], .knott-weave-status:empty { display: none; }
+.knott-weave-form, .knott-weave-fields { display: flex; flex-direction: column; gap: 1rem; min-width: 0; width: 100%; }
+.knott-weave-field, .knott-weave-target { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.knott-weave-target:empty { display: none; }
+.knott-weave-field-head { display: flex; align-items: baseline; gap: .5rem; }
+.knott-weave-form label { font-size: .85rem; font-weight: 500; }
+.knott-weave-form input:not([type="checkbox"]), .knott-weave-form select, .knott-weave-form textarea {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 38px; margin: 0;
+  border: 1px solid var(--border, var(--line, currentColor)); border-radius: var(--radius, 5px);
+  padding: .5rem .65rem; background: var(--bg, var(--background, transparent)); color: inherit; font: inherit; font-size: .9rem;
+}
+.knott-weave-form textarea { resize: vertical; line-height: 1.5; }
+.knott-weave-form :disabled { opacity: .5; }
+.knott-weave-checkboxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; }
+.knott-weave-checkbox { display: inline-flex; align-items: start; gap: .5rem; line-height: 1.5; overflow-wrap: anywhere; }
+.knott-weave-checkbox input { margin: .15em 0 0; width: 1rem; height: 1rem; flex: 0 0 1rem; accent-color: var(--text, #171717); }
+.knott-weave-hint { position: relative; margin-left: auto; font-size: .8rem; font-weight: 400; }
+.knott-weave-hint summary { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border: 1px solid var(--border, var(--line, currentColor)); border-radius: 50%; cursor: pointer; list-style: none; }
+.knott-weave-hint summary::-webkit-details-marker { display: none; }
+.knott-weave-hint p { position: absolute; top: 100%; right: 0; z-index: 1; box-sizing: border-box; width: min(17rem, 65vw); margin: .5rem 0 0; border: 1px solid var(--border, var(--line, currentColor)); border-radius: var(--radius, 5px); padding: .75rem; color: var(--text, #171717); background: var(--bg, var(--background, #fff)); line-height: 1.5; }
+.knott-weave-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.knott-weave-actions [hidden] { display: none; }
+.knott-weave-action-secondary { background: transparent; color: inherit; border-color: var(--border, var(--line, currentColor)); }
+.knott-weave-action-secondary:hover:not(:disabled) { background: var(--hover, var(--surface, transparent)); border-color: currentColor; }
+.knott-weave-workbench { margin: .5rem; font-size: .8rem; }
+.knott-weave-icon { display: inline-block; width: 14px; height: 14px; flex: 0 0 14px; background: currentColor; mask: var(--weave-icon) center/contain no-repeat; -webkit-mask: var(--weave-icon) center/contain no-repeat; }
+.knott-weave-icon[data-icon="floppy-disk"] { --weave-icon: url('../../knott/workbench/icons/floppy-disk.svg'); }
+.knott-weave-icon[data-icon="check"] { --weave-icon: url('../../knott/workbench/icons/check.svg'); }
+.knott-weave-icon[data-icon="plus"] { --weave-icon: url('../../knott/workbench/icons/plus.svg'); }
+.knott-weave-icon[data-icon="arrow-down"] { --weave-icon: url('../../knott/workbench/icons/arrow-down.svg'); }
+/* Compact controls keep the same theme hooks without a full form's spacing. */
+.knott-weave-input:not(.knott-weave-input-form) { gap: .75rem; }
+.knott-weave-input-button .knott-weave-fields:empty { display: none; }
+.knott-weave-adjustment { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1rem; }
+.knott-weave-value { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.knott-weave-input-number input { max-width: 12rem; }
+.knott-weave-input-toggle .knott-weave-checkboxes { grid-template-columns: 1fr; }
+.knott-weave-toggle { min-height: 36px; align-items: center; cursor: pointer; }
+.knott-weave-toggle input { margin-top: 0; }
+.knott-weave-input-toggle .knott-weave-actions:not(:has(> :not([hidden]))) { display: none; }
+@media (max-width: 360px) { .knott-weave-checkboxes { grid-template-columns: 1fr; } }

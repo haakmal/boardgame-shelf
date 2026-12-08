@@ -1,0 +1,84 @@
+/* Loom shares the workbench's monochrome tokens, controls and spacing. */
+.loom { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
+.loom-toolbar { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; padding:var(--space-4) var(--gutter); border-bottom:1px solid var(--border); }
+.loom-toolbar button { flex:none; white-space:nowrap; }
+.loom-selector>select { width:auto; min-width:0; padding-right:var(--space-3); }
+.loom-toolbar>.field-help { flex:none; position:relative; }
+.loom-toolbar>.field-help[open]>p { position:absolute; top:calc(100% + var(--space-2)); right:0; width:min(290px,85vw); z-index:3; }
+.loom-state,.loom-muted,.loom-embed-hint { color:var(--muted); font-size:12px; }
+.loom-columns { display:grid; grid-template-columns:minmax(260px,350px) minmax(0,1fr); flex:1; min-height:0; min-width:0; }
+.loom-config { display:flex; flex-direction:column; gap:var(--space-6); padding:var(--space-6) var(--gutter); min-width:0; overflow:auto; border-right:1px solid var(--border); scrollbar-width:thin; }
+.loom-field { display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
+.loom-section-head,.loom-preview-head { min-width:0; }
+.loom-section-head>h3,.loom-preview-head>h2 { display:flex; align-items:center; min-height:var(--space-6); }
+.loom-field-head { min-width:0; }
+.loom-field-head>label { display:flex; font-size:12px; font-weight:550; min-height:20px; }
+.loom .field-help { min-width:0; }
+.loom .field-help>summary { cursor:pointer; }
+.loom-conditions { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
+.loom-conditions>button { align-self:flex-start; }
+.loom-rules { display:flex; flex-direction:column; gap:var(--space-3); }
+.loom-rule { display:flex; flex-direction:column; gap:var(--space-3); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); min-width:0; }
+.loom-rule .loom-field-head>label { font-size:11px; color:var(--muted); }
+.loom-remove-condition { align-self:flex-start; font-size:12px; min-height:30px; }
+.loom-selection { display:flex; flex-direction:column; gap:var(--space-3); border-top:1px solid var(--border); padding-top:var(--space-4); min-width:0; }
+.loom-selection>button,.loom-result-label>button { align-self:flex-start; }
+.loom-selection-chevron { margin-left:var(--space-1); }
+#loom-selection-toggle[aria-expanded=true] .loom-selection-chevron { transform:rotate(90deg); }
+.loom-selection-options,.loom-knot-chooser,.loom-result-label { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
+.loom-selection-options { container-type:inline-size; gap:var(--space-4); }
+.loom-knot-list { max-height:240px; overflow:auto; scrollbar-width:thin; border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-2) var(--space-3); }
+.loom-knot-option { align-items:flex-start; font-size:12px; }
+.loom-knot-option input { margin-top:1px; }
+.loom-knot-label { overflow-wrap:anywhere; }
+.loom-knot-label>small { display:block; font-size:11px; font-weight:400; }
+.loom-selection-actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+.loom-selection-actions>button { font-size:12px; }
+.loom-input-config { display:flex; flex-direction:column; gap:var(--space-6); min-width:0; }
+.loom-input-target,.loom-input-fields { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
+.loom-input-target>button { align-self:flex-start; }
+.loom-input-field-list { border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); }
+.loom-input-field { align-items:flex-start; font-size:12px; min-width:0; }
+.loom-input-field input { margin-top:1px; }
+.loom-input-field>span { overflow-wrap:anywhere; }
+.loom-input-context-switch { align-self:flex-start; font-size:12px; }
+.loom-input-values { border-top:1px solid var(--border); padding-top:var(--space-4); }
+.loom-input-values-panel { display:flex; flex-direction:column; gap:var(--space-3); padding-top:var(--space-3); }
+.loom-input-value { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); }
+.loom-input-value>legend { font-size:12px; font-weight:550; padding:0 var(--space-1); }
+.loom-input-value textarea { min-height:72px; resize:vertical; }
+.loom-input-value-add { display:flex; align-items:flex-end; gap:var(--space-2); min-width:0; }
+.loom-input-value-add>.loom-field { flex:1; }
+.loom-input-value-add>button { flex:none; }
+#loom-input-values-toggle[aria-expanded=true] .loom-selection-chevron { transform:rotate(90deg); }
+.loom [hidden] { display:none; }
+.loom-test { min-width:0; overflow:auto; padding:var(--space-6) clamp(16px,4vw,64px); scrollbar-width:thin; }
+.loom-preview-head { max-width:820px; margin:0 auto var(--space-4); }
+.loom-preview-head h2 { font-size:14px; letter-spacing:0; }
+.loom-preview-values { max-width:820px; margin:0 auto var(--space-4); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-4); }
+.loom-context-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:var(--space-4); margin-top:var(--space-3); }
+.loom-context-fields textarea { min-height:72px; resize:vertical; }
+.loom-preview { max-width:820px; min-height:260px; margin:0 auto; display:flex; flex-direction:column; justify-content:center; }
+.loom-preview-message { color:var(--muted); font-size:13px; }
+.loom-preview .knott-weave { width:100%; }
+.loom-embed-actions { max-width:820px; margin:var(--space-4) auto 0; display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
+.loom-embed-actions button { flex:none; }
+.loom-embed-hint { flex-basis:100%; }
+.loom-embed-hint:empty { display:none; }
+.loom-code { max-width:820px; margin:var(--space-6) auto 0; padding-top:var(--space-4); border-top:1px solid var(--border); }
+.loom-code>.loom-field { max-width:360px; margin-bottom:var(--space-4); }
+.loom-code textarea { font:12px/1.6 var(--mono); min-height:240px; white-space:pre; overflow:auto; tab-size:2; }
+@media(max-width:820px) {
+  .loom-columns { display:block; overflow:auto; }
+  .loom-config,.loom-test { overflow:visible; }
+  .loom-config { border-right:0; border-bottom:1px solid var(--border); }
+  .loom-preview { min-height:220px; }
+  .loom-toolbar>.grow { display:none; }
+  .loom-toolbar>.field-help { margin-left:auto; }
+}
+@media(max-width:460px) {
+  .loom-toolbar { gap:var(--space-2); }
+  .loom-state { margin-left:auto; }
+  .loom-toolbar>.field-help { margin-left:0; }
+  .loom-test { padding:var(--space-6) var(--gutter); }
+}

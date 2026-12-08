@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createKnott} from '../core/knott.js';
+const make=()=>createKnott({base:new URL('./fixtures/project/',import.meta.url),fetcher:async url=>{try{const text=await readFile(url,'utf8');return {ok:true,text:async()=>text};}catch{return {ok:false,status:404};}}});
+test('manifest and strings load',async()=>{const k=make();assert.deepEqual(Object.keys((await k.config()).strings),['games','plays']);assert.equal((await k.get('games')).length,6);assert.equal((await k.get('plays')).length,3);});
+test('IDs and schemas',async()=>{const k=make();assert.equal((await k.get('games','azul')).title,'Azul');assert.equal(await k.get('games','missing'),null);assert.equal((await k.schema('plays')).fields[0].type,'reference');});
+test('copies do not alter cache',async()=>{const k=make();const games=await k.get('games');games[0].title='changed';assert.equal((await k.get('games'))[0].title,'Azul');assert.equal((await k.refresh('games')).length,6);});
+test('unknown strings reject',async()=>{await assert.rejects(make().get('unknown'),/Unknown string/);});
+test('reference integrity and unique identifiers',async()=>{const k=make(),games=await k.get('games'),plays=await k.get('plays');assert.equal(new Set(games.map(g=>g.id)).size,games.length);assert.ok(plays.every(p=>games.some(g=>g.id===p.game_id)));});

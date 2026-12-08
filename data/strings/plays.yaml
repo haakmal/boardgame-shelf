@@ -1,0 +1,12 @@
+- id: play-01
+  game_id: azul
+  date: 2026-11-20
+  players: 3
+- id: play-02
+  game_id: root
+  date: 2026-09-12
+  players: 4
+- id: play-03
+  game_id: azul
+  date: 2026-12-01
+  players: 2

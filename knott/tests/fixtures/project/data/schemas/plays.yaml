@@ -1,0 +1,20 @@
+presentation:
+  primary: game_id
+  secondary:
+    - date
+    - players
+fields:
+  - name: game_id
+    label: Game
+    type: reference
+    string: games
+    display: title
+    required: true
+  - name: date
+    label: Date
+    type: date
+    required: true
+  - name: players
+    label: Players
+    type: number
+    min: 1

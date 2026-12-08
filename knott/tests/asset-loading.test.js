@@ -1,0 +1,96 @@
+// Model a browser retaining old unversioned assets after refreshing the HTML.
+// This checks requested URLs and module identity, not browser layout or headers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile, mkdtemp, rm} from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {publish} from '../publish.mjs';
+import {copyProjectFixture} from './project-fixture.js';
+
+const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
+const {version} = JSON.parse(await readFile(path.join(sourceRoot, 'package.json'), 'utf8'));
+const changedModules = [
+  'knott/workbench/workbench.js', 'knott/workbench/loom.js',
+  'knott/workbench/site-appearance.js', 'knott/workbench/getting-started.js',
+  'knott/core/knott.js', 'knott/core/github.js', 'knott/core/themes.js',
+  'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js'
+];
+const changedStyles = ['knott/workbench/styles/loom.css', 'fabric/weaves/style.css'];
+
+async function verifyFreshGraph(root, basePath) {
+  const base = new URL(basePath, 'https://knott-cache.test/');
+  const page = new URL('knott/', base);
+  const oldCache = new Map([...changedModules, ...changedStyles].map(file => [new URL(file, base).href, `OLD_CACHED_ASSET:${file}`]));
+  const responses = new Map();
+  const modules = new Set();
+  const styles = new Set();
+  async function fetchAsset(url) {
+    const key = url.href;
+    if (responses.has(key)) return responses.get(key);
+    assert.equal(url.origin, base.origin, `Unexpected origin: ${key}`);
+    assert.ok(url.pathname.startsWith(base.pathname), `Lost the project prefix: ${key}`);
+    const relative = decodeURIComponent(url.pathname.slice(base.pathname.length));
+    const fromOldCache = oldCache.has(key);
+    const body = fromOldCache ? oldCache.get(key) : await readFile(path.join(root, relative), 'utf8');
+    const response = {url, relative, body, fromOldCache};
+    responses.set(key, response);
+    return response;
+  }
+  async function loadModule(url) {
+    if (modules.has(url.href)) return;
+    modules.add(url.href);
+    const response = await fetchAsset(url);
+    assert.equal(response.fromOldCache, false, `The module still requests an old cached URL: ${response.relative}`);
+    // Follow both static/re-export dependencies and the literal lazy Loom import.
+    const imports = [...response.body.matchAll(/\b(?:from\s*|import\s*\(\s*|import\s*)['"]([^'"]+)['"]/g)].map(match => match[1]);
+    for (const specifier of imports.filter(value => value.startsWith('.'))) await loadModule(new URL(specifier, url));
+  }
+  async function loadStyle(url) {
+    if (styles.has(url.href)) return;
+    styles.add(url.href);
+    const response = await fetchAsset(url);
+    assert.equal(response.fromOldCache, false, `The stylesheet still requests an old cached URL: ${response.relative}`);
+    for (const match of response.body.matchAll(/@import\s+(?:url\(\s*)?['"]([^'"]+)['"]/g)) {
+      if (match[1].startsWith('.')) await loadStyle(new URL(match[1], url));
+    }
+  }
+  const html = await readFile(path.join(root, 'knott/index.html'), 'utf8');
+  for (const tag of html.matchAll(/<script\b[^>]*>/gi)) {
+    const src = tag[0].match(/\bsrc=['"]([^'"]+)['"]/i)?.[1];
+    if (src) await loadModule(new URL(src.replaceAll('&amp;', '&'), page));
+  }
+  for (const tag of html.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/\brel=['"]stylesheet['"]/i.test(tag[0])) continue;
+    const href = tag[0].match(/\bhref=['"]([^'"]+)['"]/i)?.[1];
+    if (href) await loadStyle(new URL(href.replaceAll('&amp;', '&'), page));
+  }
+  for (const file of [...changedModules, ...changedStyles]) {
+    const matches = [...responses.values()].filter(response => response.relative === file);
+    assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
+    assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
+    assert.equal(matches[0].fromOldCache, false);
+  }
+  const clientURL = new URL(`knott/core/knott.js?v=${version}`, base);
+  const clients = [...modules].filter(value => new URL(value).pathname === clientURL.pathname);
+  assert.deepEqual(clients, [clientURL.href], 'Workbench keeps one current Knott client module.');
+  for (const file of ['knott/workbench/loom.js', 'fabric/weaves/runtime.js', 'knott/core/knott.js']) {
+    const response = [...responses.values()].find(item => item.relative === file);
+    assert.ok(response, `Module was not reached: ${file}`);
+    assert.equal(new URL('../../', response.url).href, base.href, `${file}: query changed the project or draft-storage root`);
+  }
+  assert.ok(modules.has(new URL(`knott/workbench/loom.js?v=${version}`, base).href), 'The lazy Loom import is included.');
+}
+
+test('Workbench source bypasses old cached Loom/Input assets under a local project prefix', async () => {
+  await verifyFreshGraph(sourceRoot, '/Knott/');
+});
+
+test('published Workbench keeps current asset URLs and the shared client under a renamed prefix', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'knott-asset-loading-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  await copyProjectFixture(root);
+  await publish({root, baseURL: 'https://knott-cache.test/renamed-fork/'});
+  await verifyFreshGraph(path.join(root, 'dist'), '/renamed-fork/');
+});

@@ -1,0 +1,102 @@
+import { validateData } from './yaml.js';
+import { resolveContentURL } from './content.js';
+import { isEntryOnly } from './routes.js';
+import { FIELD_TYPES, hasFieldValue as present } from './field-values.js';
+
+export { FIELD_TYPES } from './field-values.js';
+export const isObject = value => value !== null && !Array.isArray(value) && typeof value === 'object';
+export const validKey = value => typeof value === 'string' && /^[a-z][a-z0-9_-]*$/.test(value) && !['__proto__', 'prototype', 'constructor', 'id'].includes(value);
+
+export function assertSchema(schema) {
+  validateData(schema);
+  if (!isObject(schema) || !Array.isArray(schema.fields)) throw new Error('A structure must contain a fields list.');
+  const seen = new Set();
+  for (const field of schema.fields) {
+    if (!isObject(field) || !validKey(field.name)) throw new Error('Field keys must begin with a lowercase letter and use letters, digits, _ or -. The id key is reserved.');
+    if (seen.has(field.name)) throw new Error(`Duplicate field key: ${field.name}.`);
+    seen.add(field.name);
+    if (!FIELD_TYPES.includes(field.type)) throw new Error(`${field.name}: unsupported field type ${field.type}.`);
+    if (field.label !== undefined && typeof field.label !== 'string') throw new Error(`${field.name}: label must be text.`);
+    if (field.description !== undefined && typeof field.description !== 'string') throw new Error(`${field.name}: help text must be text.`);
+    if (field.required !== undefined && typeof field.required !== 'boolean') throw new Error(`${field.name}: required must be true or false.`);
+    for (const bound of ['min', 'max']) if (field[bound] !== undefined && (typeof field[bound] !== 'number' || !Number.isFinite(field[bound]))) throw new Error(`${field.name}: ${bound} must be a number.`);
+    if (field.min !== undefined && field.max !== undefined && field.min > field.max) throw new Error(`${field.name}: minimum cannot exceed maximum.`);
+    if (field.type === 'select' && (!Array.isArray(field.options) || !field.options.length || field.options.some(option => typeof option !== 'string'))) throw new Error(`${field.name}: supply at least one text option.`);
+    if (field.type === 'reference' && !validKey(field.string)) throw new Error(`${field.name}: choose a reference string.`);
+    if (field.lessThanOrEqualTo !== undefined && typeof field.lessThanOrEqualTo !== 'string') throw new Error(`${field.name}: comparison must name another field.`);
+    if (Object.hasOwn(field, 'default')) assertField(field, field.default, { defaults: true });
+  }
+  for (const field of schema.fields) if (field.lessThanOrEqualTo && !seen.has(field.lessThanOrEqualTo)) throw new Error(`${field.name}: comparison field does not exist.`);
+  if (schema.presentation !== undefined) {
+    if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
+    const { primary, secondary, detail } = schema.presentation;
+    if (primary !== undefined && (typeof primary !== 'string' || (primary !== 'id' && !seen.has(primary)))) throw new Error('The primary display field must be an existing field key or id.');
+    if (secondary !== undefined) {
+      if (!Array.isArray(secondary)) throw new Error('Secondary display fields must be a list of field keys.');
+      const displayed = new Set();
+      for (const key of secondary) {
+        if (typeof key !== 'string' || (key !== 'id' && !seen.has(key))) throw new Error('Every secondary display field must be an existing field key or id.');
+        if (displayed.has(key)) throw new Error(`Duplicate secondary display field: ${key}.`);
+        displayed.add(key);
+      }
+    }
+    if (detail !== undefined) {
+      if (!Array.isArray(detail)) throw new Error('Detail display fields must be a list of field keys.');
+      const displayed = new Set();
+      for (const key of detail) {
+        if (typeof key !== 'string' || (key !== 'id' && !seen.has(key))) throw new Error('Every detail display field must be an existing field key or id.');
+        if (displayed.has(key)) throw new Error(`Duplicate detail display field: ${key}.`);
+        displayed.add(key);
+      }
+    }
+  }
+  return schema;
+}
+
+export function assertField(field, value, { defaults = false } = {}) {
+  const label = field.label || field.name;
+  if (!present(value)) { if (field.required && !defaults) throw new Error(`${label} is required.`); return; }
+  switch (field.type) {
+    case 'number':
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${label} must be a number.`);
+      if (field.min !== undefined && value < field.min) throw new Error(`${label} must be at least ${field.min}.`);
+      if (field.max !== undefined && value > field.max) throw new Error(`${label} must be at most ${field.max}.`);
+      if (field.integer && !Number.isInteger(value)) throw new Error(`${label} must be a whole number.`);
+      break;
+    case 'boolean': if (typeof value !== 'boolean') throw new Error(`${label} must be true or false.`); break;
+    case 'list': if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) throw new Error(`${label} must be a list of text values.`); break;
+    case 'date': {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(`${label} must use YYYY-MM-DD.`);
+      const date = new Date(`${value}T00:00:00Z`);
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new Error(`${label} must be a valid calendar date.`);
+      break;
+    }
+    case 'select': if (!field.options?.includes(value)) throw new Error(`${label} must match one of its options.`); break;
+    case 'url':
+    case 'image':
+      if (!resolveContentURL(value, { image: field.type === 'image' })) throw new Error(`${label} must be an HTTP(S) URL or a safe project-relative path${field.type === 'url' ? ' (mailto links are also supported)' : ''}.`);
+      break;
+    default: if (typeof value !== 'string') throw new Error(`${label} must be text.`);
+  }
+}
+
+export async function assertRecords(records, schema, getReference) {
+  assertSchema(schema); validateData(records);
+  if (!Array.isArray(records)) throw new Error('A string must be a list of knots.');
+  const seen = new Set(), referenceCache = new Map();
+  for (const record of records) {
+    if (!isObject(record) || typeof record.id !== 'string' || !record.id.trim()) throw new Error('Every knot needs a non-empty text id.');
+    if (seen.has(record.id)) throw new Error(`Duplicate knot id: ${record.id}.`);
+    seen.add(record.id);
+    isEntryOnly(record);
+    for (const field of schema.fields) {
+      const value = record[field.name]; assertField(field, value);
+      if (field.type === 'reference' && present(value)) {
+        if (!referenceCache.has(field.string)) referenceCache.set(field.string, await getReference(field.string));
+        if (!referenceCache.get(field.string).some(knot => knot.id === value)) throw new Error(`${field.label || field.name}: the referenced knot ${value} does not exist.`);
+      }
+      if (field.lessThanOrEqualTo && present(value) && present(record[field.lessThanOrEqualTo]) && value > record[field.lessThanOrEqualTo]) throw new Error(`${field.label || field.name} cannot exceed ${schema.fields.find(f => f.name === field.lessThanOrEqualTo)?.label || field.lessThanOrEqualTo}.`);
+    }
+  }
+  return records;
+}

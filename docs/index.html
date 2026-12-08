@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Knott / Guides</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="../knott/brand/favicon.svg" type="image/svg+xml">
+</head>
+<body data-knott-guide>
+  <a class="skip-link" href="#guide-content">Skip to guide</a>
+  <header class="guide-header">
+    <a href="./" aria-label="Knott guides" class="brand">
+      <picture>
+        <source srcset="../knott/brand/wordmark-light.svg" media="(prefers-color-scheme: dark)">
+        <img src="../knott/brand/wordmark.svg" width="103" height="30" alt="knott.">
+      </picture>
+    </a>
+    <div class="guide-choice">
+      <label for="guide-select">Guide</label>
+      <select id="guide-select" aria-controls="guide-content"></select>
+    </div>
+    <nav aria-label="Guide actions">
+      <a href="../knott/">Open Workbench</a>
+      <a id="guide-source" href="getting-started.md">Markdown source</a>
+    </nav>
+  </header>
+  <main>
+    <p id="guide-status" role="status">Loading guide…</p>
+    <article id="guide-content" tabindex="-1" aria-busy="true"></article>
+    <noscript><p>Open the <a href="getting-started.md">Markdown guide</a> to read without JavaScript.</p></noscript>
+  </main>
+  <script type="module" src="guide.js"></script>
+</body>
+</html>

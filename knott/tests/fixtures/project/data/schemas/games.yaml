@@ -1,0 +1,29 @@
+presentation:
+  primary: title
+  secondary:
+    - categories
+    - min_players
+    - max_players
+fields:
+  - name: title
+    label: Title
+    type: text
+    required: true
+  - name: min_players
+    label: Minimum players
+    type: number
+    min: 1
+  - name: max_players
+    label: Maximum players
+    type: number
+    min: 1
+  - name: categories
+    label: Categories
+    type: list
+  - name: available
+    label: Available
+    type: boolean
+    default: true
+  - name: notes
+    label: Notes
+    type: textarea

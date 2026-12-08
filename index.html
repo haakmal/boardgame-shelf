@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Copy this file to the project root as index.html to adopt the board-game homepage. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title data-knott-title>The boardgame shelf.</title>
+  <!--knott:head--><!--/knott:head-->
+  <link rel="stylesheet" href="fabric/weaves/style.css">
+  <link id="theme-style" rel="stylesheet" href="fabric/themes/boardgames/style.css">
+</head>
+<body class="bg-site">
+  <a class="bg-skip" href="#collection">Skip to collection</a>
+  <nav class="bg-site-nav" aria-label="Website">
+    <a class="bg-home" data-bg-home href="./">Board games</a>
+    <a href="knott/">Workbench <span aria-hidden="true">↗</span></a>
+  </nav>
+  <main id="collection" data-bg-page="catalog" tabindex="-1">
+    <header class="bg-heading"><h1 data-bg-title><!--knott:title-->The games shelf.<!--/knott:title--></h1></header>
+    <p class="bg-status" data-bg-status role="status"></p>
+
+    <div data-bg-catalog hidden>
+      <div class="bg-toolbar">
+        <label class="bg-field bg-search"><span>Search</span><input type="search" data-bg-search placeholder="Game name" autocomplete="off"></label>
+        <label class="bg-field bg-players"><span>Players</span><input type="number" data-bg-players min="1" step="1" placeholder="Any" inputmode="numeric"></label>
+        <label class="bg-field bg-category"><span>Type</span><select data-bg-category><option value="">All types</option></select></label>
+        <div class="bg-neglect-control">
+          <label class="bg-check"><input type="checkbox" data-bg-neglected><span>Neglected only</span></label>
+          <details class="bg-help" data-bg-help>
+            <summary aria-label="How neglected games are counted">?</summary>
+            <p>Not played in the last five recorded plays across this collection. Never-played games are included.</p>
+          </details>
+        </div>
+        <fieldset class="bg-view-switch">
+          <legend class="bg-sr-only">Collection view</legend>
+          <button type="button" data-bg-view="shelf" aria-pressed="true"><svg class="bg-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Shelf</button>
+          <button type="button" data-bg-view="table" aria-pressed="false"><svg class="bg-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"></rect><path d="M3 9h18M3 15h18M10 3v18"></path></svg>Table</button>
+        </fieldset>
+      </div>
+
+      <section class="bg-picker" aria-label="Game picker">
+        <div class="bg-picker-start">
+          <button class="bg-button bg-button-primary" type="button" data-bg-pick><svg class="bg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h3c5 0 7-10 12-10h3M17 3l4 4-4 4M3 7h3c1.6 0 2.8 1 4 2.5M14 14.5c1.2 1.5 2.4 2.5 4 2.5h3M17 13l4 4-4 4"></path></svg>Pick a game</button>
+          <p class="bg-note" data-bg-picker-status role="status"></p>
+        </div>
+        <div class="bg-selection" data-bg-selection hidden>
+          <div class="bg-selection-copy"><h2 data-bg-selected-title></h2><p class="bg-meta" data-bg-selected-meta></p><a data-bg-selected-link href="#">Open game <span aria-hidden="true">↗</span></a></div>
+          <section class="bg-played" data-bg-played aria-label="Log a play"></section>
+        </div>
+      </section>
+
+      <div class="bg-list-heading"><p data-bg-summary role="status"></p></div>
+      <div data-bg-collection></div>
+    </div>
+
+    <section class="bg-static" data-bg-static aria-label="Collection">
+      <!--knott:content-->
+      <p class="bg-note">Loading games…</p>
+      <!--/knott:content-->
+    </section>
+    <!-- Optional Loom embeds go inside this section, outside the generated content slot. -->
+    <section class="bg-extra-weaves" data-bg-extra-weaves aria-label="More from the collection"></section>
+    <noscript><p class="bg-note">Filters, picking and logging plays need JavaScript. Published games remain available.</p></noscript>
+  </main>
+  <footer class="bg-footer"><p data-bg-drafts role="status"></p><a href="docs/">Knott guide <span aria-hidden="true">↗</span></a></footer>
+  <script type="module" src="fabric/themes/boardgames/boot.js"></script>
+</body>
+</html>

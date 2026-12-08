@@ -1,0 +1,61 @@
+/* Optional shared foundation. The workbench does not import this file. */
+:root {
+  color-scheme: light dark;
+  --background: #fff;
+  --text: #171717;
+  --muted: #626262;
+  --line: #d8d8d8;
+  --surface: #f5f5f5;
+  font: 16px/1.55 system-ui, sans-serif;
+  background: var(--background);
+  color: var(--text);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --background: #171717; --text: #eee; --muted: #aaa; --line: #424242; --surface: #252525; }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem); }
+h1 { margin: 0 0 2rem; line-height: 1.15; }
+main, .knot-list li, .knot-title, .knot-details { min-width: 0; overflow-wrap: anywhere; }
+#status { color: var(--muted); }
+#status[hidden] { display: none; }
+footer { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 2.5rem; color: var(--muted); font-size: .8rem; }
+a { color: inherit; text-underline-offset: .2em; }
+a:hover { color: var(--text); }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+/* Field content is shared across the minimal themes and source previews. */
+button { color: inherit; font: inherit; }
+button.knot-link { display: inline; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .2em; text-align: left; cursor: pointer; }
+a.knot-link:hover, button.knot-link:hover { text-decoration-thickness: 2px; }
+.knot-fields { margin: 0; border-top: 1px solid var(--line); }
+.knot-field { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 3fr); gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.knot-field dt { color: var(--muted); font-size: .85rem; }
+.knot-field dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.plain-value { white-space: pre-wrap; }
+.empty-value { color: var(--muted); }
+.value-list { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem .6rem; padding: 0; margin: 0; }
+.value-list li + li::before { content: '·'; color: var(--muted); margin-right: .6rem; }
+.knot-image, .markdown img { display: block; max-width: 100%; height: auto; border-radius: 4px; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown h2, .markdown h3, .markdown h4 { font-size: 1.1em; line-height: 1.35; }
+.markdown blockquote { margin-left: 0; padding-left: 1rem; border-left: 2px solid var(--line); }
+pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.markdown pre { padding: .75rem; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.markdown :not(pre) > code { padding: .05em .25em; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
+.page-nav { margin: 0 0 2rem; font-size: .9rem; }
+.knot-page { max-width: 60rem; }
+.knot-page h1 { overflow-wrap: anywhere; }
+.knot-preview { color: var(--text); background: var(--background); border: 1px solid var(--line); border-radius: 5px; width: min(48rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 0; }
+.knot-preview::backdrop { background: rgb(0 0 0 / .45); }
+.preview-heading { display: flex; align-items: start; gap: 1rem; justify-content: space-between; padding: 1.25rem; }
+.preview-heading h2 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+.quiet-button { border: 1px solid var(--line); border-radius: 4px; background: var(--background); padding: .35rem .6rem; cursor: pointer; }
+.quiet-button:hover { background: var(--surface); }
+.preview-body { padding: 0 1.25rem; }
+.preview-footer { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: 1rem 1.25rem; color: var(--muted); font-size: .8rem; }
+.page-path { overflow-wrap: anywhere; }
+.preview-help { margin-left: auto; max-width: 100%; }
+.preview-help summary { display: block; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); border-radius: 50%; text-align: center; cursor: pointer; }
+.preview-help p { max-width: 30rem; margin: .5rem 0 0; }
+@media (max-width: 520px) { .knot-field { grid-template-columns: 1fr; gap: .35rem; } }

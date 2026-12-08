@@ -1,0 +1,20 @@
+import { cp } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
+const runtimeEntries = [
+  'knott/core', 'knott/vendor', 'knott/workbench', 'knott/brand',
+  'knott/index.html', 'knott/project.js', 'fabric/app.js', 'fabric/style.css',
+  'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js', 'fabric/weaves/embed.js',
+  'fabric/weaves/style.css', 'fabric/weaves/README.md'
+];
+
+// Exercise the real runtime with test-owned pages and data. A site's homepage,
+// themes, media and saved weave catalog are not inputs to Knott's own checks.
+export async function copyProjectFixture(root) {
+  for (const entry of runtimeEntries) {
+    await cp(path.join(sourceRoot, entry), path.join(root, entry), { recursive: true });
+  }
+  await cp(path.join(sourceRoot, 'knott/tests/fixtures/project'), root, { recursive: true });
+}

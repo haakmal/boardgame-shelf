@@ -1,0 +1,51 @@
+# Reference recipes for Boardgames theme 01. Nothing is installed automatically.
+# Prefer making them in Loom for the walkthrough and using its actual saved IDs.
+# To use YAML instead, append chosen entries to the existing list at the manifest's
+# weaves path, keep other entries, and avoid duplicate IDs. Publish/export as usual.
+
+- id: boardgame-picker
+  name: Game picker
+  type: randomiser
+  source: games
+  display: title
+  filters:
+    - field: available
+      operator: eq
+      value: true
+  buttonLabel: Pick a game
+
+- id: boardgame-played
+  name: Record a play
+  type: form
+  control: button
+  source: plays
+  mode: create
+  buttonLabel: Played
+  values:
+    game_id: {context: gameId}
+    date: {preset: today}
+
+- id: boardgame-available
+  name: Available games
+  type: counter
+  source: games
+  filters:
+    - field: available
+      operator: eq
+      value: true
+
+- id: boardgame-four-player
+  name: Games for four
+  type: filter
+  source: games
+  display: title
+  filters:
+    - field: available
+      operator: eq
+      value: true
+    - field: min_players
+      operator: lte
+      value: 4
+    - field: max_players
+      operator: gte
+      value: 4

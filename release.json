@@ -1,0 +1,12 @@
+{
+  "name": "knott",
+  "version": "0.6.0-rc.5",
+  "increment": "04.3",
+  "baseVersion": "0.6.0-rc.4",
+  "date": "2026-12-07",
+  "status": "release-candidate",
+  "fullArchive": "knott-04.3-theme-selector-full.tar",
+  "updateArchive": "knott-04.3-theme-selector-update.tar",
+  "changelog": "CHANGELOG.md",
+  "updateGuide": "docs/updates.md"
+}

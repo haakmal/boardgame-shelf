@@ -1,0 +1,50 @@
+- id: azul
+  title: Azul
+  min_players: 2
+  max_players: 4
+  categories:
+    - Abstract
+    - Strategy
+  available: true
+  notes: ""
+- id: carcassonne
+  title: Carcassonne
+  min_players: 2
+  max_players: 5
+  categories:
+    - Tile placement
+  available: true
+  notes: ""
+- id: codenames
+  title: Codenames
+  min_players: 2
+  max_players: 8
+  categories:
+    - Party
+    - Word
+  available: true
+  notes: ""
+- id: root
+  title: Root
+  min_players: 2
+  max_players: 4
+  categories:
+    - Strategy
+  available: true
+  notes: ""
+- id: wingspan
+  title: Wingspan
+  min_players: 1
+  max_players: 5
+  categories:
+    - Engine building
+  available: true
+  notes: ""
+- id: cascadia
+  title: Cascadia
+  min_players: 1
+  max_players: 4
+  categories:
+    - Abstract
+  available: true
+  notes: ""

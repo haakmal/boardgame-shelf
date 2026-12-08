@@ -1,0 +1,42 @@
+/* The live o sets the width and baseline; the approved E mark draws above it. */
+.wordmark .wordmark-knot,
+.wordmark .wordmark-knot-glyph { color:var(--text); }
+.wordmark .wordmark-knot-anchor { display:none; }
+@supports (display:inline-grid) and ((mask-image:url("")) or (-webkit-mask-image:url(""))) {
+  .wordmark .wordmark-knot {
+    display:inline-grid;
+    align-items:baseline;
+    vertical-align:baseline;
+  }
+  .wordmark .wordmark-knot-glyph,
+  .wordmark .wordmark-knot-anchor {
+    grid-area:1 / 1;
+  }
+  .wordmark .wordmark-knot-glyph { color:transparent; }
+  .wordmark .wordmark-knot-anchor {
+    display:block;
+    position:relative;
+    justify-self:center;
+    width:0;
+    height:0;
+  }
+  .wordmark .wordmark-knot-anchor::after {
+    content:"";
+    position:absolute;
+    bottom:0;
+    left:.025em;
+    width:1.1034ex;
+    height:1.28ex;
+    transform:translateX(-50%);
+    background:var(--text);
+    -webkit-mask:url("../../brand/knot.svg?v=0.4.8") center/contain no-repeat;
+    mask:url("../../brand/knot.svg?v=0.4.8") center/contain no-repeat;
+    pointer-events:none;
+  }
+}
+.wordmark .wordmark-dot { color:var(--muted); }
+@media (forced-colors:active) {
+  .wordmark .wordmark-knot { display:inline; }
+  .wordmark .wordmark-knot-glyph { color:inherit; }
+  .wordmark .wordmark-knot-anchor { display:none; }
+}

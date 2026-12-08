@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Weave example / Knott</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../../themes/index/style.css">
+  <link rel="stylesheet" href="../../weaves/style.css">
+  <style>
+    .example-nav { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:2rem; font-size:.85rem; }
+    .example-nav p { margin:0; color:var(--muted); }
+    #picker { margin-bottom:2rem; }
+    #example-status { font-size:.85rem; color:var(--muted); }
+    .example-list { list-style:none; padding:0; margin:0; border-top:1px solid var(--line); }
+    .example-list li { padding:.8rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="example-nav" aria-label="Example navigation">
+      <p>Weave example</p>
+      <a href="../../../knott/?view=loom">Open Loom</a>
+    </nav>
+    <h1 id="example-title">Collection</h1>
+    <section id="picker" class="knott-weave" aria-label="Randomiser" hidden></section>
+    <p id="example-status" role="status">Loading…</p>
+    <ul id="example-list" class="example-list"></ul>
+  </main>
+  <footer><a href="../../../">Open website</a></footer>
+  <script type="module" src="example.js"></script>
+</body>
+</html>
