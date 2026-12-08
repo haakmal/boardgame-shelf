@@ -1,5 +1,5 @@
 - id: azul
-  title: Bang
+  title: Bang!
   min_players: 4
   max_players: 7
   categories:
@@ -11,31 +11,45 @@
   available: true
   notes: ""
   image: https://cf.geekdo-images.com/_04xA-d-rfygm0c49HE4vA__itemrep@2x/img/y8voqbS1PSXTwdM-hIhQYDNACls=/fit-in/492x600/filters:strip_icc()/pic1170986.jpg
+  slug: bang
 - id: carcassonne
-  title: Carcassonne
-  min_players: 2
-  max_players: 5
-  categories:
-    - Tile placement
-  available: true
-  notes: ""
-- id: codenames
-  title: Codenames
-  min_players: 2
-  max_players: 8
-  categories:
-    - Party
-    - Word
-  available: true
-  notes: ""
-- id: root
-  title: Root
+  title: Forbidden Island
   min_players: 2
   max_players: 4
   categories:
-    - Strategy
+    - Family
+    - Adventure
+    - Co-operative
+    - Survival
   available: true
   notes: ""
+  image: https://cf.geekdo-images.com/JgAkEBUaiHOsOS94iRMs2w__itemrep/img/6pTx2AK0L_a39_rsORJ_cs-qExw=/fit-in/246x300/filters:strip_icc()/pic646458.jpg
+  slug: forbidden-island
+- id: codenames
+  title: Azul
+  min_players: 2
+  max_players: 4
+  categories:
+    - Family
+    - Abstract
+  available: true
+  notes: ""
+  image: https://cf.geekdo-images.com/aPSHJO0d0XOpQR5X-wJonw__itemrep@2x/img/PH6uta5QGxUHg7aZ609yifJQrhY=/fit-in/492x600/filters:strip_icc()/pic6973671.png
+  slug: azul
+- id: root
+  title: Azul Crystal Mosaic
+  min_players: 2
+  max_players: 4
+  categories:
+    - Family
+    - Abstract
+  available: true
+  notes: ""
+  image: https://cf.geekdo-images.com/bwrDcuyGu29R4G5Vtr9cOg__itemrep@2x/img/oGg5DQelPIBMnCy-54X6qVjKwGI=/fit-in/492x600/filters:strip_icc()/pic7274243.jpg
+  expansion: true
+  slug: azul-mosaic
+  entryOnly: false
+  base-game: codenames
 - id: wingspan
   title: Wingspan
   min_players: 1
