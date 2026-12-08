@@ -260,3 +260,9 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+/* Related lists are ordinary saved weaves, not a second data model. */
+.bg-extra-weaves:not(:has(> :not([hidden]))) { display:none; }
+.bg-related-list.knott-weave { border:0; border-top:1px solid var(--line); border-radius:0; background:transparent; padding:.8rem 0 0; gap:.4rem; }
+.bg-related-list .knott-weave-status { font-size:.72rem; }
+.bg-related-list .knott-weave-list { margin:0; padding-inline-start:1.1rem; }

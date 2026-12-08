@@ -165,3 +165,13 @@ test('an incomplete native number remains invalid instead of becoming an empty s
   await input.fire('input');
   assert.equal(data.count, null);
 });
+
+test('reference dropdown filters expansions and excludes current knot without erasing an existing unavailable value',async t=>{
+ installDocument(t);
+ const field={name:'base_game',type:'reference',string:'games',display:'title',excludeSelf:true,filters:[{field:'expansion',operator:'neq',value:true}]};
+ const records=[{id:'base',title:'Core'},{id:'exp',title:'Expansion',expansion:true},{id:'self',title:'Self',expansion:false}];
+ const data={id:'self',base_game:'exp'};
+ const client={get:async()=>records,schema:async()=>({fields:[{name:'title',type:'text'},{name:'expansion',type:'boolean'}]})};
+ const form=await recordFields({fields:[field]},data,client,()=>{},{source:'games'});
+ const select=form.querySelector('select');assert.deepEqual(select.querySelectorAll('option').map(x=>x.value),['','exp','base']);assert.equal(select.value,'exp');assert.equal(data.base_game,'exp');
+});

@@ -49,3 +49,18 @@
     - field: max_players
       operator: gte
       value: 4
+
+# Adapt the field keys to your Games schema. Use the actual saved ID in the template.
+- id: owned-expansions
+  name: Owned expansions
+  type: filter
+  source: games
+  display: title
+  hideEmpty: true
+  filters:
+    - field: expansion
+      operator: eq
+      value: true
+    - field: base_game
+      operator: eq
+      context: knotId

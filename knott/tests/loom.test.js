@@ -895,3 +895,16 @@ await test('changing the Input String confirms and clears page bindings and pres
   assert.equal(saved.values, undefined); assert.equal(saved.targetId, undefined);
   view.controller.destroy();
 });
+
+await test('Loom saves a page condition separately from its temporary preview value',async()=>{
+ const view=await setup({items:[{id:'related',name:'Related',type:'filter',source:'games',filters:[{field:'id',operator:'eq',value:'azul'}]}]});
+ await view.edit('rule-0-source','context','change');
+ assert.equal(view.input('rule-0-value').value,'knotId');
+ assert.match(view.byId('loom-preview').textContent,/Missing page value/);
+ await view.edit('preview-knotId','azul');
+ assert.deepEqual([...view.byId('loom-preview').querySelectorAll('li')].map(x=>x.textContent),['Azul']);
+ await view.click('Save');
+ assert.deepEqual((await view.saved())[0].filters,[{field:'id',operator:'eq',context:'knotId'}]);
+ assert.equal(Object.hasOwn((await view.saved())[0],'previewContext'),false);
+ view.controller.destroy();
+});

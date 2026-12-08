@@ -1,3 +1,4 @@
+import { validateConditions } from './conditions.js';
 import { validateData } from './yaml.js';
 import { resolveContentURL } from './content.js';
 import { isEntryOnly } from './routes.js';
@@ -23,6 +24,11 @@ export function assertSchema(schema) {
     if (field.min !== undefined && field.max !== undefined && field.min > field.max) throw new Error(`${field.name}: minimum cannot exceed maximum.`);
     if (field.type === 'select' && (!Array.isArray(field.options) || !field.options.length || field.options.some(option => typeof option !== 'string'))) throw new Error(`${field.name}: supply at least one text option.`);
     if (field.type === 'reference' && !validKey(field.string)) throw new Error(`${field.name}: choose a reference string.`);
+    if (field.type === 'reference') {
+      if (field.display !== undefined && typeof field.display !== 'string') throw new Error(`${field.name}: display must be a field key.`);
+      if (field.excludeSelf !== undefined && typeof field.excludeSelf !== 'boolean') throw new Error(`${field.name}: excludeSelf must be true or false.`);
+      validateConditions(field.filters || []);
+    }
     if (field.lessThanOrEqualTo !== undefined && typeof field.lessThanOrEqualTo !== 'string') throw new Error(`${field.name}: comparison must name another field.`);
     if (Object.hasOwn(field, 'default')) assertField(field, field.default, { defaults: true });
   }

@@ -191,3 +191,7 @@ const disposeCount = await mountWeave(countRoot, {
 Here `playedConfig` is the button configuration above; `inputRoot` and `countRoot` are separate elements. Retain the returned cleanup functions and call them before removing or remounting components. A page using this reader includes this browser's drafts; publication still determines what other browsers see.
 
 For `generateEmbed()`, `basePath` is relative to the HTML source file. It supplies an external `fabric/weaves/embed.js` script whose asset URL can be rebased during publishing. Use `../../../` when placing the embed in `fabric/themes/index/index.html`; the same markup then works in that theme preview and a generated collection page.
+
+## Contextual conditions and reference choices
+
+`filterKnots(records, filters, {context, schema})` and `select(records, config, {context, schema})` support named page values in conditions. Missing context throws. `mountWeave` and `mountWeaves` pass the supplied context through. `referenceChoices(client, field, {source, id})` in `knott/core/references.js` resolves display labels, literal filters and optional self-exclusion, returning `{value, label}` entries. The selected value is always the record ID. Filters are UI choice constraints rather than destructive data migrations or integrity rules.

@@ -144,3 +144,19 @@ If the same weave changed elsewhere, Save leaves your form intact and asks you t
 Older embeds containing a `data-knott-config` JSON block keep their copied settings. They remain supported; use Copy embed from this Loom to replace one with a saved-ID connection.
 
 Named embeds copied before 03C.2 used an inline script containing relative imports. Those imports could break when a theme template moved to a generated URL. Apply 03C.2, set the source-file path in View code and replace the complete old block with newly copied code. Working embeds in ordinary HTML can remain as they are.
+
+## Page-context conditions (04.4)
+
+For a condition that compares a field to the page, choose **Value source → Page value**, then enter its name. The Preview values area accepts temporary values. They are not saved with the weave. The standard embed loader resolves `knotId` and `stringId` on published record URLs using the configured route and actual record ID (including custom slugs). Explicit `data-knott-context` values override inherited values; custom JavaScript mounts can pass `context: {knotId: record.id, stringId: name}`. A missing named value produces an error, never an unfiltered list. Ordinary source pages have no automatic current knot.
+
+For inverse lists (e.g. owned expansions), make a Filtered list targeting Games. Add Expansion is Yes, Base game is Page value `knotId`, and optionally **Hide when no results**. Place the saved weave in the record template once. Entry-only results appear as unlinked labels. Empty previews remain visible to aid setup; website output hides only genuinely empty results, not errors.
+
+```yaml
+filters:
+  - field: base_game
+    operator: eq
+    context: knotId
+hideEmpty: true
+```
+
+Use either `value` or `context` on a condition, never both. Existing fixed conditions require no changes. Standard read-only embeds continue to use published data; draft-aware custom mounts such as Boardgame Shelf can share the draft client.

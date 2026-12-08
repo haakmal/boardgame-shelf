@@ -1,4 +1,4 @@
-import {icon} from './icons.js?v=boardgames-01.4';
+import {icon} from './icons.js?v=boardgames-01.5';
 
 const addClass = (node, name) => {
   if (node) node.setAttribute('class', [...new Set(`${node.getAttribute('class') || ''} ${name}`.trim().split(/\s+/))].join(' '));

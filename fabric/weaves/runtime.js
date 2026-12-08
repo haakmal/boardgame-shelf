@@ -1,18 +1,13 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.4';
 import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5';
 
+import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js';
+export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
-const folded = value => String(value).toLocaleLowerCase();
-
-export const operators = Object.freeze({
-  eq: 'is', neq: 'is not', gt: 'is greater than', gte: 'is at least',
-  lt: 'is less than', lte: 'is at most', contains: 'contains', empty: 'is empty', filled: 'has a value'
-});
-
 const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form']);
 const weaveId = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -35,22 +30,8 @@ export function validateWeave(config, schema) {
   if (!creating && fields && config.display && !fields.has(config.display)) throw new Error(`Result field not found: ${config.display}.`);
   // Creation has no existing records to select. Retain inactive read/update
   // settings for type switches without making hidden conditions block a form.
-  for (const rule of creating ? [] : config.filters || []) {
-    if (!object(rule) || typeof rule.field !== 'string' || !rule.field || !Object.hasOwn(operators, rule.operator)) throw new Error('A filter condition is incomplete.');
-    if (fields && !fields.has(rule.field)) throw new Error(`Condition field not found: ${rule.field}.`);
-    if (rule.operator === 'empty' || rule.operator === 'filled') continue;
-    if (!Object.hasOwn(rule, 'value') || !['string', 'number', 'boolean'].includes(typeof rule.value) || (typeof rule.value === 'number' && !Number.isFinite(rule.value))) throw new Error(`Enter a value for ${rule.field}.`);
-    const field = fields?.get(rule.field), type = field?.type, label = field?.label || rule.field;
-    const ordered = ['gt', 'gte', 'lt', 'lte'].includes(rule.operator);
-    if (type === 'number' && (typeof rule.value !== 'number' || !Number.isFinite(rule.value))) throw new Error(`${label}: use a number.`);
-    if (type === 'boolean' && typeof rule.value !== 'boolean') throw new Error(`${label}: choose Yes or No.`);
-    if (type === 'boolean' && !['eq', 'neq'].includes(rule.operator)) throw new Error(`${label}: use is, is not, is empty or has a value.`);
-    if (type === 'list' && rule.operator !== 'contains') throw new Error(`${label}: use contains, is empty or has a value.`);
-    if (type === 'number' && rule.operator === 'contains') throw new Error(`${label}: choose a numeric comparison.`);
-    if (ordered && type && !['number', 'date'].includes(type)) throw new Error(`${label}: ordered comparisons need a number or date.`);
-    if (type && !['number', 'boolean'].includes(type) && typeof rule.value !== 'string') throw new Error(`${label}: use text.`);
-    if (type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(rule.value) || Number.isNaN(Date.parse(`${rule.value}T00:00:00Z`)) || new Date(`${rule.value}T00:00:00Z`).toISOString().slice(0, 10) !== rule.value)) throw new Error(`${label}: use a valid date.`);
-  }
+  validateConditions(creating ? [] : config.filters || [], schema, {allowContext: true});
+  if (config.hideEmpty !== undefined && typeof config.hideEmpty !== 'boolean') throw new Error('Hide empty must be true or false.');
   if (config.type === 'form') validateInputWeave(config, schema);
   return config;
 }
@@ -76,35 +57,6 @@ export async function loadWeaves(knott) {
   }
 }
 
-export function filterKnots(knots, filters = []) {
-  if (!Array.isArray(knots) || !Array.isArray(filters)) throw new TypeError('Knots and conditions must be lists.');
-  for (const rule of filters) {
-    if (!rule || typeof rule.field !== 'string' || !Object.hasOwn(operators, rule.operator)) throw new Error('A filter condition is incomplete.');
-  }
-  return knots.filter(knot => filters.every(rule => {
-    const value = own(knot, rule.field), target = rule.value;
-    switch (rule.operator) {
-      case 'eq': return value === target;
-      case 'neq': return value !== target;
-      case 'empty': return empty(value);
-      case 'filled': return !empty(value);
-      case 'contains': return Array.isArray(value)
-        ? value.some(item => folded(item) === folded(target))
-        : typeof value === 'string' && folded(value).includes(folded(target ?? ''));
-      case 'gt': return !empty(value) && value > target;
-      case 'gte': return !empty(value) && value >= target;
-      case 'lt': return !empty(value) && value < target;
-      case 'lte': return !empty(value) && value <= target;
-      default: return false;
-    }
-  }));
-}
-
-export function select(knots, config = {}) {
-  const chosen = new Set(config.selectedIds ?? []);
-  return filterKnots(chosen.size ? knots.filter(knot => chosen.has(knot.id)) : knots, config.filters ?? []);
-}
-
 export function randomPick(knots, {random = Math.random, weight = () => 1} = {}) {
   if (!knots.length) return null;
   const weights = knots.map(knot => Number(weight(knot)));
@@ -124,7 +76,7 @@ export function randomPick(knots, {random = Math.random, weight = () => 1} = {})
 
 export const counter = knots => knots.length;
 export function runWeave(config, knots, options = {}) {
-  const matches = select(knots, config);
+  const matches = select(knots, config, options);
   let result;
   if (config.type === 'randomiser') result = randomPick(matches, options);
   else if (config.type === 'counter') result = counter(matches);
@@ -154,9 +106,10 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
   let alive = true, ticket = 0;
   const doc = root.ownerDocument || globalThis.document, make = (...args) => element(doc, ...args);
   const owner = {}; renderOwners.set(root, owner);
+  root.hidden = false;
   if (config?.type === 'form') {
     const dispose = await mountInputWeave(root, {knott, config, writer, context, preview, onResult, basePath,
-      validate: validateWeave, select, isCurrent: () => alive && renderOwners.get(root) === owner});
+      validate: validateWeave, select: (records, settings) => select(records, settings, {context}), isCurrent: () => alive && renderOwners.get(root) === owner});
     return () => {
       if (!alive) return;
       alive = false; dispose();
@@ -197,11 +150,11 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
       validateWeave(config, schema);
       const display = config.display || schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
-      const matches = select(knots, config);
+      const matches = select(knots, config, {context, schema});
       output.replaceChildren();
       const result = config.type === 'randomiser' && !pick
         ? {inputCount: knots.length, matchingCount: matches.length, matches, result: null}
-        : runWeave(config, knots);
+        : runWeave(config, knots, {context, schema});
       status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
       if (config.type === 'randomiser') {
         const selection = make('p', undefined, 'knott-weave-selection');
@@ -218,10 +171,12 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
           output.append(list);
         }
       }
+      root.hidden = !preview && config.type === 'filter' && config.hideEmpty === true && !matches.length;
       action.disabled = !matches.length;
       onResult(result);
     } catch (error) {
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
+      root.hidden = false;
       output.replaceChildren(make('p', 'Unable to load this weave.'));
       status.textContent = error.message;
       action.disabled = true;
@@ -285,7 +240,7 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         if (!state.alive || ticket !== state.ticket) return;
         state.dispose?.(); state.dispose = null; state.formConfig = null; renderOwners.delete(root);
         const message = element(doc, 'p', error.message, 'knott-weave-status');
-        message.setAttribute('role', 'status'); root.replaceChildren(message);
+        message.setAttribute('role', 'status'); root.hidden = false; root.replaceChildren(message);
       }
     }
     const unsubscribe = id ? knott.subscribe?.('*', refresh) : null;

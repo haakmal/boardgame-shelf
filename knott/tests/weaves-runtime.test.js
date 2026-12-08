@@ -255,3 +255,16 @@ test('the external loader shares one input writer and Workbench drafts while rea
     for(const [name,descriptor] of globals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
   }
 });
+
+test('contextual filtered lists include entry-only related knots, hide true emptiness, and show errors',async()=>{
+ const {store}=await project();
+ await store.update('games','azul',{entryOnly:true});
+ const config={name:'Related',source:'games',type:'filter',hideEmpty:true,filters:[{field:'id',operator:'eq',context:'knotId'}]};
+ const matching=root(), empty=root(), missing=root(), preview=root();
+ const dispose=await mountWeave(matching,{knott:store,config,context:{knotId:'azul'}});
+ assert.equal(matching.hidden,false);assert.equal(matching.querySelectorAll('li').length,1);assert.equal(matching.querySelectorAll('a').length,0);
+ const d2=await mountWeave(empty,{knott:store,config,context:{knotId:'missing'}});assert.equal(empty.hidden,true);
+ const d3=await mountWeave(missing,{knott:store,config});assert.equal(missing.hidden,false);assert.match(missing.textContent,/Missing page value: knotId/);
+ const d4=await mountWeave(preview,{knott:store,config,context:{knotId:'missing'},preview:true});assert.equal(preview.hidden,false);assert.match(preview.textContent,/No matching knots/);
+ [dispose,d2,d3,d4].forEach(fn=>fn());
+});

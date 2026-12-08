@@ -1,9 +1,12 @@
+import { referenceChoices } from '../core/references.js';
+import { toggle } from './forms.js';
+import { conditionContextKeys } from '../core/conditions.js';
 import { stringify } from '../core/yaml.js';
 import { assertField } from '../core/validation.js';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.4';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5';
 
 const copy = value => structuredClone(value);
@@ -148,7 +151,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if (usesSelection() && selectionMode === 'selected' && !current.selectedIds?.length) return 'Choose at least one knot, or use All matching knots.';
     try {
       validateWeave(current, schema);
-      if (current.type === 'form' && inputMode(current) === 'update' && current.targetId && recordsReady && !select(records, current).some(record => record.id === current.targetId)) {
+      if (current.type === 'form' && inputMode(current) === 'update' && current.targetId && recordsReady && !conditionContextKeys(current).length && !select(records, current).some(record => record.id === current.targetId)) {
         return 'The chosen entry is unavailable. Adjust the conditions or selected knots, or choose another entry.';
       }
       return '';
@@ -182,7 +185,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     catch (error) { embedHint.textContent = error.message; source.value = ''; copyButton.disabled = true; return; }
     source.value = text;
     copyButton.disabled = busy || refreshing || sourceLoading || waitingForRecords() || !!blocked;
-    const bindings = current?.type === 'form' ? inputContextKeys(current) : [];
+    const bindings = [...new Set([...(current?.type === 'form' ? inputContextKeys(current) : []),...conditionContextKeys(current||{})])];
     embedHint.textContent = blocked || (bindings.length ? `Supply page values when embedding: ${bindings.join(', ')}. Preview values are not copied.` : '');
   }
   function toggleCode() {
@@ -253,9 +256,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     return {input, read};
   }
   function renderPreviewValues() {
-    const keys = current?.type === 'form' ? inputContextKeys(current).filter(key => /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(key) && !['constructor', 'prototype'].includes(key)) : [];
+    const keys = [...new Set([...(current?.type === 'form' ? inputContextKeys(current) : []),...conditionContextKeys(current||{})])].filter(key=>/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(key)&&!['constructor','prototype'].includes(key));
     const fields = keys.map(key => ({key, item: inputMode(current) === 'update' ? {name: key, type: 'text'}
-      : (schema.fields || []).find(item => current.values?.[item.name]?.context === key) || {name: key, type: 'text'}}));
+      : (schema.fields || []).find(item => current.values?.[item.name]?.context === key || current.filters?.some(rule=>rule.context===key&&rule.field===item.name)) || {name: key, type: 'text'}}));
     const fingerprint = serialise({fields, references: [...references]});
     previewValues.hidden = !keys.length;
     if (fingerprint === contextFingerprint) return;
@@ -595,7 +598,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const primary = current.display || primaryField();
       let eligible = [];
       if (current.type === 'form' && chosenMode === 'update') {
-        try { validateWeave(current, schema); eligible = select(records, current); }
+        try { validateWeave(current, schema); eligible = select(records, current, {context:previewContext,schema}); }
         catch { /* problem() explains incomplete conditions without widening the choices. */ }
       }
       const values = eligible.map(record => ({id: record.id, label: record[primary] == null || record[primary] === '' ? record.id : String(record[primary])}));
@@ -668,6 +671,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     }, 'quiet', 'plus');
     add.dataset.unavailable = String(!current.source || !!sourceError);
     conditions.append(add); configPane.append(conditions);
+    const hideEmpty=toggle('Hide when no results',current.hideEmpty===true,value=>{current.hideEmpty=value;changed();});configPane.append(hideEmpty);
     function renderRules() {
       rules.replaceChildren();
       if (!current.filters?.length) rules.append(el('p', 'No conditions', 'loom-muted'));
@@ -690,14 +694,18 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
         comparison.value = rule.operator;
         comparison.addEventListener('change', async () => {
           rule.operator = comparison.value;
-          if (emptyOperators.has(rule.operator)) delete rule.value;
-          else if (!Object.hasOwn(rule, 'value')) rule.value = initialRule(definition || { name: rule.field }).value;
+          if (emptyOperators.has(rule.operator)) {delete rule.value;delete rule.context;}
+          else if (!Object.hasOwn(rule, 'value') && !Object.hasOwn(rule,'context')) rule.value = initialRule(definition || { name: rule.field }).value;
           renderRules(); await changed(); [...rules.querySelectorAll('select')].find(node => node.name === `rule-${index}-operator`)?.focus();
         });
         row.append(field('Field', fieldSelect), field('Comparison', comparison));
         if (!emptyOperators.has(rule.operator)) {
+          const source = el('select');source.append(option('fixed','Fixed value'),option('context','Page value'));source.value=Object.hasOwn(rule,'context')?'context':'fixed';source.name=`rule-${index}-source`;
+          source.addEventListener('change',async()=>{if(source.value==='context'){delete rule.value;rule.context='knotId';}else{delete rule.context;rule.value=initialRule(definition||{name:rule.field}).value;}renderRules();await changed();});
+          row.append(field('Value source',source));
           let value;
-          if (definition?.type === 'boolean') {
+          if(Object.hasOwn(rule,'context')){value=el('input');value.value=rule.context;value.addEventListener('input',async()=>{rule.context=value.value;await changed();});}
+          else if (definition?.type === 'boolean') {
             value = el('select'); value.append(option(true, 'Yes'), option(false, 'No')); value.value = String(rule.value);
             value.addEventListener('change', async () => { rule.value = value.value === 'true'; await changed(); });
           } else if (definition?.type === 'select' || (definition?.type === 'reference' && references.has(definition.name))) {
@@ -713,7 +721,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
             value.addEventListener('input', async () => { rule.value = definition?.type === 'number' ? value.value === '' ? null : Number(value.value) : value.value; await changed(); });
           }
           value.name = `rule-${index}-value`;
-          row.append(field('Value', value));
+          row.append(field(Object.hasOwn(rule,'context')?'Page value name':'Value', value));
         }
         const removeRule = button('Remove condition', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet loom-remove-condition', 'xmark');
         row.append(removeRule); rules.append(row);
@@ -723,7 +731,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     renderSelection();
     renderInputControls(inputSection, updateType);
     function updateType() {
-      conditions.hidden = createsKnots();
+      conditions.hidden = createsKnots();hideEmpty.hidden=current.type!=='filter';
       selectionUI?.update(); inputUI?.update();
     }
     updateType();
@@ -739,8 +747,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       schema = next;
       const links = (schema.fields || []).filter(item => item.type === 'reference' && item.string);
       const results = await Promise.allSettled(links.map(async field => {
-        const [records, structure] = await Promise.all([knott.get(field.string), knott.schema(field.string)]);
-        return records.map(item => ({ value: item.id, label: item[field.display || structure.presentation?.primary || 'title'] ?? item.id }));
+        return referenceChoices(knott,field,{source:current.source});
       }));
       if (!alive || ticket !== sourceTicket) return;
       results.forEach((result, index) => { if (result.status === 'fulfilled') references.set(links[index].name, result.value); });

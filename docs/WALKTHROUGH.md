@@ -290,3 +290,15 @@ HTML placement and `settings.js` edits are ordinary Git changes. They do not app
 | Another browser shows older counts | Publish the play-history draft and allow deployment to finish. A visitor's local Played action stays in their browser. |
 
 [The example recipes](../examples/recipes.yaml) contain the same picker, Played, Counter and four-player list as optional reference configurations. If you use that route, append chosen entries to your existing saved-weave list with unique IDs; do not overwrite other configurations. The Loom route above gives you the full configuration and placement experience.
+
+## Owned expansions (01.5, requires Knott 04.4)
+
+In Games add optional checkbox Expansion (example key `expansion`) and Reference Base game (example `base_game`) targeting Games. Choose Title, condition Expansion is not Yes, and Exclude current knot. For each expansion select its base game, check Expansion, and enable Entry only. Save drafts. In Loom add Expansion is not Yes to your picker (so expansions never skew the draw).
+
+Make a **Filtered list** named Owned expansions, String Games, result label Title. Add Expansion is Yes and Base game is Page value `knotId` (choose Value source → Page value); enable Hide when no results. In Preview values enter a core game ID and Save. Copy the actual saved ID from the embed. Inside `fabric/themes/boardgames/knot.html`, add only the section inside the existing `data-bg-extra-weaves` container, outside generated content:
+
+```html
+<section class="knott-weave bg-related-list" data-knott-weave="owned-expansions"></section>
+```
+
+Replace the example ID if Loom generated a different one. No extra script or stylesheet is needed. Boardgames supplies `knotId` and `stringId` for the resolved game, including previews with `?game=...` and published custom slugs. The list uses the same draft-aware client as the shelf. No inverse list is stored, and entry-only expansions render as plain labels. A game without expansions hides the list. If the reference fields or String names differ, select your actual fields in Loom rather than changing theme code. No schema or saved weave is automatically installed.

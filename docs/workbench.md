@@ -93,3 +93,13 @@ Reusable assets live in `knott/brand/`:
 - `favicon.svg` and `favicon.ico`: the same knot on a solid dark tile.
 
 Keep the artwork's proportions when scaling it. Public themes can use these assets explicitly; the Workbench does not impose its wordmark on site templates.
+
+## Relational fields (04.4)
+
+Choose **Reference** for a relationship, not Select. Reference string chooses the target collection; Display field controls labels (automatic uses the target's primary field). Optional Conditions restrict new dropdown choices, and Exclude current knot is available when referencing the same String. Saved values remain IDs; changing labels or conditions does not erase existing references. A previously saved value that no longer matches remains selectable as the current value. These options constrain the form's choices, not the stored data format or arbitrary API writes.
+
+For expansions in Games, add an optional reference `base_game` targeting Games, select Title, add Expansion **is not** Yes, and enable Exclude current knot. Entry-only records are still available as data.
+
+Saved field keys are read-only, including saved but unused fields, because themes or external code may depend on them. Change a label instead. A new unsaved field can still be renamed. A deliberate YAML remove/add is not a migration: stored values remain under their old key. The editor rejects simultaneous source removal/addition of populated keys and reports the reason. Back up and review dependencies before any explicit manual migration.
+
+The bottom status bar shows the installed Knott release, independently of your site's package version. Maintainers should update `knott/version.json` and the matching `#knott-version` text in `knott/index.html` for each new release.

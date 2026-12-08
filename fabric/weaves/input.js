@@ -1,5 +1,6 @@
 /** Schema-driven Input controls. Writes are browser drafts, never Git requests. */
 import { assertRecords } from '../../knott/core/validation.js';
+import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js';
 import { sameData } from '../../knott/core/layout.js';
 import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
 import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5';
@@ -91,9 +92,8 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     for (const option of options) { const item = make('option', option.label); item.value = option.value; items.push(item); }
     node.replaceChildren(...items); node.value = value ?? '';
   }
-  async function referenceChoices(field) {
-    const [records, structure] = await Promise.all([client.get(field.string), client.schema(field.string)]);
-    return records.map(record => ({value: record.id, label: fieldLabel(record[field.display || structure.presentation?.primary || 'title'], record.id)}));
+  async function referenceChoices(field, id = activeId) {
+    return sharedReferenceChoices(client, field, {source:config.source, id});
   }
   function showChoicesAction() {
     const referenceFields = control === 'form' && schema?.fields.some(field => field.type === 'reference' && (!config.fields || config.fields.includes(field.name)));
@@ -137,7 +137,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     const definitions = wanted.map(name => schema.fields.find(field => field.name === name));
     const referenceOptions = new Map();
     await Promise.all(definitions.filter(field => field.type === 'reference').map(async field => {
-      referenceOptions.set(field.name, await referenceChoices(field));
+      referenceOptions.set(field.name, await referenceChoices(field, data.id));
     }));
     if (!current() || ticket !== loadTicket) return;
     clearFields();

@@ -1,3 +1,9 @@
+# Boardgames 01.5 — Relational lists
+
+- Supplies the current game ID and String ID to additional saved weaves on detail pages.
+- Adds a reusable owned-expansions recipe and compact related-list styling. Requires Knott 04.4.
+- No data migration or changes to user settings, root homepage or saved weaves.
+
 # Boardgames theme changelog
 
 ## 01.4 fix 1 — Cleanup command paths — 2026-12-09

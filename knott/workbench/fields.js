@@ -1,5 +1,6 @@
 import { el, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js';
+import { referenceChoices } from '../core/references.js';
 let controlSequence = 0;
 const fieldHelp = {
   text: 'Enter a single line of text.', textarea: 'Enter longer plain text. Line breaks are preserved.',
@@ -11,7 +12,7 @@ const fieldHelp = {
   image: 'Enter an https:// image URL or a repository path such as fabric/media/cover.jpg.'
 };
 export { FIELD_TYPES as fieldTypes } from '../core/field-values.js';
-export async function recordFields(schema, data, knott, onChange) {
+export async function recordFields(schema, data, knott, onChange, {source} = {}) {
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
   let checkboxGroup;
@@ -33,12 +34,9 @@ export async function recordFields(schema, data, knott, onChange) {
         input = el('select'); const empty = el('option','Choose…'); empty.value = ''; input.append(empty);
         let options = [];
         if (field.type === 'reference' && field.string) {
-          const records = await knott.get(field.string);
-          const relatedSchema = await knott.schema(field.string);
-          options = records.map(k => {
-            const value = k[field.display || relatedSchema.presentation?.primary || 'title'];
-            return {value:k.id, label:fieldLabel(value, k.id)};
-          });
+          options = await referenceChoices(knott, field, {source, id:data.id});
+          const existing = data[field.name];
+          if (existing && !options.some(option => option.value === existing)) options.unshift({value:existing, label:`${existing} — current (unavailable)`});
         } else options = (field.options || []).map(x => typeof x === 'object' ? x : {value:x,label:x});
         for (const option of options) { const node = el('option',String(option.label)); node.value = String(option.value); input.append(node); }
         input.value = fieldInputText(field, data[field.name]);

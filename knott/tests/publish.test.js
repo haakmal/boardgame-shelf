@@ -140,7 +140,8 @@ for (const count of [1, 2]) test(`${count} saved embed${count === 1 ? '' : 's'} 
   }
   const loader = await read(root, 'dist/fabric/weaves/embed.js');
   const imports = [...loader.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]);
-  assert.equal(imports.length, 2);
+  assert.equal(imports.length, 3);
+  assert.ok(imports.some(ref => ref.includes("core/routes.js")));
   for (const ref of imports) {
     const resolved = new URL(ref, new URL('fabric/weaves/embed.js', site));
     assert.ok(resolved.pathname.startsWith(site.pathname));

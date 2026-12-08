@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
 const runtimeEntries = [
   'knott/core', 'knott/vendor', 'knott/workbench', 'knott/brand',
-  'knott/index.html', 'knott/project.js', 'fabric/app.js', 'fabric/style.css',
+  'knott/index.html', 'knott/version.json', 'knott/project.js', 'fabric/app.js', 'fabric/style.css',
   'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js', 'fabric/weaves/embed.js',
   'fabric/weaves/style.css', 'fabric/weaves/README.md'
 ];

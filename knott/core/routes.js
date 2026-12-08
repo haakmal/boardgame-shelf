@@ -44,3 +44,18 @@ export function knotHref(config, name, record, { basePath = '/' } = {}) {
   const entryOnly = isEntryOnly(record);
   return path === null || entryOnly ? null : `${normalizeBasePath(basePath)}${path}/${knotSlug(record)}/`;
 }
+
+/** Match a generated knot URL, never infer an ID from a slug alone. */
+export async function pageKnotContext(knott, pathname, basePath = '/') {
+  const config = await knott.config();
+  const current = pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
+  for (const name of Object.keys(config.strings)) {
+    const route = stringPath(config, name);
+    if (route === null) continue;
+    const prefix = `${normalizeBasePath(basePath)}${route}/`;
+    if (!current.startsWith(prefix) || current.slice(prefix.length).split('/').length !== 2) continue;
+    const record = (await knott.get(name)).find(record => knotHref(config,name,record,{basePath}) === current);
+    if (record) return {knotId:record.id, stringId:name};
+  }
+  return {};
+}

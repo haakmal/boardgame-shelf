@@ -1,2 +1,2 @@
 // Keep this entry path for existing homepages and cached stable loaders.
-export * from './assets/app.js?v=boardgames-01.4';
+export * from './assets/app.js?v=boardgames-01.5';

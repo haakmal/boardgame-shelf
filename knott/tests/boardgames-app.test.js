@@ -497,3 +497,15 @@ test('data load failures retain the static fallback, report the error and cannot
   assert.equal(hooks.pick.disabled, true); assert.equal(hooks.played.querySelector('form'), null);
   assert.equal(client.changes().length, 0);
 });
+
+test('detail extras receive stable game ID and update inverse lists from entry-only draft records',async t=>{
+ const state=await mount(t,{page:'detail',built:true,path:'library/blue-tiles/',extraWeave:'owned-expansions',prepare:({files})=>{
+  const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'expansion',type:'boolean'},{name:'base_game',type:'reference',string:'games'});files.set('data/schemas/games.yaml',stringify(schema));
+  files.set('data/strings/games.yaml',stringify([...games,{id:'exp',title:'Owned expansion',entryOnly:true,expansion:true,base_game:'azul',min_players:2,max_players:4,available:true,categories:[]}]));
+  files.set('fabric/weaves/saved.yaml',stringify([...weaves,{id:'owned-expansions',name:'Owned expansions',source:'games',type:'filter',hideEmpty:true,filters:[{field:'expansion',operator:'eq',value:true},{field:'base_game',operator:'eq',context:'knotId'}]}]));
+ }});
+ const section=state.hooks['extra-weaves'].querySelector('[data-knott-weave]');
+ assert.deepEqual(section.querySelectorAll('li').map(x=>x.textContent),['Owned expansion']);assert.equal(section.querySelectorAll('a').length,0);
+ await state.client.update('games','exp',{base_game:'root'});await until(()=>section.hidden===true);
+ await state.client.update('games','exp',{base_game:'azul'});await until(()=>section.hidden===false && section.querySelectorAll('li').length===1);
+});

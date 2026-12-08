@@ -2,13 +2,13 @@
 import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js';
-import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5';
-import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.4';
-import {resolveFields} from './fields.js?v=boardgames-01.4';
-import {settings} from '../settings.js?v=boardgames-01.4';
-import {icon} from './icons.js?v=boardgames-01.4';
-import {prepareLayout} from './layout.js?v=boardgames-01.4';
-import {mountAppearance} from './appearance.js?v=boardgames-01.4';
+import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.4';
+import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.5';
+import {resolveFields} from './fields.js?v=boardgames-01.5';
+import {settings} from '../settings.js?v=boardgames-01.5';
+import {icon} from './icons.js?v=boardgames-01.5';
+import {prepareLayout} from './layout.js?v=boardgames-01.5';
+import {mountAppearance} from './appearance.js?v=boardgames-01.5';
 
 const siteRoot = new URL('../../../../', import.meta.url);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -323,6 +323,7 @@ export async function mountBoardgames({
       if (!alive || ticket !== loading) return;
       manifest = config; games = nextGames; stats = nextStats; schema = nextSchema; picker = nextPicker; played = nextPlayed; pickerError = problem; playedError = inputProblem;
       $('status').textContent = ''; draftStatus();
+      let detailContext = {};
       if (page === 'catalog') {
         // Other published Strings retain their generic static content.
         const path = currentURL.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
@@ -339,12 +340,12 @@ export async function mountBoardgames({
         if (chosen) { const current = games.find(game => game.id === chosen.id); if (current) await showChoice(current); else clearChoice(); }
       } else {
         const game = resolveGame(manifest, games, currentURL.pathname, {basePath, source: options.games, sourcePreview, previewId: currentURL.searchParams.get('game')});
-        if (game) await renderDetail(game, ticket);
+        if (game) { detailContext = {knotId:game.id,stringId:options.games}; await renderDetail(game, ticket); }
         else if (sourcePreview) $('status').textContent = 'Choose a page-enabled game from the shelf to preview its details.';
       }
-      if (!extrasStarted && $('extra-weaves')) {
+      if (alive && ticket === loading && !extrasStarted && $('extra-weaves') && (page !== 'detail' || detailContext.knotId)) {
         extrasStarted = true;
-        const dispose = await mountWeaves($('extra-weaves'), {knott: client, writer: client, basePath});
+        const dispose = await mountWeaves($('extra-weaves'), {knott: client, writer: client, basePath, context:detailContext});
         if (alive) disposeExtras = dispose; else dispose();
       }
     } catch (error) {
