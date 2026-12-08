@@ -7,9 +7,6 @@
     - field: available
       operator: eq
       value: true
-    - field: expansion
-      operator: neq
-      value: true
   selectedIds: []
   buttonLabel: Pick a game
 - id: available-games-count
@@ -23,3 +20,29 @@
       value: true
   selectedIds: []
   buttonLabel: Pick a knot
+- name: Record a play
+  type: form
+  source: plays
+  filters: []
+  mode: create
+  control: button
+  buttonLabel: Played
+  values:
+    game_id:
+      context: gameId
+    date:
+      preset: today
+  id: record-a-play
+- name: Owned Expansions
+  type: filter
+  source: games
+  filters:
+    - field: expansion
+      operator: eq
+      value: true
+    - field: base-game
+      operator: eq
+      context: knotId
+  buttonLabel: Pick a knot
+  hideEmpty: true
+  id: owned-expansions

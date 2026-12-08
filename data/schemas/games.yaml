@@ -38,3 +38,11 @@ fields:
     label: Base Game
     type: reference
     string: games
+    filters:
+      - field: expansion
+        operator: neq
+        value: true
+    visibleWhen:
+      - field: expansion
+        operator: eq
+        value: true
