@@ -2,7 +2,7 @@
 // input nodes, custom links or additional weave placements. No layout engine here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareLayout} from '../../fabric/themes/boardgames/layout.js';
+import {prepareLayout} from '../../fabric/themes/boardgames/assets/layout.js';
 import {boardgameDocument} from './boardgames-dom.js';
 
 function fixture({modern = false, customNavigation = true} = {}) {

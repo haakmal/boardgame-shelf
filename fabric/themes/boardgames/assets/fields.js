@@ -1,5 +1,5 @@
 /** Theme roles point to existing fields; no schema or record is renamed. */
-import {validKey} from '../../../knott/core/validation.js';
+import {validKey} from '../../../../knott/core/validation.js';
 
 const defaults = Object.freeze({
   games: Object.freeze({

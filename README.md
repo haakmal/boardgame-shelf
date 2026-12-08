@@ -1,80 +1,124 @@
-<img src="knott/brand/wordmark.svg" width="180" height="100" alt="Description">
+# Boardgames theme
 
-A small Git-based CMS for data-driven websites.
+**01.4 · Knott 04.3 · 2026-12-09**
 
-**Release candidate 04.3 · 0.6.0-rc.5**
+The website theme for **Boardgame Shelf**: a compact cover shelf and table, a game picker, play logging and light/dark appearance. Knott supplies the collections, browser drafts and reusable weaves.
 
----
+Use the [walkthrough](docs/WALKTHROUGH.md) to connect your collection and Loom weaves. Use [Knott’s theming guide](../../../docs/fabric.md) to understand or adapt the theme. Changes are recorded in the [theme changelog](docs/CHANGELOG.md).
 
-\
-Knott emerged from an attempt at making a board game cataloging website. It turned into something modular and more freeing which I decided would be best shared with the world.
+## Folder map
 
-In this Git-based CMS you can edit YAML records and fields in the browser, use compilings of data in ordinary HTML, CSS and JavaScript, or publish as static pages with clean URLs. Knott's _Workbench_ provides a clean way to edit data and what I call the _Loom_ for configuring reusable components called _Weaves_.
+| Location | What belongs here |
+| --- | --- |
+| `index.html`, `knot.html` | Collection and individual-game templates required by Knott |
+| `style.css` | The website’s typography, layout and colour |
+| `settings.js` | Your title, String names, field mappings and saved weave IDs |
+| `boot.js`, `app.js`, `release.json` | Stable loading entry points and the release version |
+| `assets/` | The page controller, data interpretation, layout, icons and appearance code |
+| `examples/` | A root-homepage starter, weave recipes and repository-document starters |
+| `docs/` | The setup walkthrough and theme changelog |
 
-No framework, database or package installation is required.Simply fork and follow the instructions in the `docs/`.
+Only `index.html`, `knot.html` and `style.css` are required by Knott. The rest is this theme’s organisation. The root `app.js` is a small entry module: keeping its URL lets the existing loader reach the reorganised code, including browsers with the 01.3 loader cached.
 
-## Ideology
+## Update from theme 01.3
 
-Knott follows a simple ideology of being data-first. All data is considered a _string_, and collections of strings make up a _knot_. These knot's form the _fabric_ of what makes the website on the other end. Knott's workbench lets you put together you strings and knotts, and the dedicated _Loom_ in the workbench lets you bring together your strings and knots into _weaves_, collections of data that make sense or have purpose, all compiled into your web pages.
-
-This ideology is what drives the data-first approach and is what you see throughout the code. It's is all thematic through, so feel free to make it your own.
-
-## Try it locally
-
-Download the full release into an empty folder, or clone your repository. With **Node 24 or later**, run from that folder:
-
-```sh
-npm run dev
-```
-
-Open the [Workbench](http://localhost:8000/knott/) and choose a record to edit. Don't forget to **Save** as it keeps a draft in your browser. No account or repository connection is needed to try it.
-
-For a hosted copy, follow [Getting started](docs/getting-started.md) to fork the repository, enable GitHub Pages and connect your Workbench. The project menu's **Getting started** guide can be reopened whenever you need it.
-
-## The basic workflow
-
-1. In **Workbench**, choose a **String** (collection). Edit its **Knots** (records), **Fields** or **Presentation**.
-2. **Save** a browser draft. **Publish** reviews selected YAML changes, commits them to GitHub and starts the static-site build.
-3. In **Loom**, choose a Randomiser, Filtered list, Counter or Input. Configure it, try the preview and save it.
-4. Place its copied embed in your source HTML once. Later changes to that saved weave use the same Save and Publish workflow.
-
-Input can be a form, button, number entry, text area or toggle. These controls add records, edit fields or adjust numbers in the current browser's drafts. They do not send visitors' submissions to the site owner. The preview checks input without saving it. See [Input controls](docs/loom.md#input-forms).
-
-## Project structure
-
-| Path         | Purpose                                                  |
-| ------------ | -------------------------------------------------------- |
-| `knott/`     | CMS, data API, bundled dependencies, tests and publisher |
-| `data/`      | Your records and field definitions                       |
-| `fabric/`    | Website themes, styles, scripts, media and weaves        |
-| `docs/`      | Guides and reference                                     |
-| `knott.yaml` | Project settings and collection paths                    |
-| `index.html` | Website homepage                                         |
-
-Themes are ordinary editable files. Generated `dist/` is build output and is ignored by Git. A fork can change any part of the project; keeping site-specific work in `data/` and `fabric/` makes CMS updates easier to review.
-
-## Guides
-
-[Getting started](docs/getting-started.md) · [Workbench](docs/workbench.md) · [Loom](docs/loom.md) · [Weave recipes](docs/weave-recipes.md) · [Publishing](docs/publishing.md) · [Themes](docs/fabric.md) · [Data API](docs/api.md) · [Updates](docs/updates.md)
-
-The [docs index](docs/README.md) explains the terms. [Decisions](docs/decisions.md) describes the deliberately limited scope. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
-
-## Before using your own content
-
-Browser drafts do not change files on disk. Publish and pull, or export drafts, before a local build. Deployed YAML and schemas are public website files, including entry-only records and collections without pages. Repository credentials stay separately in browser storage and are not included in project files or draft exports.
-
-Use a different port for each local checkout, such as `npm run dev -- --port 8123` for a fork. Reusing the same URL also reuses its browser drafts and repository connection; check the destination before publishing. [Getting started](docs/getting-started.md#fork-and-publish-a-copy) explains which changes are included when you fork.
-
-YAML form saves preserve values but normalise formatting and discard comments. HTML and CSS edits use your editor and Git; they are not pending YAML drafts in Workbench.
-
-## Development
+From your project root containing `knott.yaml` and `package.json`, review any source edits and extract the update:
 
 ```sh
+git status --short
+tar -xf ~/Downloads/knott-boardgames-01.4-update.tar
+node knott/migrations/boardgames-01.4.mjs
+node knott/migrations/boardgames-01.4.mjs --apply
 npm run check
 ```
 
-This runs the tests and builds a fixture project. See [Contributing](CONTRIBUTING.md) for the source map and checks, and [Verification](docs/verification.md) for what has been tested. This is a release candidate; real-browser and fork/deployment acceptance checks remain part of release validation.
+Use your actual download path. The first migration command previews the cleanup; `--apply` removes the old copies of the relocated files. TAR extraction alone cannot remove them. The command checks the installed destinations and the original files before removing anything, and is safe to run again.
 
-## Licence
+If it reports an edited old file, it leaves the old files in place. Compare that file with its new location, carry across wanted edits and remove the reviewed old copy yourself. Rerun the command to finish. Review edits to files replaced by the archive before extraction, as with earlier updates.
 
-Knott is available under the [MIT licence](LICENSE), copyright © 2026 Dr Haider Ali Akmal. Bundled components retain their own licences; see [Third-party notices](THIRD_PARTY_NOTICES.md).
+**Keep your existing homepage and asset references.** The 01.3 `boot.js` and stylesheet paths still work; there is no new HTML version edit. Your root README, contribution guide, changelog, settings, schemas, records and saved weaves are not replaced. Browser drafts retain the same project URL and storage keys.
+
+Reload your usual page. Local testing does not require Publish. For a hosted site, commit and deploy the changed source files through your normal workflow.
+
+## First installation
+
+Install theme 01 into Knott 04.3, apply the updates through 01.4 in order, then run the cleanup above. The collection preview is at `fabric/themes/boardgames/` under your project URL.
+
+For a dedicated homepage, copy the starter **once**, from the project root:
+
+```sh
+cp fabric/themes/boardgames/examples/home.html index.html
+```
+
+This intentionally replaces the homepage. The starter’s paths are written for its destination at the project root; it is not a nested preview. Do not copy the theme’s collection `index.html` to the project root. Existing Boardgames homepages do not need this step.
+
+In **Appearance → Website → Add theme**, register `boardgames`, then Save. In Publishing, choose the Games String and enable its pages. Hosted Workbench can register the folder only after the theme files have been deployed. See the [walkthrough](docs/WALKTHROUGH.md#1-install-in-your-fork) for the full sequence.
+
+## Connect your collection
+
+Keep your configuration in `settings.js`. The archive deliberately leaves this file in place. The usual title is `The boardgame shelf`; `games` and `plays` select the two Strings, and `recentPlays: 5` marks a game as neglected when it is absent from the latest five play events.
+
+| Setting | Saved weave |
+| --- | --- |
+| `weaves.picker` | A Randomiser using Games |
+| `weaves.played` | Input → Button → Play history → Add entry |
+
+Copy the saved IDs from Loom’s embed code. For Played, bind the Game reference to a named Page value and Date to Today. The theme supplies the current game using that saved page-value name. Choosing a game does not write a play; pressing its Played input does.
+
+### Map your own fields
+
+These are the default roles, shown as an optional `fields` member inside the settings object:
+
+```js
+fields: {
+  games: {
+    title: 'title',
+    minPlayers: 'min_players',
+    maxPlayers: 'max_players',
+    categories: 'categories',
+    available: 'available',
+    image: 'image'
+  },
+  plays: { game: 'game_id', date: 'date' }
+}
+```
+
+Override only the roles you need. Mapping chooses existing fields; it does not rename your records or schemas. For example, `fields: { plays: { game: 'game', date: 'played_on' } }` uses those fields in your Play history String. Configure the Input against the same fields. `game_id` is the starter’s reference-field name, not a reserved Knott key.
+
+## Repository documents
+
+The files in `examples/project/` are written for the **Boardgame Shelf repository**, with Knott credited as its CMS. Their relative links assume that they are copied to the repository root.
+
+When you are ready to replace the Knott starter’s front-page documents:
+
+```sh
+cp fabric/themes/boardgames/examples/project/README.md README.md
+cp fabric/themes/boardgames/examples/project/CONTRIBUTING.md CONTRIBUTING.md
+cp fabric/themes/boardgames/examples/project/CHANGELOG.md CHANGELOG.md
+```
+
+Review these replacements alongside your existing prose. Keep the existing `LICENSE` and `THIRD_PARTY_NOTICES.md`: their attribution remains applicable. The theme’s own README stays here as its technical entry guide.
+
+## Save, test and publish
+
+Save in Workbench or Loom to keep a browser draft. Export drafts to put changed YAML on local disk; Publish commits reviewed YAML to GitHub. HTML, CSS, JavaScript and these documentation changes are ordinary Git changes. The walkthrough covers local and hosted testing, extra weave placements and troubleshooting.
+
+Run the focused theme checks with:
+
+```sh
+node --test knott/tests/boardgames-*.test.js
+```
+
+Use `npm run check` for the full isolated check. It does not overwrite your collection or existing build output. Inspect the page in your browser as well: shelf/table views, narrow widths, both colour modes, appearance persistence and one Played action.
+
+To commit the reorganisation, including removal of the old files:
+
+```sh
+git diff --stat
+git add -A -- fabric/themes/boardgames/ knott/migrations/boardgames-01.4.mjs knott/tests/boardgames-*.js docs/fabric.md docs/README.md
+git diff --cached --stat
+git commit -m "Organise the boardgame theme and document theming"
+git push
+```
+
+If you copied the repository documents, also stage `README.md`, `CONTRIBUTING.md` and `CHANGELOG.md` before committing. Pull any separate CMS commits before pushing; retain local edits when reconciling them. Reverting this update’s commit restores the old structure without changing your collection or browser drafts.

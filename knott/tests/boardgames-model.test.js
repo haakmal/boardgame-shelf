@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {orderedPlays, playStats, filterGames, playerLabel, resolveGame} from '../../fabric/themes/boardgames/model.js';
-import {resolveFields} from '../../fabric/themes/boardgames/fields.js';
+import {orderedPlays, playStats, filterGames, playerLabel, resolveGame} from '../../fabric/themes/boardgames/assets/model.js';
+import {resolveFields} from '../../fabric/themes/boardgames/assets/fields.js';
 
 const games = [
   {id: 'azul', title: 'Azul', min_players: 2, max_players: 4, categories: ['Abstract', 'Strategy']},

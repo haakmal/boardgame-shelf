@@ -19,7 +19,7 @@ const write = async (root, name, value) => {
 };
 
 test('theme source titles have readable fallbacks without exposed template markers', async () => {
-  for (const [file, title] of [['home.html', 'The boardgame shelf'], ['index.html', 'The boardgame shelf'], ['knot.html', 'Game']]) {
+  for (const [file, title] of [['examples/home.html', 'The boardgame shelf'], ['index.html', 'The boardgame shelf'], ['knot.html', 'Game']]) {
     const source = await read(sourceRoot, `${theme}/${file}`);
     assert.equal(source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/)?.[1], title);
     assert.ok(source.includes(`<title data-knott-title>${title}</title>`));
@@ -56,7 +56,7 @@ async function fixture(t) {
   config.fabric = {...config.fabric, theme: 'boardgames', themes: ['index', 'boardgames'], string: 'games'};
   config.strings.games.publish = {enabled: true, path: 'library/games'};
   await write(root, 'knott.yaml', config);
-  await write(root, 'index.html', await read(root, `${theme}/home.html`));
+  await write(root, 'index.html', await read(root, `${theme}/examples/home.html`));
 
   const schema = parse(before.get('data/schemas/games.yaml'));
   schema.fields.find(field => field.name === 'notes').type = 'markdown';
@@ -137,14 +137,17 @@ async function assertAssetGraph(root, site, html, output) {
   await localFile(new URL(started.styleURL));
   const app = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/app.js`);
   assert.ok(app, `${output}: theme application is included`);
-  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.3');
-  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.3');
-  for (const file of ['model.js', 'settings.js', 'fields.js', 'layout.js', 'icons.js', 'appearance.js']) {
+  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.4');
+  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.4');
+  for (const file of ['assets/app.js', 'assets/model.js', 'settings.js', 'assets/fields.js', 'assets/layout.js', 'assets/icons.js', 'assets/appearance.js']) {
     const url = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/${file}`);
     assert.ok(url, `${output}: ${file} resolves`);
-    assert.equal(new URL(url).searchParams.get('v'), 'boardgames-01.3', `${output}: ${file} uses this release`);
+    assert.equal(new URL(url).searchParams.get('v'), 'boardgames-01.4', `${output}: ${file} uses this release`);
   }
   assert.ok([...modules].some(value => new URL(value).pathname === `${site.pathname}fabric/weaves/runtime.js`));
+  for (const moved of ['model.js', 'fields.js', 'layout.js', 'icons.js', 'appearance.js']) {
+    assert.ok(![...modules].some(value => new URL(value).pathname === `${site.pathname}${theme}/${moved}`), `${output}: no old root helper is requested`);
+  }
 }
 
 for (const basePath of ['/Knott/', '/renamed-fork/']) {

@@ -1,4 +1,26 @@
-# Boardgames theme changelog
+# Boardgame Shelf changelog
+
+## 01.4 fix 1 — Cleanup command paths — 2026-12-09
+
+- Fixed the cleanup command silently exiting when its launch path and Node’s module path name the same file through different directory aliases, as can happen with macOS temporary folders.
+- Compare canonical filesystem paths before deciding whether to run the CLI. File hashes, project validation, edited-file protection and cleanup destinations are unchanged.
+- Added regressions for aliased parent folders, spaces in paths, preserved Node entry paths and importing the migration without running its command.
+- Kept the website assets, release metadata, homepage references, data and repository documents unchanged. This is a maintenance fix for the 01.4 cleanup tool.
+
+Apply `knott-boardgames-01.4-cleanup-fix.tar` over 01.4, rerun `npm run check`, and rerun the cleanup if it previously produced no output. The command remains safe to run after a completed cleanup.
+
+## 01.4 — Theme organisation and guides — 2026-12-09
+
+- Grouped the page controller and five runtime helpers under `assets/`; kept the required collection template, game template and stylesheet at the theme root.
+- Moved the homepage starter and weave recipes into `examples/`, and the walkthrough and changelog into `docs/`.
+- Kept the existing settings and bootstrap paths, with a small root application entry module so cached 01.3 loaders still reach the new code. Existing homepages need no asset-reference changes.
+- Added a previewable cleanup command for the nine relocated old files. It checks original hashes and installed destinations, blocks all removals if any old file has been edited or any path is unsafe, and can be run repeatedly.
+- Expanded Knott’s shared theming guide with a working first-theme tutorial, required and optional files, template and homepage responsibilities, CSS, relative paths, data access, weave placement and update workflows.
+- Added ready-to-copy Boardgame Shelf repository README, contribution guide and changelog starters under `examples/project/`, with a clear credit and link to Knott.
+- Preserved authored homepage content, site settings, collections, saved weaves, browser draft keys, existing repository documents and all appearance and play-logging behaviour.
+- Verified with 394 passing automated checks and an isolated eight-page publication build, including cleanup safeguards and the cached-loader module path.
+
+Apply after **Boardgames 01.3** on Knott **04.3 / 0.6.0-rc.5**. Follow the [update instructions](fabric/themes/boardgames/README.md#update-from-theme-013), including cleanup. Repository-document starters are copied to the project root only when chosen.
 
 ## 01.3 — Appearance and automatic asset versions — 2026-12-08
 
@@ -11,7 +33,7 @@
 - Added focused checks for appearance controls and release-based loading, including project-subfolder paths and failure handling.
 - Verified with 387 passing automated checks and an isolated eight-page publication build.
 
-Apply after **Boardgames 01.2** on Knott **04.3 / 0.6.0-rc.5**. Follow the one-time homepage reference change in [README](README.md#update-from-theme-012); do not replace your homepage. Local testing still works through your existing static server without publishing.
+Apply after **Boardgames 01.2** on Knott **04.3 / 0.6.0-rc.5**. Follow the one-time homepage reference change in the [walkthrough](fabric/themes/boardgames/docs/WALKTHROUGH.md#1-install-in-your-fork); do not replace your homepage. Local testing still works through your existing static server without publishing.
 
 ## 01.2 — More room for the collection — 2026-12-08
 

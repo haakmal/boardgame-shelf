@@ -1,25 +1,29 @@
 # Build your board-game catalogue
 
-This walkthrough uses Knott **04.3** and **Boardgames theme 01.3**. You will make a game picker and a Played button in Loom, connect their saved IDs, add a cover image and publish a play. The theme update leaves your current data, saved weaves and `settings.js` intact.
+This walkthrough uses Knott **04.3** and **Boardgames theme 01.4**. You will make a game picker and a Played button in Loom, connect their saved IDs, add a cover image and publish a play. The theme update leaves your current data, saved weaves and `settings.js` intact.
 
 ## 1. Install in your fork
 
-For a first installation, extract the theme 01 TAR, then the 01.1, 01.2 and 01.3 updates in order from the project root containing `knott.yaml` and `package.json`. Review your current changes with `git status --short` and `git diff --stat`. The theme lives in `fabric/themes/boardgames/`.
+For a first installation, extract the theme 01 TAR, then the 01.1, 01.2, 01.3 and 01.4 updates in order from the project root containing `knott.yaml` and `package.json`. Review your current changes with `git status --short` and `git diff --stat`. The theme lives in `fabric/themes/boardgames/`.
 
-**Already using theme 01.2?** From that project root, extract the new overlay:
+**Already using theme 01.3?** Extract the overlay, then preview and apply the cleanup:
 
 ```sh
-tar -xf ~/Downloads/knott-boardgames-01.3-update.tar
+tar -xf ~/Downloads/knott-boardgames-01.4-update.tar
+node knott/migrations/boardgames-01.4.mjs
+node knott/migrations/boardgames-01.4.mjs --apply
 ```
 
-Use your actual archive path. Then replace the old Boardgames stylesheet and module-script references in root `index.html` with these stable references, keeping the rest of the page:
+The cleanup removes only unchanged former copies of the files now under `assets/`, `examples/` and `docs/`. It checks every planned removal first. If an old file has been edited, nothing is deleted; compare the reported old and new paths, carry over wanted edits and remove the reviewed old copy before rerunning. Review local edits to other replaced theme files before extracting the archive.
+
+**There is no homepage-reference change in 01.4.** The existing root `boot.js`, stylesheet and settings paths stay in place. Keep the homepage and its weave placements. The stable loader continues to select release-specific assets automatically.
+
+If you are still using 01.2 or earlier, first apply 01.3 and its one-time loader change. The root homepage should then include these references, replacing the earlier versioned script rather than adding a second script:
 
 ```html
 <link id="theme-style" rel="stylesheet" href="fabric/themes/boardgames/style.css">
 <script type="module" src="fabric/themes/boardgames/boot.js"></script>
 ```
-
-The old script ends in `app.js?v=boardgames-…`; replace it rather than adding another script. This is a one-time change. The loader reads fresh release metadata and selects the matching stylesheet and app versions when the page opens. Future theme updates do not need a version-number edit in this HTML. If updating from 01.1, apply 01.2 first, then make this same final change.
 
 Keep `title: 'The boardgame shelf'` in your existing `settings.js` object, retaining its weave IDs and field mappings. The theme adapts the earlier homepage layout in the browser while keeping its paths and embeds. **Skip the homepage-copy command below when updating an existing Boardgames homepage.**
 
@@ -32,10 +36,10 @@ http://localhost/boardgames/fabric/themes/boardgames/
 For your main board-game homepage, copy its starter:
 
 ```sh
-cp fabric/themes/boardgames/home.html index.html
+cp fabric/themes/boardgames/examples/home.html index.html
 ```
 
-This replaces the root homepage in your fork. Copy **`home.html`**, not the adjacent theme `index.html`, whose paths are for the theme folder. Review existing homepage customisations before copying. Keep wanted embeds outside the `knott:content` comment region, using the `data-bg-extra-weaves` area for additional components. Edit source files; generated `dist/` is replaced on each build.
+This replaces the root homepage in your fork. Copy **`home.html`**, not the theme folder’s root `index.html`, whose paths are for the theme folder. Review existing homepage customisations before copying. Keep wanted embeds outside the `knott:content` comment region, using the `data-bg-extra-weaves` area for additional components. Edit source files; generated `dist/` is replaced on each build.
 
 In `settings.js`, use `title: 'The boardgame shelf'` for the catalogue heading. Keep the other settings and connected weave IDs.
 
@@ -52,7 +56,7 @@ In Workbench, the starter already has:
 | Games | `games` | One record per game |
 | Play history | `plays` | One record per play, referring to a game |
 
-Keep these starter keys for this run-through. You can choose other Strings with `settings.games` and `settings.plays`, and map your own field keys with the optional `settings.fields` described in the [README](README.md#map-your-own-fields).
+Keep these starter keys for this run-through. You can choose other Strings with `settings.games` and `settings.plays`, and map your own field keys with the optional `settings.fields` described in the [README](../README.md#map-your-own-fields).
 
 Play history is the source of play counts and recency. A new play creates a new record. You do not need a counter field on every game, and you do not need to update two records for one play.
 
@@ -194,7 +198,7 @@ Save and copy the embed. In the page source, find `data-bg-extra-weaves` and pla
 </div>
 ```
 
-This theme already loads the weave styles and mounts these sections with its shared draft reader. Omit the additional `embed.js` script from the copied block here; a second loader would give the same section another owner. For an ordinary page outside this theme, use the complete copied embed as described in the [Loom guide](../../../docs/loom.md).
+This theme already loads the weave styles and mounts these sections with its shared draft reader. Omit the additional `embed.js` script from the copied block here; a second loader would give the same section another owner. For an ordinary page outside this theme, use the complete copied embed as described in the [Loom guide](../../../../docs/loom.md).
 
 Edit root `index.html` to place it on the homepage. Edit `fabric/themes/boardgames/index.html` to place it in the source theme preview and generated collection pages. These are separate source files, so change both if you want it in both places. Keep the extra area outside `<!--knott:content-->…<!--/knott:content-->`.
 
@@ -246,18 +250,18 @@ git push
 
 ### Updating only the theme
 
-For this increment, the homepage's switch to `boot.js` is the only manual asset-reference change. After applying the overlay and checking both appearance modes, review and commit just the theme changes:
+After applying the 01.4 overlay and cleanup, check the page and commit the changed files and removals. Your existing homepage references remain unchanged:
 
 ```sh
 npm run check
 git diff --stat
-git add index.html fabric/themes/boardgames/ knott/tests/boardgames-*.js
+git add -A -- fabric/themes/boardgames/ knott/migrations/boardgames-01.4.mjs knott/tests/boardgames-*.js docs/fabric.md docs/README.md
 git diff --cached --stat
-git commit -m "Add boardgame appearance choices and automatic asset versions"
+git commit -m "Organise the boardgame theme and document theming"
 git push
 ```
 
-The source homepage is intentionally preserved by the TAR. Once it uses the loader, later theme releases supply their asset versions through the included `release.json`.
+The source homepage is intentionally preserved by the TAR. Later theme releases supply their asset versions through the included `release.json`. For a Boardgame Shelf repository README, contribution guide and changelog, use the [project document starters](../README.md#repository-documents). Their links are written for the repository root; copy them there when you are ready to replace the Knott starter documents.
 
 ### Hosted editing
 
@@ -278,10 +282,11 @@ HTML placement and `settings.js` edits are ordinary Git changes. They do not app
 | Picker has no candidates | Open Filters and check its controls, then check saved Conditions, Availability and any saved shortlist. Clear restrictions you no longer want. |
 | Theme registration fails online | Deploy the theme folder before registering it in the hosted Workbench. |
 | The old large heading or separate picker remains | Check that the root homepage loads `fabric/themes/boardgames/boot.js` and the updated theme folder includes `release.json`. Hard-refresh the page once. Keep your title in `settings.js`. |
-| Appearance has no visible control | Apply 01.3, make the one-time `boot.js` change in the root homepage and reload. It appears beside Workbench. |
+| Appearance has no visible control | Check that the root homepage uses `boot.js`, as introduced in 01.3, and reload. It appears beside Workbench. |
+| The theme folder still has the old loose files | Run the 01.4 cleanup after extracting. If it reports edits, reconcile the named files; it will not delete modified copies. |
 | A theme update still looks old | Check the served folder and its `fabric/themes/boardgames/release.json`, confirm the homepage loads `boot.js`, then hard-refresh. For a published site, rebuild and deploy the source changes; a host or service worker can have a separate cache. |
 | A cover becomes a title | Check the direct image URL and network response. The title is the intended missing-image fallback. |
 | Source pages differ from the build | Export or publish drafts, rebuild, and check the correct output URL. `npm run check` uses its own fixtures and does not rebuild your `dist/`. |
 | Another browser shows older counts | Publish the play-history draft and allow deployment to finish. A visitor's local Played action stays in their browser. |
 
-`recipes.yaml` contains the same picker, Played, Counter and four-player list as optional reference configurations. If you use that route, append chosen entries to your existing saved-weave list with unique IDs; do not overwrite other configurations. The Loom route above gives you the full configuration and placement experience.
+[The example recipes](../examples/recipes.yaml) contain the same picker, Played, Counter and four-player list as optional reference configurations. If you use that route, append chosen entries to your existing saved-weave list with unique IDs; do not overwrite other configurations. The Loom route above gives you the full configuration and placement experience.

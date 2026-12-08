@@ -20,7 +20,7 @@ Choose a **String**, then use **Knots** for records or **Fields** for structure.
 | Add a Played button, number adjustment, text area or toggle | [Input recipes](weave-recipes.md#played-button) |
 | Add custom controls or navigation from data | [Weave patterns](weave-patterns.md) |
 | Connect GitHub, publish and resolve conflicts | [Publishing](publishing.md) |
-| Change HTML, CSS and record pages | [Themes](fabric.md) |
+| Make and organise a theme, style pages and place weaves | [Themes](fabric.md) |
 | Read and write data in JavaScript | [Data API](api.md) |
 | Apply an update or roll back | [Updates](updates.md) |
 | Understand the architecture and scope | [Decisions](decisions.md) |

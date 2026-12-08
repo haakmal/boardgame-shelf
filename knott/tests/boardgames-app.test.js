@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createKnott} from '../core/knott.js?v=0.6.0-rc.5';
 import {parse, stringify} from '../core/yaml.js';
-import {mountBoardgames} from '../../fabric/themes/boardgames/app.js';
+import {mountBoardgames} from '../../fabric/themes/boardgames/assets/app.js';
+import {mountBoardgames as mountFromStableEntry} from '../../fabric/themes/boardgames/app.js';
 import {boardgameDocument} from './boardgames-dom.js';
 
 const base = new URL('https://boardgames.test/renamed-fork/');
@@ -70,6 +71,18 @@ async function change(hooks, name, value, event = 'input') {
   if (name === 'neglected') hooks[name].checked = value; else hooks[name].value = value;
   await hooks[name].fire(event);
 }
+
+test('the stable entry retains the controller and moved assets keep the original default project base', async t => {
+  const state = await project(), {doc, hooks} = boardgameDocument();
+  const expected = new URL('../../', import.meta.url), keys = [];
+  const dispose = await mountFromStableEntry({document: doc, client: state.client, options,
+    location: {href: expected.href}, storage: {getItem(key) { keys.push(key); return null; }}});
+  t.after(dispose);
+  assert.equal(hooks.home.href, expected.href);
+  assert.ok(keys.includes(`knott:boardgames:appearance:${expected.href}`));
+  assert.ok(keys.includes(`knott:boardgames:view:${expected.href}`));
+  assert.deepEqual(shelfNames(hooks), ['Azul', 'Root', 'Solo', 'Spare', 'Unknown range']);
+});
 
 test('appearance mounts on catalogue and game pages without writing content or replacing a Played input', async t => {
   for (const page of ['catalog', 'detail']) {

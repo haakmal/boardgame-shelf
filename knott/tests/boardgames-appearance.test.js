@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {appearanceKey, mountAppearance} from '../../fabric/themes/boardgames/appearance.js';
-import {prepareLayout} from '../../fabric/themes/boardgames/layout.js';
+import {appearanceKey, mountAppearance} from '../../fabric/themes/boardgames/assets/appearance.js';
+import {prepareLayout} from '../../fabric/themes/boardgames/assets/layout.js';
 import {boardgameDocument} from './boardgames-dom.js';
 
 const base = new URL('https://example.test/boardgames/');
