@@ -27,3 +27,6 @@ fields:
   - name: notes
     label: Notes
     type: textarea
+  - name: image
+    label: Cover
+    type: image
