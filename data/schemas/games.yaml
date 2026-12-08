@@ -30,3 +30,11 @@ fields:
   - name: image
     label: Cover
     type: image
+  - name: expansion
+    label: Expansion
+    type: boolean
+    default: false
+  - name: base-game
+    label: Base Game
+    type: reference
+    string: games
