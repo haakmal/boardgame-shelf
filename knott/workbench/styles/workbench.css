@@ -97,8 +97,21 @@ th,td { padding:var(--row-pad) var(--space-3); border-bottom:1px solid var(--bor
 th { color:var(--muted); font-weight:550; font-size:12px; background:var(--surface); }
 td button { display:block; min-height:0; padding:0; border:0; white-space:normal; overflow-wrap:anywhere; text-align:left; background:transparent; width:100%; font-weight:600; border-radius:0; }
 .data-table th,.data-table td button { white-space:nowrap; overflow-wrap:normal; overflow:hidden; text-overflow:ellipsis; }
-.table-cell-value { display:block; min-width:0; max-width:100%; white-space:nowrap; overflow-wrap:normal; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+.table-cell-value { display:block; min-width:0; max-width:100%; white-space:nowrap; overflow-wrap:normal; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+.table-cell-value::-webkit-scrollbar { display:none; }
+.table-cell-value.is-overflowing { cursor:grab; }
+.table-cell-value.is-dragging { cursor:grabbing; user-select:none; }
+/* Mask the text, not the background, so the cue follows hover, selection and theme. */
+.table-cell-value.has-more-left { --cell-fade-left:min(16px,25%); }
+.table-cell-value.has-more-right { --cell-fade-right:min(16px,25%); }
+.table-cell-value:is(.has-more-left,.has-more-right) {
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--cell-fade-left,0px),#000 calc(100% - var(--cell-fade-right,0px)),transparent 100%);
+  mask-image:linear-gradient(to right,transparent 0,#000 var(--cell-fade-left,0px),#000 calc(100% - var(--cell-fade-right,0px)),transparent 100%);
+}
+/* Keep the keyboard focus ring outside the masked content. */
 .table-cell-value:focus-visible { outline:2px solid var(--text); outline-offset:-2px; }
+.data-table td:has(>.table-cell-value:focus-visible) { outline:2px solid var(--text); outline-offset:-2px; }
+.data-table td:has(>.table-cell-value:focus-visible)>.table-cell-value { outline:none; }
 tr.active { background:var(--selected); }
 tbody tr:hover { background:var(--hover); }
 tbody tr.active:hover { background:var(--selected); }

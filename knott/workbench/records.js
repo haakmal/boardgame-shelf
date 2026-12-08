@@ -37,29 +37,88 @@ function tableValue(value, label) {
   return node;
 }
 
-/** Mount after rendering so only values that need scrolling join the tab order. */
+/** Mount after rendering; keep the fades in sync with the remaining scroll range. */
 export function observeTableValues(root) {
   const values = [...root.querySelectorAll('.table-cell-value')];
   if (!values.length) return () => {};
+  const listeners = new AbortController();
+  const drags = new Map();
   const update = node => {
-    const overflowing = node.clientWidth > 0 && node.scrollWidth > node.clientWidth;
+    const maximum = node.scrollWidth - node.clientWidth;
+    const overflowing = node.clientWidth > 0 && maximum > 0;
+    const position = Math.max(0, Math.min(maximum, node.scrollLeft || 0));
     node.classList.toggle('is-overflowing', overflowing);
+    // Allow for fractional scroll offsets and browser rounding at the end.
+    node.classList.toggle('has-more-left', overflowing && position > 0.5);
+    node.classList.toggle('has-more-right', overflowing && maximum - position > 0.5);
     if (overflowing) {
       node.setAttribute('tabindex', '0');
       node.setAttribute('role', 'group');
-      node.setAttribute('aria-label', `${node.dataset.label}. Scroll horizontally for the full value.`);
+      node.setAttribute('aria-label', `${node.dataset.label}. Scroll horizontally or use Left and Right arrow keys for the full value.`);
     } else {
       node.removeAttribute('tabindex');
       node.removeAttribute('role');
       node.removeAttribute('aria-label');
     }
   };
-  values.forEach(update);
+  const options = { signal: listeners.signal };
+  const endDrag = (node, event) => {
+    const drag = drags.get(node);
+    if (!drag || (event && event.pointerId !== drag.id)) return;
+    drags.delete(node);
+    node.classList.toggle('is-dragging', false);
+    if (node.hasPointerCapture?.(drag.id)) node.releasePointerCapture(drag.id);
+  };
+  for (const node of values) {
+    node.addEventListener('scroll', () => update(node), { ...options, passive: true });
+    node.addEventListener('keydown', event => {
+      if (!node.closest('.is-overflowing') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const offsets = { ArrowLeft: -40, ArrowRight: 40 };
+      const maximum = node.scrollWidth - node.clientWidth;
+      if (event.key === 'Home') node.scrollLeft = 0;
+      else if (event.key === 'End') node.scrollLeft = maximum;
+      else if (Object.hasOwn(offsets, event.key)) node.scrollLeft = Math.max(0, Math.min(maximum, (node.scrollLeft || 0) + offsets[event.key]));
+      else return;
+      event.preventDefault();
+      update(node);
+    }, options);
+    node.addEventListener('pointerdown', event => {
+      // Leave touch/pen scrolling native and modified mouse gestures available for selection.
+      if (event.pointerType !== 'mouse' || event.button !== 0 || event.isPrimary === false || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || !node.closest('.is-overflowing')) return;
+      if (typeof node.setPointerCapture !== 'function') return;
+      try { node.setPointerCapture(event.pointerId); } catch { return; }
+      drags.set(node, { id: event.pointerId, x: event.clientX, position: node.scrollLeft || 0 });
+      node.classList.toggle('is-dragging', true);
+      event.preventDefault();
+      node.focus({ preventScroll: true });
+    }, options);
+    node.addEventListener('pointermove', event => {
+      const drag = drags.get(node);
+      if (!drag || event.pointerId !== drag.id) return;
+      node.scrollLeft = Math.max(0, Math.min(node.scrollWidth - node.clientWidth, drag.position + drag.x - event.clientX));
+      update(node);
+    }, options);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      node.addEventListener(type, event => endDrag(node, event), options);
+    }
+    update(node);
+  }
   const observer = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(entries => entries.forEach(({ target }) => update(target)))
+    ? new ResizeObserver(entries => entries.forEach(({ target }) => {
+      update(target);
+      if (!target.closest('.is-overflowing')) endDrag(target);
+    }))
     : null;
   values.forEach(node => observer?.observe(node));
-  return () => observer?.disconnect();
+  // A font can change text width without changing the cell's border box.
+  root.ownerDocument?.fonts?.ready?.then(() => {
+    if (!listeners.signal.aborted) values.forEach(update);
+  }).catch(() => {});
+  return () => {
+    listeners.abort();
+    observer?.disconnect();
+    for (const node of drags.keys()) endDrag(node);
+  };
 }
 
 /** Render supplied records; the Workbench owns filtering, selection and editing. */

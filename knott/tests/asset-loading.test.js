@@ -29,6 +29,7 @@ async function verifyFreshGraph(root, basePath) {
   const oldCache = new Map([...changedModules, ...changedStyles].map(file => [new URL(file, base).href, `OLD_CACHED_ASSET:${file}`]));
   // 04.3 already versioned the entry module, but not records.js or Workbench CSS.
   oldCache.set(new URL(`knott/workbench/workbench.js?v=${version}`, base).href, 'OLD_CACHED_WORKBENCH_04_3');
+  for (const file of patchedAssets) oldCache.set(new URL(`${file}?v=${version}&patch=04.3.1`, base).href, `OLD_PATCH:${file}`);
   const responses = new Map();
   const modules = new Set();
   const styles = new Set();
@@ -76,7 +77,7 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
-    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), '04.3.1', `${file}: maintenance patch is missing`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), '04.3.2', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
   const clientURL = new URL(`knott/core/knott.js?v=${version}`, base);

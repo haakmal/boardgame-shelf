@@ -19,7 +19,7 @@ class Element {
   removeAttribute(k){delete this.attributes[k];}
   getAttribute(k){return this.attributes[k]??null;}
   getBoundingClientRect(){return {width:360,height:80};}
-  addEventListener(k,fn){(this.events[k]??=[]).push(fn);}
+  addEventListener(k,fn,options){(this.events[k]??=[]).push(fn);options?.signal?.addEventListener('abort',()=>{this.events[k]=this.events[k].filter(handler=>handler!==fn);},{once:true});}
   async fire(k,values={}){const event={target:this,preventDefault(){},...values};await this['on'+k]?.(event);for(const fn of this.events[k]||[])await fn(event);}
   get classList(){return {toggle:(k,on)=>{const parts=new Set(this.className.split(' ').filter(Boolean));on?parts.add(k):parts.delete(k);this.className=[...parts].join(' ');},remove:k=>{this.className=this.className.split(' ').filter(x=>x!==k).join(' ');}};}
   matches(selector){
@@ -40,6 +40,9 @@ class Element {
   get parentElement(){return this.parent||null;}
   showModal(){this.open=true;}
   close(){this.open=false;}
+  setPointerCapture(id){this.capturedPointer=id;}
+  hasPointerCapture(id){return this.capturedPointer===id;}
+  releasePointerCapture(id){if(this.hasPointerCapture(id))this.capturedPointer=undefined;}
   focus(){document.activeElement=this;for(const listener of documentEvents.focusin||[])listener({target:this});}
   reportValidity(){return true;}
 }
@@ -295,6 +298,56 @@ await test('compact table values retain URLs, multiline notes and tags without o
   const fieldRoot=fieldsTable({fields:[{name:'a_long_field_key',label:'A complete field label',type:'reference'}],query:'',label:'Games',selected:null,onOpen:()=>{}});
   assert.equal(fieldRoot.querySelector('button').title,'A complete field label');
   assert.deepEqual(fieldRoot.querySelectorAll('.table-cell-value').map(node=>node.textContent),['reference','a_long_field_key']);
+});
+await test('field fades follow scroll position, keyboard and mouse drag; touch remains native',async()=>{
+  const root=elForTest();
+  function elForTest(){
+    const container=new Element('div');
+    for(const text of ['Long field','Short field']){const node=new Element('span');node.className='table-cell-value';node.dataset.label=text;node.textContent=text;container.append(node);}
+    return container;
+  }
+  const [long,short]=root.children;
+  long.clientWidth=100;long.scrollWidth=300;long.scrollLeft=0;
+  short.clientWidth=100;short.scrollWidth=50;short.scrollLeft=0;
+  const original=globalThis.ResizeObserver;
+  let resize,disconnected=false;
+  globalThis.ResizeObserver=class{constructor(fn){resize=fn;}observe(){}disconnect(){disconnected=true;}};
+  const disconnect=observeTableValues(root);
+  const edges=node=>[node.matches('.has-more-left'),node.matches('.has-more-right')];
+  try{
+    assert.deepEqual(edges(long),[false,true]);assert.deepEqual(edges(short),[false,false]);
+    long.scrollLeft=65;await long.fire('scroll');assert.deepEqual(edges(long),[true,true]);
+    long.scrollLeft=199.8;await long.fire('scroll');assert.deepEqual(edges(long),[true,false]);
+    long.scrollLeft=0;await long.fire('scroll');assert.deepEqual(edges(long),[false,true]);
+    let prevented=0;const key=key=>long.fire('keydown',{key,preventDefault(){prevented++;}});
+    await key('ArrowRight');assert.equal(long.scrollLeft,40);assert.deepEqual(edges(long),[true,true]);
+    await key('End');assert.equal(long.scrollLeft,200);assert.deepEqual(edges(long),[true,false]);
+    await key('ArrowLeft');assert.equal(long.scrollLeft,160);
+    await key('Home');assert.equal(long.scrollLeft,0);assert.equal(prevented,4);
+    await long.fire('keydown',{key:'ArrowDown',preventDefault(){prevented++;}});assert.equal(prevented,4);
+    await long.fire('pointerdown',{pointerType:'touch',button:0,pointerId:2,clientX:80,preventDefault(){prevented++;}});assert.equal(prevented,4);assert.equal(long.capturedPointer,undefined);
+    await long.fire('pointerdown',{pointerType:'mouse',button:0,pointerId:1,clientX:80,preventDefault(){prevented++;}});
+    assert.equal(prevented,5);assert.equal(long.capturedPointer,1);assert.ok(long.matches('.is-dragging'));
+    await long.fire('pointermove',{pointerId:9,clientX:20});assert.equal(long.scrollLeft,0);
+    await long.fire('pointermove',{pointerId:1,clientX:20});assert.equal(long.scrollLeft,60);assert.deepEqual(edges(long),[true,true]);
+    await long.fire('pointercancel',{pointerId:1});assert.equal(long.capturedPointer,undefined);assert.ok(!long.matches('.is-dragging'));
+    await long.fire('pointermove',{pointerId:1,clientX:0});assert.equal(long.scrollLeft,60);
+    long.clientWidth=350;resize([{target:long}]);assert.deepEqual(edges(long),[false,false]);assert.equal(long.getAttribute('tabindex'),null);
+    long.clientWidth=100;long.scrollLeft=0;resize([{target:long}]);assert.deepEqual(edges(long),[false,true]);
+    await long.fire('pointerdown',{pointerType:'mouse',button:0,pointerId:3,clientX:80});assert.equal(long.capturedPointer,3);
+    disconnect();assert.ok(disconnected);assert.equal(long.capturedPointer,undefined);assert.ok(!long.matches('.is-dragging'));
+    long.scrollLeft=120;await long.fire('scroll');assert.deepEqual(edges(long),[false,true]);
+  }finally{disconnect();if(original===undefined)delete globalThis.ResizeObserver;else globalThis.ResizeObserver=original;}
+});
+await test('compact field CSS hides only inner scrollbars and keeps the fade independent of row colour',async()=>{
+  const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');
+  assert.match(css,/\.table-cell-value \{[^}]*white-space:nowrap[^}]*overflow-x:auto[^}]*scrollbar-width:none/);
+  assert.match(css,/\.table-cell-value::-webkit-scrollbar \{ display:none; \}/);
+  assert.match(css,/mask-image:linear-gradient\(to right,/);
+  assert.match(css,/\.table-cell-value\.has-more-left \{ --cell-fade-left:min\(16px,25%\);/);
+  assert.match(css,/\.table-cell-value\.has-more-right \{ --cell-fade-right:min\(16px,25%\);/);
+  assert.match(css,/\.table-wrap \{[^}]*overflow:auto/);
+  assert.doesNotMatch(css,/\.table-wrap[^}]*scrollbar-width:none/);
 });
 await test('overflow focusability follows column resizing and observers disconnect when the table changes',async()=>{
   const original=globalThis.ResizeObserver,observers=[];
