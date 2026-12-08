@@ -15,6 +15,7 @@ function tableFrame(label, title, columns, className) {
   for (const label of columns) {
     const cell = el('th', label);
     cell.scope = 'col';
+    cell.title = label;
     row.append(cell);
   }
   head.append(row);
@@ -26,8 +27,39 @@ function tableFrame(label, title, columns, className) {
 
 function activateRow(row, onOpen) {
   row.addEventListener('click', event => {
-    if (!event.target.closest('button') && !window.getSelection?.()?.toString()) onOpen();
+    if (!event.target.closest('button') && !event.target.closest('.table-cell-value.is-overflowing') && !window.getSelection?.()?.toString()) onOpen();
   });
+}
+
+function tableValue(value, label) {
+  const node = el('span', value, 'table-cell-value');
+  node.dataset.label = label;
+  return node;
+}
+
+/** Mount after rendering so only values that need scrolling join the tab order. */
+export function observeTableValues(root) {
+  const values = [...root.querySelectorAll('.table-cell-value')];
+  if (!values.length) return () => {};
+  const update = node => {
+    const overflowing = node.clientWidth > 0 && node.scrollWidth > node.clientWidth;
+    node.classList.toggle('is-overflowing', overflowing);
+    if (overflowing) {
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('role', 'group');
+      node.setAttribute('aria-label', `${node.dataset.label}. Scroll horizontally for the full value.`);
+    } else {
+      node.removeAttribute('tabindex');
+      node.removeAttribute('role');
+      node.removeAttribute('aria-label');
+    }
+  };
+  values.forEach(update);
+  const observer = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(entries => entries.forEach(({ target }) => update(target)))
+    : null;
+  values.forEach(node => observer?.observe(node));
+  return () => observer?.disconnect();
 }
 
 /** Render supplied records; the Workbench owns filtering, selection and editing. */
@@ -47,18 +79,20 @@ export function recordView({
     const { wrapper, body } = tableFrame(`${label} table`, 'Knots', columns.map(labelOf), 'data-table');
     for (const knot of records) {
       const row = el('tr');
+      const recordLabel = fieldValue(knot, primary);
       row.classList.toggle('active', selected === knot.id);
       columns.forEach((name, index) => {
         const cell = el('td');
         cell.dataset.label = labelOf(name);
         cell.dataset.field = name;
         if (index === 0) {
-          const select = button(fieldValue(knot, name), () => onOpen(knot));
-          select.setAttribute('aria-label', `Inspect ${fieldValue(knot, name)}`);
+          const select = button(recordLabel, () => onOpen(knot));
+          select.title = recordLabel;
+          select.setAttribute('aria-label', `Inspect ${recordLabel}`);
           if (selected === knot.id) select.setAttribute('aria-current', 'true');
           cell.append(select);
         } else {
-          cell.textContent = fieldValue(knot, name);
+          cell.append(tableValue(fieldValue(knot, name), `${labelOf(name)} for ${recordLabel}`));
         }
         row.append(cell);
       });
@@ -99,11 +133,15 @@ export function fieldsTable({ fields, query, label, selected, onOpen }) {
     const row = el('tr');
     const name = el('td');
     const select = button(label, () => onOpen(index));
+    select.title = label;
     row.classList.toggle('active', selected === index);
     select.setAttribute('aria-label', `Edit ${label}`);
     if (selected === index) select.setAttribute('aria-current', 'true');
     name.append(select);
-    row.append(name, el('td', field.type, 'field-list-type'), el('td', field.name, 'field-list-key'));
+    const type = el('td', null, 'field-list-type'), key = el('td', null, 'field-list-key');
+    type.append(tableValue(field.type, `Type for ${label}`));
+    key.append(tableValue(field.name, `Key for ${label}`));
+    row.append(name, type, key);
     activateRow(row, () => onOpen(index));
     body.append(row);
   });

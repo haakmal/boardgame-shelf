@@ -10,19 +10,25 @@ import {publish} from '../publish.mjs';
 import {copyProjectFixture} from './project-fixture.js';
 
 const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
-const {version} = JSON.parse(await readFile(path.join(sourceRoot, 'package.json'), 'utf8'));
+// The site's package name/version may differ from its installed Knott assets.
+const version = '0.6.0-rc.5';
 const changedModules = [
-  'knott/workbench/workbench.js', 'knott/workbench/loom.js',
+  'knott/workbench/workbench.js', 'knott/workbench/records.js', 'knott/workbench/loom.js',
   'knott/workbench/site-appearance.js', 'knott/workbench/getting-started.js',
   'knott/core/knott.js', 'knott/core/github.js', 'knott/core/themes.js',
   'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js'
 ];
-const changedStyles = ['knott/workbench/styles/loom.css', 'fabric/weaves/style.css'];
+const changedStyles = ['knott/workbench/styles/workbench.css', 'knott/workbench/styles/loom.css', 'fabric/weaves/style.css'];
+const patchedAssets = new Set([
+  'knott/workbench/workbench.js', 'knott/workbench/records.js', 'knott/workbench/styles/workbench.css'
+]);
 
 async function verifyFreshGraph(root, basePath) {
   const base = new URL(basePath, 'https://knott-cache.test/');
   const page = new URL('knott/', base);
   const oldCache = new Map([...changedModules, ...changedStyles].map(file => [new URL(file, base).href, `OLD_CACHED_ASSET:${file}`]));
+  // 04.3 already versioned the entry module, but not records.js or Workbench CSS.
+  oldCache.set(new URL(`knott/workbench/workbench.js?v=${version}`, base).href, 'OLD_CACHED_WORKBENCH_04_3');
   const responses = new Map();
   const modules = new Set();
   const styles = new Set();
@@ -70,6 +76,7 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), '04.3.1', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
   const clientURL = new URL(`knott/core/knott.js?v=${version}`, base);

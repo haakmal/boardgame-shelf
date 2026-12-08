@@ -7,6 +7,8 @@ const base = 'https://example.test/project/docs/';
 test('guide IDs resolve only the fixed document map', () => {
   assert.equal(guideFor().path, 'getting-started.md');
   assert.equal(guideFor('readme').path, '../README.md');
+  assert.equal(guideFor('updating-knott').path, 'updating-knott.md');
+  assert.equal(guideFor('knott-04-3-1').path, '../knott/updates/04.3.1.md');
   assert.equal(new Set(GUIDES.map(item => item.id)).size, GUIDES.length);
   for (const id of ['../../private', '__proto__', 'https://elsewhere.test', 'missing']) assert.throws(() => guideFor(id), /Guide not found/);
   assert.throws(() => renderGuide('# Unknown', 'missing', base), /Guide not found/);
@@ -16,6 +18,8 @@ test('Markdown links resolve from their source document and retain the project U
   assert.equal(resolveGuideLink('workbench.md#knots-and-fields', 'getting-started', base), `${base}?guide=workbench#knots-and-fields`);
   assert.equal(resolveGuideLink('#input-forms', 'loom', base), `${base}?guide=loom#input-forms`);
   assert.equal(resolveGuideLink('../README.md', 'overview', base), `${base}?guide=readme`);
+  assert.equal(resolveGuideLink('updating-knott.md#data-migrations', 'overview', base), `${base}?guide=updating-knott#data-migrations`);
+  assert.equal(resolveGuideLink('../knott/updates/04.3.1.md', 'updating-knott', base), `${base}?guide=knott-04-3-1`);
   assert.equal(resolveGuideLink('docs/loom.md', 'readme', base), `${base}?guide=loom`);
   assert.equal(resolveGuideLink('../../docs/api.md', 'brand', base), `${base}?guide=api`);
   assert.equal(resolveGuideLink('../fabric/themes/index/index.html', 'loom', base), 'https://example.test/project/fabric/themes/index/index.html');

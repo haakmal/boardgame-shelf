@@ -96,6 +96,9 @@ table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:lef
 th,td { padding:var(--row-pad) var(--space-3); border-bottom:1px solid var(--border); overflow-wrap:anywhere; white-space:pre-wrap; vertical-align:top; min-width:0; }
 th { color:var(--muted); font-weight:550; font-size:12px; background:var(--surface); }
 td button { display:block; min-height:0; padding:0; border:0; white-space:normal; overflow-wrap:anywhere; text-align:left; background:transparent; width:100%; font-weight:600; border-radius:0; }
+.data-table th,.data-table td button { white-space:nowrap; overflow-wrap:normal; overflow:hidden; text-overflow:ellipsis; }
+.table-cell-value { display:block; min-width:0; max-width:100%; white-space:nowrap; overflow-wrap:normal; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+.table-cell-value:focus-visible { outline:2px solid var(--text); outline-offset:-2px; }
 tr.active { background:var(--selected); }
 tbody tr:hover { background:var(--hover); }
 tbody tr.active:hover { background:var(--selected); }

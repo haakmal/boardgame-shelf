@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {issueUrl} from '../project.js';
+import {recordView, fieldsTable, observeTableValues} from '../workbench/records.js';
+import {display} from '../workbench/dom.js';
 class Element {
   constructor(tag='div') { this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attributes={};this.events={};this.value='';this.hidden=false;this.open=false;this.className='';this.ownerDocument=globalThis.document;this._text='';this.style={setProperty(name,value){this[name]=value;},removeProperty(name){delete this[name];}}; }
   get textContent(){return this._text+this.children.map(c=>c.textContent).join('');}
@@ -18,7 +20,7 @@ class Element {
   getAttribute(k){return this.attributes[k]??null;}
   getBoundingClientRect(){return {width:360,height:80};}
   addEventListener(k,fn){(this.events[k]??=[]).push(fn);}
-  async fire(k){await this['on'+k]?.({target:this});for(const fn of this.events[k]||[])await fn({target:this,preventDefault(){}});}
+  async fire(k,values={}){const event={target:this,preventDefault(){},...values};await this['on'+k]?.(event);for(const fn of this.events[k]||[])await fn(event);}
   get classList(){return {toggle:(k,on)=>{const parts=new Set(this.className.split(' ').filter(Boolean));on?parts.add(k):parts.delete(k);this.className=[...parts].join(' ');},remove:k=>{this.className=this.className.split(' ').filter(x=>x!==k).join(' ');}};}
   matches(selector){
     const tag=selector.match(/^([a-z][\w-]*)/i)?.[1];if(tag&&this.tagName!==tag.toUpperCase())return false;
@@ -255,6 +257,74 @@ await test('list presentation preserves labels and complete supporting values',a
   await $('close').fire('click');
   await $('table-view').fire('click');
   assertView('table');
+});
+await test('compact table values retain URLs, multiline notes and tags without opening during scrolling',async()=>{
+  const cover='https://cf.geekdo-images.com/_04xA-d-rfygm0c49HE4vA__itemrep@2x/img/y8voqbS1PSXTwdM-hIhQYDNACls=/fit-in/492x600/filters:strip_icc()/pic1170986.jpg';
+  const game={id:'sample',title:'A complete game title that can exceed its column',cover,notes:'First line\nSecond line with the complete note',categories:['Abstract strategy','Tile placement','Family game'],players:4};
+  const fields=Object.keys(game).filter(name=>name!=='id').map(name=>({name,label:name,type:'text'}));
+  let opened=0;
+  const root=recordView({schema:{fields},records:[game],selected:null,view:'table',fullDetails:true,label:'Games',fieldValue:(record,name)=>display(record[name]),onOpen:()=>{opened++;}});
+  document.body.append(root);
+  const row=root.querySelector('tbody').querySelector('tr');
+  const value=name=>row.querySelectorAll('td').find(cell=>cell.dataset.field===name).querySelector('.table-cell-value');
+  for(const name of ['cover','notes','categories']){value(name).clientWidth=120;value(name).scrollWidth=400;}
+  value('players').clientWidth=120;value('players').scrollWidth=12;
+  // Initial measurement also supports browsers without ResizeObserver.
+  const disconnect=observeTableValues(root);
+  try{
+    assert.equal(value('cover').textContent,cover);
+    assert.equal(value('notes').textContent,game.notes);
+    assert.equal(value('categories').textContent,game.categories.join(' · '));
+    assert.ok(root.querySelectorAll('th').every(header=>header.title===header.textContent));
+    const inspect=row.querySelector('button');
+    assert.equal(inspect.title,game.title);assert.equal(inspect.getAttribute('aria-label'),`Inspect ${game.title}`);
+    for(const name of ['cover','notes','categories']){
+      const node=value(name);
+      assert.equal(node.getAttribute('tabindex'),'0');
+      assert.equal(node.getAttribute('role'),'group');
+      assert.match(node.getAttribute('aria-label'),new RegExp(`^${name} for `));
+      await row.fire('click',{target:node});
+    }
+    assert.equal(opened,0);
+    assert.equal(value('players').getAttribute('tabindex'),null);
+    assert.equal(value('players').getAttribute('aria-label'),null);
+    await row.fire('click',{target:value('players')});assert.equal(opened,1);
+    await inspect.fire('click');assert.equal(opened,2);
+  }finally{disconnect();root.remove();}
+
+  const fieldRoot=fieldsTable({fields:[{name:'a_long_field_key',label:'A complete field label',type:'reference'}],query:'',label:'Games',selected:null,onOpen:()=>{}});
+  assert.equal(fieldRoot.querySelector('button').title,'A complete field label');
+  assert.deepEqual(fieldRoot.querySelectorAll('.table-cell-value').map(node=>node.textContent),['reference','a_long_field_key']);
+});
+await test('overflow focusability follows column resizing and observers disconnect when the table changes',async()=>{
+  const original=globalThis.ResizeObserver,observers=[];
+  globalThis.ResizeObserver=class{
+    constructor(callback){this.callback=callback;this.values=[];this.disconnected=false;observers.push(this);}
+    observe(node){assert.ok(document.body.contains(node),'Measure values after mounting');this.values.push(node);}
+    disconnect(){this.disconnected=true;}
+  };
+  try{
+    await $('table-view').fire('click');
+    const first=observers.at(-1),value=first.values[0];
+    assert.ok(value);assert.equal(value.getAttribute('tabindex'),null);
+    value.clientWidth=90;value.scrollWidth=250;first.callback([{target:value}]);
+    assert.equal(value.getAttribute('tabindex'),'0');
+    value.clientWidth=300;first.callback([{target:value}]);
+    assert.equal(value.getAttribute('tabindex'),null);assert.equal(value.getAttribute('role'),null);assert.equal(value.getAttribute('aria-label'),null);
+    value.clientWidth=0;first.callback([{target:value}]);assert.equal(value.getAttribute('tabindex'),null);
+    await $('list-view').fire('click');assert.equal(first.disconnected,true);assert.equal(observers.length,1);
+    await $('table-view').fire('click');const second=observers.at(-1);assert.notEqual(second,first);
+    $('search').value='no results for observer cleanup';await $('search').fire('input');
+    assert.equal(second.disconnected,true);assert.equal($('records').querySelector('table'),null);
+    $('search').value='';await $('search').fire('input');const third=observers.at(-1);
+    await mode('strings');assert.equal(third.disconnected,true);
+    assert.ok($('records').querySelector('.fields-table'));assert.ok(observers.at(-1).values.length);
+    await mode('knots');
+  }finally{
+    if(original===undefined)delete globalThis.ResizeObserver;else globalThis.ResizeObserver=original;
+    $('search').value='';await mode('knots');await $('table-view').fire('click');
+  }
+  assert.ok(observers.every(observer=>observer.disconnected));
 });
 await test('every record field has contextual help, including boolean and text areas',async()=>{
   await record('Azul');

@@ -13,6 +13,8 @@ export const GUIDES = Object.freeze([
   ['weave-patterns', 'Weave patterns', 'weave-patterns.md'],
   ['weave-runtime', 'Weave runtime', '../fabric/weaves/README.md'],
   ['decisions', 'Decisions', 'decisions.md'],
+  ['updating-knott', 'Updating Knott', 'updating-knott.md'],
+  ['knott-04-3-1', 'Knott 04.3.1 changes', '../knott/updates/04.3.1.md'],
   ['updates', 'Updates', 'updates.md'],
   ['verification', 'Verification', 'verification.md'],
   ['readme', 'Project README', '../README.md'],

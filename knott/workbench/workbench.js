@@ -8,7 +8,7 @@ import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
-import { recordView, fieldsTable } from './records.js';
+import { recordView, fieldsTable, observeTableValues } from './records.js?v=0.6.0-rc.5&patch=04.3.1';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
@@ -31,6 +31,7 @@ let publication = null, publicationMonitor = null;
 let activeWorkspace = 'workbench', loom = null, loomMount = null, workspaceRequest = 0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let connectionAttempt = 0, connecting = false;
+let stopObservingTable = () => {};
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
 const publicationKey = `knott:publication:${projectRoot}`;
@@ -245,22 +246,28 @@ function updateViewControl() {
   $('view-options').setAttribute('aria-label',`View options: ${label}`);$('view-options').title=`View options: ${label}`;
   $('list-view').setAttribute('aria-pressed',String(view==='list'));$('table-view').setAttribute('aria-pressed',String(view==='table'));
 }
+function replaceRecords(...nodes) {
+  stopObservingTable();
+  const root = $('records');
+  root.replaceChildren(...nodes);
+  stopObservingTable = observeTableValues(root);
+}
 function renderRecords() {
   updateViewControl();
   if (!schema) {
-    const root=$('records');root.replaceChildren();
-    if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));root.append(empty);}
+    const nodes=[];
+    if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));nodes.push(empty);}
+    replaceRecords(...nodes);
     return;
   }
   if (bench === 'strings' && editor?.kind === 'schema') { renderFieldList(editor); return; }
   const query = $('search').value.trim().toLowerCase();
   const records = knots.filter(k => [JSON.stringify(k), ...Object.keys(referenceLabels).map(key => fieldValue(k,key))].join(' ').toLowerCase().includes(query));
-  const root = $('records'); root.replaceChildren();
   if (!records.length) {
     const empty = el('div', null, 'empty'); empty.append(el('h3',query ? 'No matches' : 'No knots'));
-    root.append(empty); return;
+    replaceRecords(empty); return;
   }
-  root.append(recordView({
+  replaceRecords(recordView({
     schema,
     records,
     selected,
@@ -402,7 +409,7 @@ function renderFieldList(current) {
     await renderEditor();
     if (window.innerWidth <= 680) $('inspector-title').focus();
   });
-  $('records').replaceChildren(fieldsTable({
+  replaceRecords(fieldsTable({
     fields: current.data.fields,
     query: $('search').value.trim().toLowerCase(),
     label: manifest.strings[stringName].label || stringName,
