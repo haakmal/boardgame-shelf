@@ -3,8 +3,13 @@ project:
   theme: light
 weaves: fabric/weaves/saved.yaml
 fabric:
-  theme: index
+  theme: boardgames
   string: games
+  themes:
+    - index
+    - editorial
+    - table
+    - boardgames
 publishing:
   enabled: true
   branch: main
