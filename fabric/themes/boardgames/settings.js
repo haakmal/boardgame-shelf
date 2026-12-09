@@ -8,6 +8,6 @@ export const settings = {
   weaves: {
     picker: "available-game-picker",
     played: "record-a-play",
-    expansion: "owned-expansions",
+    expansions: "owned-expansions",
   },
 };
