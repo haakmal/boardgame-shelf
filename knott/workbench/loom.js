@@ -48,7 +48,7 @@ function makeId(name, saved) {
 }
 
 /** A full workspace. Keep it mounted while switching views to retain form state. */
-export async function mountLoom({ host, knott, notify = () => {}, onDirty = () => {} }) {
+export async function mountLoom({ host, knott, notify = () => {}, onDirty = () => {}, active = true, isVisible = () => true }) {
   let alive = true, busy = false, refreshing = false, sourceLoading = false, pendingRefresh = false;
   let manifest = { strings: {} }, saved = [], current = null, selected = '', clean = '', baselineRecord = null;
   let schema = { fields: [] }, references = new Map(), filePath = '', sourceError = '', loadError = '';
@@ -56,7 +56,38 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   let previewContext = {}, contextFingerprint = '';
   let selectionMode = 'all', cleanSelectionMode = 'all', cleanEmptySelection = false, selectionOpen = false, selectionQuery = '';
   let records = [], recordsSource = '', recordsReady = false, recordsLoading = false, recordsError = '', recordsTicket = 0, selectionUI, inputUI;
-  let unsubscribe;
+  let unsubscribe, deferredEvent = null;
+  const previewSubscribers = new Set();
+  const visible = () => active && isVisible();
+  const relevant = event => !event || event.string==='*'||event.string===current?.source||schema.fields?.some(field=>['reference','relation'].includes(field.type)&&field.string===event.string);
+  // Preview subscriptions use the same store, but do not render while hidden.
+  const previewStore = {...knott, subscribe: (topic, callback) => {
+    const entry={callback,pending:null};previewSubscribers.add(entry);
+    const off=knott.subscribe?.(topic,event=>{
+      if(!relevant(event))return;
+      if(!visible()){entry.pending={string:'*',type:'deferred'};return;}
+      return callback(event);
+    });
+    return ()=>{previewSubscribers.delete(entry);off?.();};
+  }};
+  async function flushPreview(){
+    for(const entry of previewSubscribers){
+      if(!visible()||!alive)break;
+      if(entry.pending){const event=entry.pending;entry.pending=null;await entry.callback(event);}
+    }
+  }
+  function defer(event){
+    if(!deferredEvent)deferredEvent=event||{string:'*'};
+    else if(deferredEvent.string!==event?.string)deferredEvent={string:'*'};
+  }
+  async function setActive(value){
+    active=value;
+    if(!visible()||!alive)return;
+    const event=deferredEvent;deferredEvent=null;
+    if(event)await refresh(event);
+    await flushPreview();
+  }
+
 
   const root = el('div', null, 'loom');
   const toolbar = el('div', null, 'loom-toolbar');
@@ -223,7 +254,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     const surface = el('section', null, 'knott-weave');
     preview.replaceChildren(surface);
     try {
-      const dispose = await mountWeave(surface, { knott, config: copy(current), context: copy(previewContext), preview: true, basePath: siteBase, linkTarget: '_blank' });
+      const dispose = await mountWeave(surface, { knott: previewStore, config: copy(current), context: copy(previewContext), preview: true, basePath: siteBase, linkTarget: '_blank' });
       if (!alive || ticket !== previewTicket) dispose();
       else previewDispose = dispose;
     } catch (error) {
@@ -802,7 +833,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   }
   async function finishWrite() {
     busy = false; updateControls();
-    if (pendingRefresh) { pendingRefresh = false; await refresh(); }
+    if (pendingRefresh) { pendingRefresh = false; if(visible())await refresh();else defer(); }
   }
   async function save() {
     if (busy || refreshing || sourceLoading || waitingForRecords() || !current) return false;
@@ -840,15 +871,18 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     } catch (error) { if (alive) notify(error.message, 'error'); }
     finally { if (alive) await finishWrite(); }
   }
-  async function refresh() {
+  async function refresh(event) {
     if (!alive) return;
     if (busy || refreshing) { pendingRefresh = true; return; }
     refreshing = true; updateControls();
     try {
       const nextManifest = await knott.config();
+      const stringsChanged = serialise(manifest.strings) !== serialise(nextManifest.strings);
+      if(event && !stringsChanged && !relevant(event))return;
+      if(event && !visible()){defer(event);return;}
       const latest = await loadWeaves(knott);
       if (!alive) return;
-      const stringsChanged = serialise(manifest.strings) !== serialise(nextManifest.strings);
+      if(event && !visible()){defer(event);return;}
       manifest = nextManifest; saved = latest; loadError = '';
       if (!current) {
         filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
@@ -878,14 +912,15 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       await updatePreview();
     } finally {
       if (alive) { refreshing = false; updateControls(); }
+      if (pendingRefresh && alive && !busy) { pendingRefresh = false; if(visible())await refresh();else defer(); }
     }
-    if (pendingRefresh && alive && !busy) { pendingRefresh = false; await refresh(); }
   }
 
+  unsubscribe = knott.subscribe?.('*', event => { if(visible())void refresh(event);else defer(event); });
   await refresh();
-  unsubscribe = knott.subscribe?.('*', () => { void refresh(); });
   return {
     refresh,
+    setActive,
     save,
     isDirty: () => busy || dirty(),
     focus() { selector.focus(); },

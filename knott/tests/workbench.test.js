@@ -115,7 +115,29 @@ if(reconnectMode){
   };
 }
 const nativeTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const timer=nativeTimeout(fn,ms,...args);if(ms>=5000)timer.unref();return timer;};
+const continuityMode=process.env.KNOTT_TEST_CONTINUITY_UI;
+let releaseWeaves, weavesRequested=0, idlePreload;
+if(continuityMode){
+  globalThis.requestIdleCallback=callback=>{idlePreload=callback;};
+  const source=await readFile(new URL('fabric/weaves/saved.yaml',fixtureBase),'utf8');
+  fixtureOverrides.set('fabric/weaves/saved.yaml',async()=>{weavesRequested++;await new Promise(resolve=>{releaseWeaves=resolve;});return source;});
+}
 const {knott}=await import('../workbench/workbench.js');
+if(continuityMode){
+  assert.ok(idlePreload);idlePreload();
+  for(let i=0;i<5;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(weavesRequested,0,'Module preload does not fetch weave data');
+  const first=$('loom-view').fire('click');
+  for(let i=0;i<200&&!releaseWeaves;i++)await new Promise(resolve=>setTimeout(resolve,1));
+  assert.equal(weavesRequested,1);assert.ok(releaseWeaves);
+  assert.equal($('workspace').hidden,true);assert.equal($('loom-workspace').hidden,false);assert.equal($('loom-workspace').getAttribute('aria-busy'),'true');
+  await $('workbench-view').fire('click');assert.equal($('workspace').hidden,false);
+  releaseWeaves();await first;
+  assert.equal($('workspace').hidden,false);assert.equal($('loom-workspace').hidden,true);
+  await $('loom-view').fire('click');assert.equal($('loom-workspace').hidden,false);assert.equal(weavesRequested,1);
+  assert.equal($('loom-workspace').getAttribute('aria-busy'),null);
+  process.exit(0);
+}
 if(accessMode){
   assert.notEqual(document.body.dataset.access,'ready');
   assert.equal($('local-lock-form').hidden,false);
@@ -1307,4 +1329,32 @@ await test('fixed-column selection and inspector tabs preserve mounted rows; sea
   $('search').value='';await $('search').fire('input');await record('Azul');await edit('notes','Unique cached-search revision');await click($('inspector-actions'),'Save');await $('close').fire('click');
   $('search').value='unique cached-search revision';await $('search').fire('input');assert.ok($('records').textContent.includes('Azul'));assert.ok(!$('records').textContent.includes('Wingspan'));
   $('search').value='';await $('search').fire('input');await knott.resetDrafts();await select('strings','plays');await select('strings','games');
+});
+
+await test('hidden Workbench retains rows until activation and skips unrelated collection refreshes',async()=>{
+  await $('project-close').fire('click');await $('workbench-view').fire('click');await $('close').fire('click');await select('strings','games');await mode('knots');
+  $('search').value='';await $('search').fire('input');await $('table-view').fire('click');await settleUI();
+  const rows=$('records').children[0];
+  await $('loom-view').fire('click');
+  const previous=await knott.get('games','azul');
+  await knott.update('games','azul',{title:'Azul deferred continuity'});await settleUI();
+  assert.equal($('records').children[0],rows);assert.doesNotMatch($('records').textContent,/Azul deferred continuity/);
+  await $('workbench-view').fire('click');await settleUI();
+  assert.match($('records').textContent,/Azul deferred continuity/);assert.notEqual($('records').children[0],rows);
+  const updated=$('records').children[0];await knott.refresh('plays');await settleUI();assert.equal($('records').children[0],updated);
+  await $('loom-view').fire('click');await $('workbench-view').fire('click');assert.equal($('records').children[0],updated);
+  await knott.update('games','azul',{title:previous.title});await settleUI();
+});
+
+await test('idle module preload performs no project reads; first Loom switch displays before delayed data and last choice wins',()=>{
+  const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_CONTINUITY_UI:'1'},timeout:15000});
+  assert.equal(result.status,0,result.stderr||result.stdout);
+});
+
+await test('project-wide publishing controls remain current while Workbench data refresh is deferred',async()=>{
+  await $('loom-view').fire('click');const before=$('records').children[0];const settings=(await knott.config()).publishing;
+  await knott.setPublishing({...settings,enabled:!settings.enabled});await settleUI();
+  assert.equal($('commit-label').textContent,settings.enabled?'Commit':'Publish');assert.equal($('records').children[0],before);
+  await knott.setPublishing(settings);await settleUI();await $('workbench-view').fire('click');
+  assert.equal($('commit-label').textContent,settings.enabled?'Publish':'Commit');
 });

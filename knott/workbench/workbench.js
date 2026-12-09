@@ -36,7 +36,9 @@ let manifest, stringName, schema, knots = [], selected = null, view = 'table';
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {}, relationLabels = new Map();
 let uiBusy = false, bench = 'knots';
 let publication = null, publicationMonitor = null;
-let activeWorkspace = 'workbench', loom = null, loomMount = null, workspaceRequest = 0;
+let activeWorkspace = 'workbench', loom = null, loomMount = null, loomModule = null, workspaceRequest = 0;
+let benchPending = new Set(), benchRefresh = null;
+let projectManifest, projectConfigTicket=0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
@@ -102,7 +104,7 @@ $('local-lock-form').addEventListener('submit',async event=>{
   try{if(!await projectAccess.signIn($('project-login-username').value,field.value))throw new Error('Incorrect username or password.');field.value='';$('local-lock-status').textContent='';await startWorkspace();}
   catch(error){$('local-lock-status').textContent=error.message;field.value='';field.focus();}finally{submit.disabled=false;}
 });
-const publishingEnabled = () => manifest?.publishing?.enabled === true;
+const publishingEnabled = () => projectManifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
 const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.find(field=>field.type!=='relation')?.name || 'id'] ?? record.id);
 function notify(message, kind = 'info') { toaster.show(message, { kind }); }
@@ -124,6 +126,7 @@ async function operation(action) {
     $('project-detail').inert = false; $('project-actions').inert = false; document.querySelector('.top').inert = false;
     document.body.removeAttribute('aria-busy'); updateStatus();
     if(pendingProjectFocus){restoreProjectFocus(pendingProjectFocus);pendingProjectFocus=null;}
+    if(activeWorkspace==='workbench')await flushBenchChanges();
   }
 }
 function showError(error) {
@@ -166,28 +169,55 @@ function updateStatus() {
   if(projectEditor?.kind==='publishing'&&projectEditor.statusNode)projectEditor.statusNode.textContent=matches?publication.label:'No publishing status checked.';
 }
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
-async function switchWorkspace(next) {
-  const ticket=++workspaceRequest;
-  if(uiBusy || projectEditor || next===activeWorkspace)return;
-  if(next==='loom'&&!loom) {
-    $('loom-view').disabled=true;
-    try {
-      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.9.4').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
-      loom=await loomMount;
-    } catch(error) { loomMount=null;throw error; }
-    finally { $('loom-view').disabled=false; }
+function loadLoomModule() {
+  // Importing the module does not mount a workspace or read project data.
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.10.2').catch(error=>{loomModule=null;throw error;});
+}
+function preloadLoom() {
+  const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
+  if(typeof globalThis.requestIdleCallback==='function') globalThis.requestIdleCallback(preload,{timeout:1500});
+  else setTimeout(preload,150);
+}
+function mountLoomOnce() {
+  const host=$('loom-workspace');
+  if(!loomMount){
+    const loading=el('p','Loading Loom…','hint'), panel=el('div',null,'loom-test');loading.setAttribute('role','status');panel.append(loading);host.replaceChildren(panel);host.setAttribute('aria-busy','true');
+    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott,notify,onDirty:updateStatus,active:activeWorkspace==='loom',isVisible:()=>activeWorkspace==='loom'})).then(controller=>{
+      loom=controller;host.removeAttribute('aria-busy');return controller;
+    }).catch(error=>{
+      loomMount=null;host.removeAttribute('aria-busy');
+      const message=el('p','Unable to load Loom.','hint'), panel=el('div',null,'loom-test');message.setAttribute('role','status');panel.append(message,button('Retry',safe(()=>switchWorkspace('loom'))));host.replaceChildren(panel);throw error;
+    });
   }
-  if(ticket!==workspaceRequest)return;
+  return loomMount;
+}
+async function switchWorkspace(next) {
+  if(uiBusy || projectEditor || (next===activeWorkspace && (next!=='loom'||loom)))return;
+  const ticket=++workspaceRequest;
   activeWorkspace=next;
   $('workspace').hidden=next!=='workbench';$('loom-workspace').hidden=next!=='loom';
   $('workbench-view').setAttribute('aria-pressed',String(next==='workbench'));
   $('loom-view').setAttribute('aria-pressed',String(next==='loom'));
   $('skip-workspace').href=next==='loom'?'#loom-workspace':'#browser';
   document.title=`Knott / ${next==='loom'?'Loom':'Workbench'}`;
-  const remembered=workspaceFocus[next], host=next==='loom'?$('loom-workspace'):$('workspace');
-  if(remembered&&host.contains(remembered)&&!remembered.disabled)remembered.focus();
-  else if(next==='loom')loom.focus();
-  else (!$('inspector').hidden?$('inspector-title'):$('browser')).focus();
+  if(next==='workbench')void loom?.setActive(false);
+  const host=next==='loom'?$('loom-workspace'):$('workspace');
+  function restoreFocus(){
+    const remembered=workspaceFocus[next];
+    if(remembered&&remembered!==host&&host.contains(remembered)&&!remembered.disabled)remembered.focus();
+    else if(next==='loom')loom?loom.focus():host.focus();
+    else (!$('inspector').hidden?$('inspector-title'):$('browser')).focus();
+  }
+  restoreFocus();
+  if(next==='loom') {
+    const wasMounted=!!loom;
+    if(!loom) await mountLoomOnce();
+    // The last requested view wins, even if the first import is still pending.
+    if(ticket!==workspaceRequest){if(activeWorkspace!=='loom')void loom.setActive(false);return;}
+    const refreshing=loom.setActive(true);
+    if(!wasMounted && document.activeElement===host)restoreFocus();
+    await refreshing;
+  } else await flushBenchChanges();
 }
 function canLeaveProject() {
   return !uiBusy && (!projectEditor?.dirty || confirm('Discard the unsaved changes in these project settings? Previously saved drafts will remain.'));
@@ -284,13 +314,60 @@ function markNav() {
   $('export-string').disabled = !stringName;
   $('remove-string').disabled = !stringName;
 }
-async function renderNav() {
-  manifest = await knott.config();
+async function renderNav(nextManifest) {
+  manifest = nextManifest || await knott.config();
+  projectConfigTicket++;projectManifest=manifest;
   const items = Object.entries(manifest.strings).map(([name, definition]) => {
     const item = el('option', definition.label || name); item.value = name; return item;
   });
   const blank = el('option', items.length ? 'Select string' : 'No strings'); blank.value = ''; blank.disabled = true; blank.hidden = !!items.length;
   $('strings').replaceChildren(blank, ...items); $('strings').disabled = !items.length; markNav();
+}
+function benchDependsOn(name) {
+  return name==='*'||name===stringName||schema?.fields.some(field=>['reference','relation'].includes(field.type)&&field.string===name);
+}
+function queueBenchChange(event) {
+  benchPending.add(event?.string||'*');updateStatus();
+  if(activeWorkspace==='workbench'&&!uiBusy)void flushBenchChanges().catch(showError);
+  else if(activeWorkspace==='loom'){
+    // Project-wide controls still need the manifest, but not the hidden table.
+    const ticket=++projectConfigTicket;
+    void knott.config().then(next=>{if(ticket===projectConfigTicket){projectManifest=next;updateStatus();}}).catch(showError);
+  }
+}
+async function flushBenchChanges() {
+  if(benchRefresh)return benchRefresh;
+  if(activeWorkspace!=='workbench'||uiBusy||!benchPending.size)return;
+  benchRefresh=(async()=>{
+    while(activeWorkspace==='workbench'&&!uiBusy&&benchPending.size){
+      const topics=benchPending;benchPending=new Set();
+      try {
+        const next=await knott.config();
+        if(activeWorkspace!=='workbench'||uiBusy){for(const name of topics)benchPending.add(name);break;}
+        const manifestChanged=JSON.stringify(next)!==JSON.stringify(manifest);
+        if(manifestChanged)await renderNav(next);
+        const name=stringName, ticket=request;
+        if(!name||!manifest.strings[name]){
+          if(manifestChanged&&!editor?.dirty){const first=Object.keys(manifest.strings)[0];if(first)await selectString(first,{initial:true});else emptyWorkspace();}
+          else if(name&&!manifest.strings[name])notify('The selected String no longer exists. Your unfinished form is retained; export any needed values before leaving it.','error');
+          continue;
+        }
+        if(!manifestChanged&&![...topics].some(benchDependsOn))continue;
+        const [structure,records]=await Promise.all([knott.schema(name),knott.get(name)]);
+        const [labels,related]=await Promise.all([referenceMap(name,structure,records),resolveRelations(knott,name,structure,{records})]);
+        if(activeWorkspace!=='workbench'||uiBusy){for(const topic of topics)benchPending.add(topic);break;}
+        if(request!==ticket||stringName!==name)continue;
+        const fingerprint=(value)=>JSON.stringify(value,(_key,item)=>item instanceof Map?[...item]:item);
+        if(fingerprint([schema,knots,referenceLabels,relationLabels])!==fingerprint([structure,records,labels,related])){
+          const previous=$('records').querySelector('.table-wrap'), left=previous?.scrollLeft||0, top=previous?.scrollTop||0;
+          schema=structure;knots=records;referenceLabels=labels;relationLabels=related;renderRecords();
+          const table=$('records').querySelector('.table-wrap');if(table){table.scrollLeft=left;table.scrollTop=top;}
+        } else if(manifestChanged)renderRecords();
+      } catch(error){showError(error);}
+    }
+    updateStatus();
+  })();
+  try{await benchRefresh;}finally{benchRefresh=null;if(activeWorkspace==='workbench'&&!uiBusy&&benchPending.size)void flushBenchChanges().catch(showError);}
 }
 async function referenceMap(name, structure, records) {
   return buildReferenceLabels(knott, name, structure, records, display);
@@ -346,7 +423,7 @@ function renderRecords() {
   const query = $('search').value.trim().toLowerCase();
   const layout=editor?.kind==='schema'&&editor.openField==='columns'?editor.data:schema;
   const fullDetails=$('inspector').hidden || editor?.kind==='schema'&&editor.openField==='columns';
-  const label=manifest.strings[stringName].label || stringName;
+  const label=manifest.strings[stringName]?.label || stringName;
   const sort=sortPreference();
   // Column drafts can mutate in place; derive the layout key from actual visible columns.
   const columns=recordColumns(layout,fullDetails);
@@ -468,6 +545,7 @@ async function saveEditor() {
   const wasHidden=$('inspector').hidden;
   const current=editor;
   if (current.tab === 'form' && current.form && !current.form.reportValidity()) return;
+  if(!manifest.strings[stringName])throw new Error('This String no longer exists. Your form is unchanged.');
   applySource();
   await operation(async()=>{
     if (current.kind === 'record') {
@@ -507,7 +585,7 @@ function renderFieldList(current) {
   replaceRecords(fieldsTable({
     fields: current.data.fields,
     query: $('search').value.trim().toLowerCase(),
-    label: manifest.strings[stringName].label || stringName,
+    label: manifest.strings[stringName]?.label || stringName,
     selected: current.openField,
     onOpen, sort:sortPreference(), onSort:changeSort
   }));
@@ -698,6 +776,7 @@ async function configuration() {
   if(mounted && projectEditor===current) current.save=mounted.submit;
 }
 function appearance() {
+  const manifest=projectManifest;
   const current = projectPanel('Appearance', 'appearance');
   if (!current) return;
   const heading = el('div', null, 'section-heading');
@@ -750,7 +829,7 @@ function rememberPublication(value) {
   savePreference(publicationKey,JSON.stringify(value));
   updateStatus();
 }
-function trackPublication(sha, workflow = manifest?.publishing?.workflow || 'knott-publish.yml') {
+function trackPublication(sha, workflow = projectManifest?.publishing?.workflow || 'knott-publish.yml') {
   publicationMonitor?.stop();
   if(!repository)return;
   const current=repository, metadata={repository:current.repository,branch:current.branch,workflow};
@@ -764,9 +843,10 @@ function trackPublication(sha, workflow = manifest?.publishing?.workflow || 'kno
 function checkPublication() {
   if(!repository){notify('Connect the repository to check publishing.');return;}
   const saved=publication?.repository===repository.repository&&publication.branch===repository.branch?publication:null;
-  trackPublication(saved?.sha || repository.head,saved?.workflow || manifest.publishing?.workflow || 'knott-publish.yml');
+  trackPublication(saved?.sha || repository.head,saved?.workflow || projectManifest?.publishing?.workflow || 'knott-publish.yml');
 }
 async function openPublishing() {
+  const manifest=projectManifest;
   const current=projectPanel('Publishing','publishing');if(!current)return;
   const settings={enabled:publishingEnabled(),branch:manifest.publishing?.branch || 'main',workflow:manifest.publishing?.workflow || 'knott-publish.yml'};
   const fabric={string:manifest.fabric?.string || Object.keys(manifest.strings)[0] || ''};
@@ -926,7 +1006,7 @@ function guardReconciliation(paths) {
   const changed=new Set(paths), definition=manifest.strings[stringName];
   const workbenchAffected=changed.has('knott.yaml') || (definition&&(changed.has(definition.data)||changed.has(definition.schema)));
   if(editor?.dirty&&workbenchAffected)throw new Error('Save or discard the unfinished Workbench form before resolving its files. Your form is unchanged.');
-  if(loom?.isDirty()&&(changed.has('knott.yaml')||changed.has(manifest.weaves || 'fabric/weaves/saved.yaml')))throw new Error('Save or discard the unfinished Loom form before resolving its configuration file. Your form is unchanged.');
+  if(loom?.isDirty()&&(changed.has('knott.yaml')||changed.has(projectManifest.weaves || 'fabric/weaves/saved.yaml')))throw new Error('Save or discard the unfinished Loom form before resolving its configuration file. Your form is unchanged.');
 }
 async function refreshReconciledEditors(paths, previousManifest) {
   const changed=new Set(paths), previous=previousManifest.strings[stringName];
@@ -1040,7 +1120,9 @@ function showCommit({reviewState}={}) {
   const actionLabel=publishing?'Publish to GitHub':'Commit to GitHub', actionIcon=publishing?'cloud-arrow-up':'code-branch';
   commit=button(actionLabel,safe(async()=>{
     if(!message.input.value.trim())throw new Error('Add a commit message.');
-    if(publishing&&repository.branch!==(manifest.publishing?.branch || 'main'))throw new Error(`Publishing uses ${manifest.publishing?.branch || 'main'}. Connect to that branch before publishing.`);
+    const latest=await knott.config();
+    if(publishing!==(latest.publishing?.enabled===true))throw new Error('Publishing settings changed. Open the review again.');
+    if(publishing&&repository.branch!==(latest.publishing?.branch || 'main'))throw new Error(`Publishing uses ${latest.publishing?.branch || 'main'}. Connect to that branch before publishing.`);
     const pending=selectedReviewChanges(changes,state.selection);if(!pending.length)return;
     state.message=message.input.value;
     try{
@@ -1130,7 +1212,7 @@ try {
 async function startWorkspace(){
   if(workspaceStarted)return;
   workspaceStarted=true;document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;$('project-sign-out-group').hidden=!projectAccess?.enabled;
-knott.subscribe('*',safe(async()=>{await renderNav();if(manifest.strings[stringName]){const name=stringName,records=await knott.get(name),related=await resolveRelations(knott,name,schema,{records});if(stringName===name){knots=records;relationLabels=related;renderRecords();}}updateStatus();}));
+knott.subscribe('*',queueBenchChange);
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
@@ -1139,6 +1221,7 @@ try{
   if (parameters.get('setup') === '1') openGettingStarted();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
 
+  preloadLoom();
   void reconnectSavedRepository();
 }
 try{

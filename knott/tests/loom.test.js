@@ -933,3 +933,41 @@ await test('Loom compact toolbar keeps a labelled selector and reachable named a
   assert.equal(view.controller.isDirty(),false);
   view.controller.destroy?.();
 });
+
+await test('hidden Loom defers controller and preview reads; activation catches up once without dropping dirty input', async () => {
+  const view = await setup({items:[{id:'count',name:'Count',type:'counter',source:'games',filters:[{field:'available',operator:'eq',value:true}]}]});
+  view.controller.destroy();
+  const games=await view.knott.get('games');
+  view.files.set('data/strings/games.yaml',stringify([...games,...Array.from({length:77-games.length},(_,i)=>({...games[i%games.length],id:`synthetic-${i}`,title:`Synthetic game ${i}`}))]));
+  await view.knott.refresh('games');
+  const calls={config:0,get:0,schema:0,readFile:0};
+  const store={...view.knott};for(const key of Object.keys(calls))store[key]=(...args)=>{calls[key]++;return view.knott[key](...args);};
+  const controller=await mountLoom({host:view.host,knott:store});
+  const input=view.input('name'), count=()=>view.host.querySelector('.knott-weave-count').textContent;
+  const original=count();assert.equal(Number(original),77);
+  await view.edit('name','Unfinished name');
+  await controller.setActive(false);
+  for(const key of Object.keys(calls))calls[key]=0;
+  const game=await view.knott.get('games','azul');
+  await view.knott.update('games','azul',{available:!game.available});
+  await view.knott.update('games','azul',{notes:'Another update while hidden'});
+  await settle();
+  assert.deepEqual(calls,{config:0,get:0,schema:0,readFile:0});assert.equal(count(),original);
+  assert.equal(view.input('name'),input);assert.equal(input.value,'Unfinished name');
+  await controller.setActive(true);await settle();
+  assert.equal(Number(count()),Number(original)+(game.available?-1:1));
+  assert.equal(view.input('name'),input);assert.equal(controller.isDirty(),true);
+  const after={...calls};await controller.setActive(false);await controller.setActive(true);await settle();assert.deepEqual(calls,after);
+  controller.destroy();
+});
+
+await test('unrelated String updates do not rebuild the visible Loom preview or fetch its records',async()=>{
+  const view=await setup();view.controller.destroy();
+  let reads=0;const store={...view.knott,get:(...args)=>{reads++;return view.knott.get(...args);}};
+  const controller=await mountLoom({host:view.host,knott:store});
+  await view.click('Pick a game');const result=view.host.querySelector('.knott-weave-selection').textContent;
+  reads=0;
+  await view.knott.refresh('plays');await settle();
+  assert.equal(reads,0);assert.equal(view.host.querySelector('.knott-weave-selection').textContent,result);
+  controller.destroy();
+});
