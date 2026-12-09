@@ -7,6 +7,9 @@
     - field: available
       operator: eq
       value: true
+    - field: expansion
+      operator: eq
+      value: false
   selectedIds: []
   buttonLabel: Pick a game
 - id: available-games-count
