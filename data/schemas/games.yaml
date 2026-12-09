@@ -31,7 +31,7 @@ fields:
     label: Cover
     type: image
   - name: expansion
-    label: Expansion
+    label: Is expansion?
     type: boolean
     default: false
   - name: base-game
@@ -45,4 +45,28 @@ fields:
     visibleWhen:
       - field: expansion
         operator: eq
+        value: true
+  - name: play_time
+    label: Playing time (min)
+    type: number
+    description: In minutes
+  - name: complexity
+    label: Complexity
+    type: number
+    max: 5
+    min: 1
+    integer: true
+  - name: expansions
+    label: Expansions
+    type: relation
+    string: games
+    reference: base-game
+    perKnot: true
+    filters:
+      - field: available
+        operator: eq
+        value: true
+    visibleWhen:
+      - field: expansion
+        operator: neq
         value: true
