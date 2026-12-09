@@ -66,6 +66,7 @@
     - Strategy
     - Survival
     - Co-operative
+    - Solo-mode
   available: true
   notes: ""
   image: https://cf.geekdo-images.com/kjCm4ZvPjIZxS-mYgSPy1g__itemrep@2x/img/-avAay86cuC29LAZVlTE84r5SSA=/fit-in/492x600/filters:strip_icc()/pic7013651.jpg
@@ -80,6 +81,7 @@
     - Card Game
     - Novel-based
     - Trick-taking
+    - Solo-mode
   available: true
   notes: ""
   image: https://cf.geekdo-images.com/uC4N_3kQdoHefNPesAHCzQ__itemrep@2x/img/SYxagNMNuyInZ-zFJlzL78ZZj0E=/fit-in/492x600/filters:strip_icc()/pic8437787.png
@@ -95,6 +97,7 @@
     - Card Game
     - Novel-based
     - Trick-taking
+    - Solo-mode
   notes: ""
   image: https://cf.geekdo-images.com/TSwHNId9CUCq-bxAGmNJiQ__itemrep@2x/img/bpmmT1MVjWozNT-m0Wl0ixHGmRE=/fit-in/492x600/filters:strip_icc()/pic9044877.png
   id: 1fafa34d-de41-4e2a-8140-49add350b0ec
@@ -133,6 +136,7 @@
   expansion: false
   categories:
     - Abstract
+    - Solo-mode
   title: Cascadia
   min_players: 1
   max_players: 4
@@ -147,6 +151,7 @@
     - Family
     - Travel
     - Economic
+    - Solo-mode
   title: Parks
   min_players: 1
   max_players: 5
@@ -177,6 +182,7 @@
     - Exploration
     - Horror
     - Storytelling
+    - Solo-mode
   title: "Arkham Horror: The Card Game (Revised Core Set)"
   min_players: 1
   max_players: 4
@@ -225,6 +231,7 @@
     - Family
     - Worker Placement
     - Economic
+    - Solo-mode
   title: Harvest
   complexity: 2
   image: https://cf.geekdo-images.com/GY6u68JwrMHKNDxRkyaZAg__itemrep@2x/img/sBO7YpkRF7r0jyl_p47ALjI7Vso=/fit-in/492x600/filters:strip_icc()/pic7696599.jpg
@@ -253,6 +260,7 @@
     - Abstract
     - Territory Building
     - Tile Laying
+    - Solo-mode
   title: Akropolis
   min_players: 1
   max_players: 4
@@ -280,6 +288,7 @@
     - Strategy
     - Dice
     - Territory Building
+    - Solo-mode
   title: The Castles of Burgundy
   image: https://cf.geekdo-images.com/VrNrk7XVU1hN0j1ZFhjcjw__itemrep@2x/img/w346atyMRydriZyOOgmEJQu1l1Q=/fit-in/492x600/filters:strip_icc()/pic4934938.jpg
   min_players: 1
@@ -307,6 +316,7 @@
     - Farming
     - Strategy
     - Economic
+    - Solo-mode
   title: Agricola
   image: https://cf.geekdo-images.com/3L6ZtOll9W5O6-3-EwSMyw__itemrep/img/8VVXhLllK6HGLr406rykMMFimUQ=/fit-in/246x300/filters:strip_icc()/pic1899157.jpg
   play_time: 150
@@ -334,6 +344,7 @@
     - Strategy
     - Economic
     - Engine Building
+    - Solo-mode
   title: "Terraforming Mars: Ares Expedition"
   min_players: 1
   max_players: 4
@@ -349,6 +360,7 @@
     - Economic
     - Engine Building
     - Card Game
+    - Solo-mode
   title: Terraforming Mars
   image: https://cf.geekdo-images.com/wg9oOLcsKvDesSUdZQ4rxw__itemrep@2x/img/4MA5xzO_pYlyq6hadbgf16utc28=/fit-in/492x600/filters:strip_icc()/pic3536616.jpg
   complexity: 3.2
@@ -377,6 +389,7 @@
     - Strategy
     - Card Game
     - Engine Building
+    - Solo-mode
   title: Wingspan
   image: https://cf.geekdo-images.com/yLZJCVLlIx4c7eJEWUNJ7w__itemrep@2x/img/veohwKEtFpERbDq7xGMggHqLKX8=/fit-in/492x600/filters:strip_icc()/pic4458123.jpg
   min_players: 1
@@ -393,6 +406,7 @@
     - Engine Building
     - Card Game
     - Tableau Building
+    - Solo-mode
   title: Imperial Settlers
   min_players: 1
   max_players: 4
@@ -407,6 +421,7 @@
     - Engine Building
     - Card Game
     - Tableau Building
+    - Solo-mode
   title: "Imperial Settlers: Aztecs"
   min_players: 1
   max_players: 4
@@ -422,6 +437,7 @@
     - Engine Building
     - Card Game
     - Tableau Building
+    - Solo-mode
   title: "Imperial Settlers: Atlanteans"
   min_players: 1
   max_players: 4
@@ -437,6 +453,7 @@
     - Engine Building
     - Card Game
     - Tableau Building
+    - Solo-mode
   title: "Imperial Settlers: We Didn't Start The Fire"
   min_players: 1
   max_players: 4
@@ -453,6 +470,7 @@
     - Tableau Building
     - Family
     - Card Game
+    - Solo-mode
   complexity: 2.8
   title: Everdell
   min_players: 1
@@ -468,6 +486,7 @@
     - Horror
     - Storytelling
     - Adventure
+    - Solo-mode
   title: Eldritch Horror
   min_players: 1
   max_players: 8
@@ -524,6 +543,7 @@
   categories:
     - Deck Building
     - Fighting
+    - Solo-mode
   title: "Star Realms: Frontiers"
   min_players: 1
   max_players: 4
@@ -537,6 +557,7 @@
   categories:
     - Deck Building
     - Fighting
+    - Solo-mode
   title: "Star Realms: Gambit Set"
   min_players: 1
   max_players: 6
@@ -615,6 +636,7 @@
   categories:
     - Deck Building
     - Fighting
+    - Solo-mode
   title: "Hero Realms: The Ruins of Thandar Campaign Deck"
   min_players: 1
   max_players: 5
@@ -758,6 +780,7 @@
     - Area Control
     - Territory Building
     - Thematic
+    - Solo-mode
   title: Scythe
   min_players: 1
   max_players: 5
@@ -772,6 +795,7 @@
     - Strategy
     - Adventure
     - Card Game
+    - Solo-mode
   title: "Gloomhaven: Buttons & Bugs"
   min_players: 1
   max_players: 1
@@ -798,6 +822,7 @@
     - Strategy
     - Card Game
     - Survival
+    - Solo-mode
   title: Friday
   min_players: 1
   max_players: 1
@@ -828,6 +853,7 @@
     - Strategy
     - Card Game
     - Economic
+    - Solo-mode
   title: Harbour
   image: https://cf.geekdo-images.com/ECislQBZPHzEiCHOb1H3Bg__itemrep@2x/img/_NAacLVD3Fc3t42hbNxcScBzCKo=/fit-in/492x600/filters:strip_icc()/pic2726915.jpg
   min_players: 1
@@ -858,6 +884,7 @@
     - Card Game
     - City Building
     - Economic
+    - Solo-mode
   title: "Oh My Goods!: Longsdale in Revolt"
   image: https://cf.geekdo-images.com/gy3tAXS3RydIMRIJwkTXCQ__itemrep@2x/img/ty9bGnnUbHGOzVFtf9XS3UzgqBg=/fit-in/492x600/filters:strip_icc()/pic3712899.jpg
   min_players: 1
@@ -874,6 +901,7 @@
     - Card Game
     - City Building
     - Economic
+    - Solo-mode
   title: "Oh My Goods!: Escape to Canyon Brook"
   image: https://cf.geekdo-images.com/CLlPAqvtxHXMy-hNBTKq4Q__itemrep@2x/img/1xcfn7bKQQI8N7KX0qgIQVV0cY0=/fit-in/492x600/filters:strip_icc()/pic3729077.jpg
   min_players: 1
@@ -888,6 +916,7 @@
   categories:
     - Card Game
     - Economic
+    - Solo-mode
   title: Mint Works
   image: https://cf.geekdo-images.com/v05V4Po1FdP2tbIvWOGp-g__itemrep@2x/img/aQeMhRmfC02P2WD6Ig2SqbDyouA=/fit-in/492x600/filters:strip_icc()/pic3418969.png
   min_players: 1
@@ -901,6 +930,7 @@
   categories:
     - Card Game
     - Co-operative
+    - Solo-mode
   title: Mint Cooperative
   image: https://cf.geekdo-images.com/pEaJrQKaFzXhISfFaeFEkA__itemrep@2x/img/7zQnsvStAn1p1Q4RFK-cnCJKytE=/fit-in/492x600/filters:strip_icc()/pic4907863.png
   min_players: 1
@@ -1016,6 +1046,7 @@
   categories:
     - Bluffing
     - Fighting
+    - Solo-mode
   title: Ultra Tiny Epic Kingdoms
   min_players: 1
   max_players: 5
@@ -1042,6 +1073,7 @@
     - Card Game
     - City Building
     - Co-operative
+    - Solo-mode
   title: Sprawlopolis
   min_players: 1
   max_players: 4
@@ -1070,6 +1102,7 @@
     - Survival
     - Co-operative
     - Thematic
+    - Solo-mode
   title: "The Lord of the Rings: Fate of the Fellowship"
   min_players: 1
   max_players: 5
