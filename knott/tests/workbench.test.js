@@ -1209,8 +1209,8 @@ await test('mobile search retains the query when closed; inspector width prefere
   $('search').value='Azul';await $('search').fire('input');assert.ok($('records').textContent.includes('Azul'));assert.ok(!$('records').textContent.includes('Wingspan'));
   await $('mobile-search').fire('click');assert.equal($('mobile-search').getAttribute('aria-expanded'),'false');assert.equal($('search').value,'Azul');assert.ok($('mobile-search').className.includes('has-query'));
   $('search').value='';await $('search').fire('input');assert.ok(!$('mobile-search').className.includes('has-query'));
-  await record('Azul');const data=await knott.get('games');await $('inspector-width').fire('click');assert.equal($('inspector-width').getAttribute('aria-pressed'),'true');assert.ok($('workspace').className.includes('wide-inspector'));
-  await $('inspector-width').fire('click');assert.equal($('inspector-width').getAttribute('aria-pressed'),'false');assert.deepEqual(await knott.get('games'),data);await $('close').fire('click');
+  await record('Azul');const data=await knott.get('games');await $('inspector-width').fire('click');assert.equal($('inspector-width').getAttribute('aria-pressed'),'true');assert.ok($('workspace').className.includes('wide-inspector'));assert.equal($('inspector-width-icon').dataset.icon,'square-arrow-right-enter');
+  await $('inspector-width').fire('click');assert.equal($('inspector-width').getAttribute('aria-pressed'),'false');assert.equal($('inspector-width-icon').dataset.icon,'square-arrow-left-enter');assert.deepEqual(await knott.get('games'),data);await $('close').fire('click');
 });
 
 await test('List order can be configured in Fields and Markdown controls preserve the edited record',async()=>{
@@ -1227,4 +1227,25 @@ await test('List order can be configured in Fields and Markdown controls preserv
   const bold=$('detail').querySelector('.markdown-bold');assert.ok(bold);await bold.fire('click');assert.equal(textarea.value,'**Played** today');
   const preview=$('detail').querySelector('.markdown-preview-toggle');await preview.fire('click');assert.equal(textarea.hidden,true);assert.match($('detail').querySelector('.markdown-preview').innerHTML,/<strong>Played<\/strong>/);await preview.fire('click');assert.equal(textarea.hidden,false);
   await edit('categories','Strategy\nAbstract');await click($('inspector-actions'),'Save');const saved=(await knott.get('games')).find(k=>k.id==='azul');assert.deepEqual(saved.categories,['Abstract','Strategy']);assert.equal(saved.notes,'**Played** today');await $('close').fire('click');
+});
+
+await test('control icons and menu order remain consistent across compact and desktop Workbench',async()=>{
+  assert.match(page,/id="project-menu"[\s\S]*?data-icon="menu"/);
+  assert.ok(page.indexOf('id="bench-fields"')<page.indexOf('id="string-menu"'));
+  assert.match(page,/id="string-menu"[\s\S]*?data-icon="line-squiggle"/);
+  assert.ok(page.indexOf('id="record-menu"')<page.indexOf('id="inspector-width"'));
+  assert.ok(page.indexOf('id="inspector-width"')<page.indexOf('id="close"'));
+  assert.match(page,/id="project-sign-out"[^>]*class="destructive"/);
+  assert.match(page,/id="close"[^>]*class="destructive icon-button quiet"/);
+  const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');
+  assert.match(css,/\.menu>summary\.quiet[^}]*border-color:transparent/);
+  assert.match(css,/--destructive-text/);
+  assert.doesNotMatch(css,/inspector-width-icon\[data-icon=expand\]/);
+  for(const glyph of ['menu','line-squiggle','square-arrow-left-enter','square-arrow-right-enter']) {
+    const icon=await readFile(new URL(`../workbench/icons/${glyph}.svg`,import.meta.url),'utf8');
+    assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"/);
+  }
+  const loomCSS=await readFile(new URL('../workbench/styles/loom.css',import.meta.url),'utf8');
+  assert.match(loomCSS,/\.loom-toolbar \{ flex:none; min-width:0;/);
+  assert.match(loomCSS,/\.loom-selector>select \{ width:100%; max-width:none; min-width:0;/);
 });

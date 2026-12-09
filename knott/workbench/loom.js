@@ -65,13 +65,20 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const selectorLabel = el('label', null, 'context-select loom-selector');
   selectorLabel.htmlFor = selector.id;
   selectorLabel.append(el('span', 'Weave'), selector);
-  const create = button('New weave', () => chooseNew(), '', 'plus'); create.id = 'loom-new';
+  const create = button('New weave', () => chooseNew(), 'primary', 'plus'); create.id = 'loom-new';
   const saveButton = button('Save', () => save(), 'primary', 'floppy-disk'); saveButton.id = 'loom-save';
   const discard = button('Discard', () => discardChanges(), 'quiet', 'xmark'); discard.id = 'loom-discard';
   const remove = button('Delete', () => removeCurrent(), 'quiet', 'trash'); remove.id = 'loom-delete';
+  for (const [control, label, glyph] of [[saveButton, 'Save', 'floppy-disk'], [discard, 'Discard', 'xmark'], [remove, 'Delete', 'trash']]) {
+    control.replaceChildren(icon(glyph), el('span', label, 'loom-action-label'));
+    control.setAttribute('aria-label', label); control.title = label;
+    control.className += ' loom-toolbar-action';
+  }
   const dirtyState = el('span', '', 'loom-state'); dirtyState.setAttribute('aria-live', 'polite');
   const loomHelp = helpHint('Choose or create a weave. Save keeps a draft; Publish applies it to the website. A placed embed follows its saved weave. Switching workspaces keeps your unfinished form.', 'Help: Loom');
-  toolbar.append(selectorLabel, create, saveButton, discard, dirtyState, el('span', null, 'grow'), remove, loomHelp);
+  const actions = el('div', null, 'loom-toolbar-actions');
+  actions.append(saveButton, discard, remove, loomHelp);
+  toolbar.append(selectorLabel, create, dirtyState, el('span', null, 'grow'), actions);
 
   const columns = el('div', null, 'loom-columns');
   const configPane = el('section', null, 'loom-config'); configPane.setAttribute('aria-label', 'Weave configuration');
@@ -83,7 +90,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const previewValues = el('section', null, 'loom-preview-values'); previewValues.hidden = true;
   const preview = el('div', null, 'loom-preview'); preview.id = 'loom-preview';
   const embedActions = el('div', null, 'loom-embed-actions');
-  const copyButton = button('Copy embed', () => copyEmbed(), '', 'copy'); copyButton.id = 'loom-copy';
+  const copyButton = button('Copy embed', () => copyEmbed(), 'quiet', 'copy'); copyButton.id = 'loom-copy';
   const codeButton = button('View code', () => toggleCode(), 'quiet', 'code'); codeButton.id = 'loom-code-toggle';
   codeButton.setAttribute('aria-expanded', 'false'); codeButton.setAttribute('aria-controls', 'loom-code');
   const embedHint = el('span', '', 'loom-embed-hint'); embedHint.setAttribute('role', 'status');

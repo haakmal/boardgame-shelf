@@ -908,3 +908,28 @@ await test('Loom saves a page condition separately from its temporary preview va
  assert.equal(Object.hasOwn((await view.saved())[0],'previewContext'),false);
  view.controller.destroy();
 });
+
+await test('Loom compact toolbar keeps a labelled selector and reachable named actions', async () => {
+  const view = await setup({items:[{...initial[0],name:'A very long weave title '.repeat(20)},initial[1]]});
+  const toolbar=view.host.querySelector('.loom-toolbar');
+  const selector=view.byId('loom-weave');
+  assert.equal(selector.parent.className,'context-select loom-selector');
+  assert.equal(selector.getAttribute('aria-label'),'Weave');
+  assert.equal(selector.parent.htmlFor,selector.id);
+  assert.equal(view.byId('loom-new').textContent,'New weave');
+  for(const [id,label] of [['loom-save','Save'],['loom-discard','Discard'],['loom-delete','Delete']]) {
+    const control=view.byId(id);
+    assert.equal(control.getAttribute('aria-label'),label);
+    assert.equal(control.title,label);
+    assert.ok(control.querySelector('.loom-action-label'));
+    assert.equal(control.parent.className,'loom-toolbar-actions');
+  }
+  assert.ok(toolbar.querySelector('.loom-toolbar-actions'));
+  selector.value='game-count';await selector.fire('change');await settle();
+  assert.equal(selector.value,'game-count');
+  await view.edit('name','Changed weave');
+  assert.equal(view.byId('loom-discard').hidden,false);
+  await view.click('Discard');
+  assert.equal(view.controller.isDirty(),false);
+  view.controller.destroy?.();
+});

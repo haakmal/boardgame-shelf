@@ -11,7 +11,7 @@ import { validateConditions } from '../core/conditions.js';
 import { assertSchema } from '../core/validation.js?v=04.9.3';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
-import { mountConfiguration } from './configuration.js?v=04.7';
+import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort } from './records.js?v=0.6.0-rc.5&patch=04.8';
@@ -87,7 +87,7 @@ async function openLocalLock(){
   }
   current.save=safe(()=>saveAuthentication());
   $('project-actions').append(button(existing?'Save new credentials':'Enable login',current.save,'primary'));
-  if(existing)$('project-actions').append(button('Disable login',safe(async()=>{if(confirm('Disable project login after publishing this change?'))await saveAuthentication(true);})));
+  if(existing)$('project-actions').append(button('Disable login',safe(async()=>{if(confirm('Disable project login after publishing this change?'))await saveAuthentication(true);}),'quiet destructive'));
 }
 $('local-lock-settings').onclick=()=>safe(openLocalLock)();
 $('project-sign-out').onclick=()=>{
@@ -170,7 +170,7 @@ async function switchWorkspace(next) {
   if(next==='loom'&&!loom) {
     $('loom-view').disabled=true;
     try {
-      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.9').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.9.4').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
       loom=await loomMount;
     } catch(error) { loomMount=null;throw error; }
     finally { $('loom-view').disabled=false; }
@@ -567,7 +567,7 @@ async function renderStructure(current,ticket) {
       if (structure.presentation.detail) structure.presentation.detail=structure.presentation.detail.filter(key=>key!==field.name);
       if(structure.presentation.primary===field.name)structure.presentation.primary=structure.fields.find(field=>field.type!=='relation')?.name || 'id';
       current.openField=structure.fields.length?Math.min(index,structure.fields.length-1):'order'; modified(); renderEditor();
-    },'','trash'));body.append(controls);root.append(body); return;
+    },'quiet destructive','trash'));body.append(controls);root.append(body); return;
   }
   if(current.openField==='order') {
     root.append(el('p','Arrange fields for every knot in this String. Drag a row or use its arrow buttons. Clear any table sort to see the stored order there.','muted'));
@@ -594,7 +594,7 @@ async function renderStructure(current,ticket) {
         list.append(row);
       });
     }
-    draw();root.append(button('Reset order',()=>{structure.fields=original.slice();modified();draw();if(bench==='strings')renderFieldList(current);},'quiet'));return;
+    draw();root.append(button('Reset order',()=>{structure.fields=original.slice();modified();draw();if(bench==='strings')renderFieldList(current);},'quiet destructive'));return;
   }
   if(current.openField==='columns') {
     const refresh=()=>{modified();renderRecords();};
@@ -889,7 +889,7 @@ async function openRepository() {
   current.connectAction=connect;$('project-actions').append(connect);
   const disconnect=button('Disconnect',()=>{
     const warning=disconnectRepository();openRepository();notify(warning || 'Disconnected. Saved credentials forgotten; local drafts are retained.');
-  });
+  },'quiet destructive');
   disconnect.hidden=!repository&&!connecting&&!saved;current.disconnectAction=disconnect;$('project-actions').append(disconnect);
   const check=button('Review GitHub changes',safe(()=>reviewGitHubChanges()),'', 'code-branch');check.disabled=!repository||!knott.changes().length;current.reviewAction=check;$('project-detail').append(check);
   const changes=knott.changes();
@@ -902,7 +902,7 @@ async function openRepository() {
     if(!manifest.strings[stringName])stringName=Object.keys(manifest.strings)[0];
     if(stringName)await selectString(stringName);else emptyWorkspace();
     notify('Local drafts discarded. Published files remain unchanged.');
-  }),'quiet');reset.disabled=!changes.length;
+  }),'quiet destructive');reset.disabled=!changes.length;
   $('project-detail').append(exportButton,reset);
 }
 function exportDrafts() {
@@ -1071,7 +1071,7 @@ const inspectorWidthKey=`knott:inspector-width:${projectRoot}`;
 function setInspectorWidth(extended){
   $('workspace').classList.toggle('wide-inspector',extended);const control=$('inspector-width');
   control.setAttribute('aria-pressed',String(extended));control.setAttribute('aria-label',extended?'Restore editor width':'Extend editor');control.title=extended?'Restore editor width':'Extend editor';
-  $('inspector-width-icon').dataset.icon=extended?'compress':'expand';
+  $('inspector-width-icon').dataset.icon=extended?'square-arrow-right-enter':'square-arrow-left-enter';
   try{localStorage.setItem(inspectorWidthKey,extended?'wide':'default');}catch{}
 }
 try{setInspectorWidth(localStorage.getItem(inspectorWidthKey)==='wide');}catch{setInspectorWidth(false);}

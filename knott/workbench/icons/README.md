@@ -4,7 +4,7 @@ The workbench uses local SVG masks, with no fonts, remote requests or icon runti
 
 ## Font Awesome icons
 
-All SVGs here except `sun.svg` and `chevron-right.svg` are unmodified **Font Awesome Free 6.7.2**, by Fonticons, Inc., under **CC BY 4.0**. Their embedded attribution comments are retained. See `LICENSE.txt` and [the official free license](https://fontawesome.com/license/free).
+The Font Awesome SVGs here are unmodified **Font Awesome Free 6.7.2**, by Fonticons, Inc., under **CC BY 4.0**. Their embedded attribution comments are retained. See `LICENSE.txt` and [the official free license](https://fontawesome.com/license/free).
 
 The following additions use the same pinned release and solid icon family:
 
@@ -29,3 +29,9 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 ## Original disclosure chevron
 
 `chevron-right.svg` is original Knott geometry: a simple right-pointing chevron, rotated down when the Loom's Selection and labels panel is open. It is not a Font Awesome asset. The brand mark is kept separately in `../../brand/`.
+
+`sign-out.svg` is also original local outline geometry.
+
+## 04.9.4 original control symbols
+
+`menu.svg`, `line-squiggle.svg`, `square-arrow-left-enter.svg`, and `square-arrow-right-enter.svg` are local original outline geometry implementing the requested hamburger, string and directional square-arrow concepts. They are not verbatim Lucide assets. The directional icons replace the former text glyphs.

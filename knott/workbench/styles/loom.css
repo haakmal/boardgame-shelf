@@ -82,3 +82,26 @@
   .loom-toolbar>.field-help { margin-left:0; }
   .loom-test { padding:var(--space-6) var(--gutter); }
 }
+
+/* Compact, non-scrolling toolbar above the scrollable Loom workspace. */
+.loom-toolbar { flex:none; min-width:0; position:relative; z-index:2; }
+.loom-selector { min-width:0; max-width:min(40vw,320px); flex:0 1 auto; }
+.loom-selector>select { max-width:100%; }
+.loom-toolbar-actions { display:flex; align-items:center; gap:var(--space-2); flex:none; }
+.loom-toolbar-actions>.field-help { position:relative; flex:none; }
+.loom-toolbar-actions>.field-help>summary { width:var(--control-height); height:var(--control-height); }
+.loom-toolbar-actions>.field-help[open]>p { position:absolute; top:calc(100% + var(--space-2)); right:0; width:min(290px,85vw); z-index:3; }
+.loom .loom-toolbar-actions button:not(.primary),.loom-config button.quiet,.loom-embed-actions button.quiet { border-color:transparent; }
+@media(max-width:820px) {
+  .loom-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px; padding:8px var(--gutter) 10px; }
+  .loom-selector { grid-column:1; grid-row:1; max-width:none; display:flex; flex-direction:column; align-items:stretch; gap:2px; }
+  .loom-selector>select { width:100%; max-width:none; min-width:0; }
+  #loom-new { grid-column:2; grid-row:1; white-space:nowrap; padding-inline:8px; }
+  .loom-state { grid-column:1; grid-row:2; align-self:center; margin:0; min-width:0; }
+  .loom-toolbar-actions { grid-column:2; grid-row:2; gap:4px; }
+  .loom-toolbar .loom-toolbar-action { width:36px; min-width:36px; padding:0; height:var(--control-height); border-color:transparent; background:transparent; color:var(--text); }
+  .loom-toolbar .loom-toolbar-action:hover:not(:disabled) { background:var(--hover); }
+  .loom-action-label { display:none; }
+  .loom-toolbar .loom-toolbar-action>.icon { width:16px; height:16px; flex-basis:16px; }
+  .loom-columns { min-height:0; flex:1; overflow:auto; }
+}

@@ -170,3 +170,9 @@ In Fields, open a List field and choose **Item order**: As entered (the default)
 ### Markdown fields
 
 Set a field's type to Markdown (not Textarea) to enable the formatting toolbar in Workbench. Select text and choose Bold, Italic, Strikethrough, Bulleted list or Numbered list, or use Ctrl/Cmd+B, Ctrl/Cmd+I, Ctrl/Cmd+Shift+X, Ctrl/Cmd+Shift+8 and Ctrl/Cmd+Shift+7. The selection is retained; an empty selection inserts paired markers. Enter continues an existing list, and Enter on an empty item ends it. Preview uses the same escaped Markdown renderer as Fabric; switch back to Edit to continue writing. The help control lists other supported syntax. Raw HTML remains text. The stored value is still ordinary Markdown, not generated HTML. Plain textareas and the YAML source editor are unchanged. Browser-native undo is used where insertText is supported; the selection replacement fallback may not preserve native undo history on every browser.
+
+### Compact controls (04.9.4)
+
+On mobile, Loom keeps the Weave selector and New weave action on the first row, with Save, Discard, Delete and Help as labelled icon controls on the second row. The configuration and preview scroll separately beneath the fixed toolbar. The String actions control uses a squiggle and sits next to the Knots/Fields switch. The project menu uses a hamburger. The inspector header orders its controls as menu, width, close (left to right); its width button is hidden on mobile.
+
+Toolbar controls are borderless at rest, with neutral hover and selected feedback. Primary creation and save actions use a solid treatment where labelled; standalone secondary controls and inputs can retain their borders. Destructive actions, including close, discard, remove, delete, disconnect and sign out, use a red hover/focus treatment in either appearance. Existing confirmation and unsaved-change guards remain unchanged.

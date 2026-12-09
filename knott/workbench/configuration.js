@@ -35,7 +35,7 @@ export async function mountConfiguration({root, actions, store, current, changed
   const copyID = button('Copy ID', async () => { try { if (select.value) { await navigator.clipboard.writeText(select.value); notify('Weave ID copied.','success'); } } catch { notify('Clipboard unavailable. Select the ID in the dropdown and copy it manually.','error'); } }, 'quiet', 'copy');
   weaveRow.append(select,copyID); main.append(weaveRow);
   const saveButton = button('Save', () => save(path, source.value, original), 'primary', 'floppy-disk');
-  const discard = button('Discard edits', () => { source.value = original; sync(); }, 'quiet');
+  const discard = button('Discard edits', () => { source.value = original; sync(); }, 'quiet destructive');
   actions.append(el('span', null, 'grow'), discard, saveButton);
   const buttons = new Map();
   function syncScroll() {
