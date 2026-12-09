@@ -341,27 +341,29 @@ await test('field fades follow scroll position, keyboard and mouse drag; touch r
   const edges=node=>[node.matches('.has-more-left'),node.matches('.has-more-right')];
   try{
     assert.deepEqual(edges(long),[false,true]);assert.deepEqual(edges(short),[false,false]);
-    long.scrollLeft=65;await long.fire('scroll');assert.deepEqual(edges(long),[true,true]);
-    long.scrollLeft=199.8;await long.fire('scroll');assert.deepEqual(edges(long),[true,false]);
-    long.scrollLeft=0;await long.fire('scroll');assert.deepEqual(edges(long),[false,true]);
-    let prevented=0;const key=key=>long.fire('keydown',{key,preventDefault(){prevented++;}});
+    assert.equal(Object.values(root.events).flat().length,7);
+    assert.equal(Object.values(long.events).flat().length,0);
+    long.scrollLeft=65;await root.fire('scroll',{target:long});assert.deepEqual(edges(long),[true,true]);
+    long.scrollLeft=199.8;await root.fire('scroll',{target:long});assert.deepEqual(edges(long),[true,false]);
+    long.scrollLeft=0;await root.fire('scroll',{target:long});assert.deepEqual(edges(long),[false,true]);
+    let prevented=0;const key=key=>root.fire('keydown',{target:long,key,preventDefault(){prevented++;}});
     await key('ArrowRight');assert.equal(long.scrollLeft,40);assert.deepEqual(edges(long),[true,true]);
     await key('End');assert.equal(long.scrollLeft,200);assert.deepEqual(edges(long),[true,false]);
     await key('ArrowLeft');assert.equal(long.scrollLeft,160);
     await key('Home');assert.equal(long.scrollLeft,0);assert.equal(prevented,4);
-    await long.fire('keydown',{key:'ArrowDown',preventDefault(){prevented++;}});assert.equal(prevented,4);
-    await long.fire('pointerdown',{pointerType:'touch',button:0,pointerId:2,clientX:80,preventDefault(){prevented++;}});assert.equal(prevented,4);assert.equal(long.capturedPointer,undefined);
-    await long.fire('pointerdown',{pointerType:'mouse',button:0,pointerId:1,clientX:80,preventDefault(){prevented++;}});
+    await root.fire('keydown',{target:long,key:'ArrowDown',preventDefault(){prevented++;}});assert.equal(prevented,4);
+    await root.fire('pointerdown',{target:long,pointerType:'touch',button:0,pointerId:2,clientX:80,preventDefault(){prevented++;}});assert.equal(prevented,4);assert.equal(long.capturedPointer,undefined);
+    await root.fire('pointerdown',{target:long,pointerType:'mouse',button:0,pointerId:1,clientX:80,preventDefault(){prevented++;}});
     assert.equal(prevented,5);assert.equal(long.capturedPointer,1);assert.ok(long.matches('.is-dragging'));
-    await long.fire('pointermove',{pointerId:9,clientX:20});assert.equal(long.scrollLeft,0);
-    await long.fire('pointermove',{pointerId:1,clientX:20});assert.equal(long.scrollLeft,60);assert.deepEqual(edges(long),[true,true]);
-    await long.fire('pointercancel',{pointerId:1});assert.equal(long.capturedPointer,undefined);assert.ok(!long.matches('.is-dragging'));
-    await long.fire('pointermove',{pointerId:1,clientX:0});assert.equal(long.scrollLeft,60);
+    await root.fire('pointermove',{target:long,pointerId:9,clientX:20});assert.equal(long.scrollLeft,0);
+    await root.fire('pointermove',{target:long,pointerId:1,clientX:20});assert.equal(long.scrollLeft,60);assert.deepEqual(edges(long),[true,true]);
+    await root.fire('pointercancel',{target:long,pointerId:1});assert.equal(long.capturedPointer,undefined);assert.ok(!long.matches('.is-dragging'));
+    await root.fire('pointermove',{target:long,pointerId:1,clientX:0});assert.equal(long.scrollLeft,60);
     long.clientWidth=350;resize([{target:long}]);assert.deepEqual(edges(long),[false,false]);assert.equal(long.getAttribute('tabindex'),null);
     long.clientWidth=100;long.scrollLeft=0;resize([{target:long}]);assert.deepEqual(edges(long),[false,true]);
-    await long.fire('pointerdown',{pointerType:'mouse',button:0,pointerId:3,clientX:80});assert.equal(long.capturedPointer,3);
+    await root.fire('pointerdown',{target:long,pointerType:'mouse',button:0,pointerId:3,clientX:80});assert.equal(long.capturedPointer,3);
     disconnect();assert.ok(disconnected);assert.equal(long.capturedPointer,undefined);assert.ok(!long.matches('.is-dragging'));
-    long.scrollLeft=120;await long.fire('scroll');assert.deepEqual(edges(long),[false,true]);
+    long.scrollLeft=120;await root.fire('scroll',{target:long});assert.deepEqual(edges(long),[false,true]);
   }finally{disconnect();if(original===undefined)delete globalThis.ResizeObserver;else globalThis.ResizeObserver=original;}
 });
 await test('compact field CSS hides only inner scrollbars and keeps the fade independent of row colour',async()=>{
@@ -382,7 +384,7 @@ await test('overflow focusability follows column resizing and observers disconne
     disconnect(){this.disconnected=true;}
   };
   try{
-    await $('table-view').fire('click');
+    await $('list-view').fire('click');await $('table-view').fire('click');
     const first=observers.at(-1),value=first.values[0];
     assert.ok(value);assert.equal(value.getAttribute('tabindex'),null);
     value.clientWidth=90;value.scrollWidth=250;first.callback([{target:value}]);
@@ -400,7 +402,7 @@ await test('overflow focusability follows column resizing and observers disconne
     await mode('knots');
   }finally{
     if(original===undefined)delete globalThis.ResizeObserver;else globalThis.ResizeObserver=original;
-    $('search').value='';await mode('knots');await $('table-view').fire('click');
+    $('search').value='';await mode('knots');await $('list-view').fire('click');await $('table-view').fire('click');
   }
   assert.ok(observers.every(observer=>observer.disconnected));
 });
@@ -1287,4 +1289,22 @@ await test('inspector view switch persists in footer without losing edits or byp
   assert.match(css,/\.inspector-foot\.inspector-rail \{ flex:none; flex-wrap:nowrap; \}/);
   assert.match(css,/#inspector \.inspector-head \{ display:flex; flex-wrap:nowrap;/);
   assert.match(css,/#string-menu>summary>span:not\(\.icon\) \{ display:none; \}/);
+});
+
+await test('fixed-column selection and inspector tabs preserve mounted rows; searches and draft edits invalidate them',async()=>{
+  await knott.resetDrafts();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  const original=await knott.schema('games');
+  await knott.setSchema('games',{...original,presentation:{...original.presentation,columns:['notes']}});
+  await select('strings','plays');await select('strings','games');
+  const root=$('records').querySelector('.table-wrap');
+  const azul=root.querySelectorAll('button').find(node=>node.textContent==='Azul');
+  const wingspan=root.querySelectorAll('button').find(node=>node.textContent==='Wingspan');
+  await record('Azul');assert.equal($('records').querySelector('.table-wrap'),root);assert.equal(azul.getAttribute('aria-current'),'true');
+  await record('Wingspan');assert.equal($('records').querySelector('.table-wrap'),root);assert.equal(azul.getAttribute('aria-current'),null);assert.equal(wingspan.getAttribute('aria-current'),'true');
+  await $('source-tab').fire('click');await $('form-tab').fire('click');assert.equal($('records').querySelector('.table-wrap'),root);
+  await $('close').fire('click');assert.equal($('records').querySelector('.table-wrap'),root);assert.equal(wingspan.getAttribute('aria-current'),null);
+  $('search').value='azul';await $('search').fire('input');assert.notEqual($('records').querySelector('.table-wrap'),root);assert.ok(!$('records').textContent.includes('Wingspan'));
+  $('search').value='';await $('search').fire('input');await record('Azul');await edit('notes','Unique cached-search revision');await click($('inspector-actions'),'Save');await $('close').fire('click');
+  $('search').value='unique cached-search revision';await $('search').fire('input');assert.ok($('records').textContent.includes('Azul'));assert.ok(!$('records').textContent.includes('Wingspan'));
+  $('search').value='';await $('search').fire('input');await knott.resetDrafts();await select('strings','plays');await select('strings','games');
 });

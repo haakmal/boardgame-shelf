@@ -8,11 +8,11 @@ export function sortItems(items, sort, valueOf) {
   if (!sort || !['ascending','descending'].includes(sort.direction)) return items;
   const direction = sort.direction === 'ascending' ? 1 : -1;
   const empty = value => value == null || (typeof value==='string' && !value.trim()) || (Array.isArray(value) && !value.length);
-  return [...items].sort((a,b) => {
-    const x=valueOf(a,sort.key), y=valueOf(b,sort.key);
+  return items.map(item=>({item,value:valueOf(item,sort.key)})).sort((a,b) => {
+    const x=a.value, y=b.value;
     if (empty(x) || empty(y)) return Number(empty(x))-Number(empty(y));
     return direction * ((typeof x === 'number' && typeof y === 'number') || (typeof x === 'boolean' && typeof y === 'boolean') ? Number(x)-Number(y) : collator.compare(String(x),String(y)));
-  });
+  }).map(entry=>entry.item);
 }
 export function recordColumns(schema, fullDetails) {
   const primary = schema.presentation?.primary || schema.fields.find(field=>field.type!=='relation')?.name || 'id';
@@ -77,88 +77,113 @@ function tableValue(value, label) {
   return node;
 }
 
-/** Mount after rendering; keep the fades in sync with the remaining scroll range. */
+/** Cache derived values for one immutable collection snapshot. */
+export function createRecordIndex(records, relatedKeys, fieldValue) {
+  const values = new WeakMap(), searchable = new WeakMap();
+  function value(record, name) {
+    let fields = values.get(record);
+    if (!fields) { fields = new Map(); values.set(record, fields); }
+    if (!fields.has(name)) fields.set(name, fieldValue(record, name));
+    return fields.get(name);
+  }
+  return {value, filter(query) {
+    if (!query) return records;
+    return records.filter(record => {
+      if (!searchable.has(record)) searchable.set(record, [JSON.stringify(record), ...relatedKeys.map(key=>value(record,key))].join(' ').toLowerCase());
+      return searchable.get(record).includes(query);
+    });
+  }};
+}
+
+/** Keep cell interactions on the container; measure all widths before changing layout. */
 export function observeTableValues(root) {
   const values = [...root.querySelectorAll('.table-cell-value')];
   if (!values.length) return () => {};
-  const listeners = new AbortController();
-  const drags = new Map();
-  const update = node => {
-    const maximum = node.scrollWidth - node.clientWidth;
-    const overflowing = node.clientWidth > 0 && maximum > 0;
+  const members = new Set(values), listeners = new AbortController(), drags = new Map(), states = new WeakMap();
+  const measure = node => {
+    const width = node.clientWidth, maximum = node.scrollWidth - width;
+    const overflowing = width > 0 && maximum > 0;
     const position = Math.max(0, Math.min(maximum, node.scrollLeft || 0));
-    node.classList.toggle('is-overflowing', overflowing);
-    // Allow for fractional scroll offsets and browser rounding at the end.
-    node.classList.toggle('has-more-left', overflowing && position > 0.5);
-    node.classList.toggle('has-more-right', overflowing && maximum - position > 0.5);
-    if (overflowing) {
-      node.setAttribute('tabindex', '0');
-      node.setAttribute('role', 'group');
-      node.setAttribute('aria-label', `${node.dataset.label}. Scroll horizontally or use Left and Right arrow keys for the full value.`);
-    } else {
-      node.removeAttribute('tabindex');
-      node.removeAttribute('role');
-      node.removeAttribute('aria-label');
-    }
+    return {overflowing, left:overflowing && position > 0.5, right:overflowing && maximum-position > 0.5};
   };
-  const options = { signal: listeners.signal };
+  const apply = (node, state) => {
+    const previous = states.get(node);
+    for (const [key, cls] of [['overflowing','is-overflowing'],['left','has-more-left'],['right','has-more-right']]) {
+      if (previous?.[key] !== state[key]) node.classList.toggle(cls,state[key]);
+    }
+    if (previous?.overflowing !== state.overflowing) {
+      if (state.overflowing) {
+        node.setAttribute('tabindex','0'); node.setAttribute('role','group');
+        node.setAttribute('aria-label',`${node.dataset.label}. Scroll horizontally or use Left and Right arrow keys for the full value.`);
+      } else {
+        node.removeAttribute('tabindex'); node.removeAttribute('role'); node.removeAttribute('aria-label');
+      }
+    }
+    states.set(node,state);
+  };
   const endDrag = (node, event) => {
     const drag = drags.get(node);
     if (!drag || (event && event.pointerId !== drag.id)) return;
     drags.delete(node);
-    node.classList.toggle('is-dragging', false);
+    node.classList.toggle('is-dragging',false);
     if (node.hasPointerCapture?.(drag.id)) node.releasePointerCapture(drag.id);
   };
-  for (const node of values) {
-    node.addEventListener('scroll', () => update(node), { ...options, passive: true });
-    node.addEventListener('keydown', event => {
-      if (!node.closest('.is-overflowing') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const offsets = { ArrowLeft: -40, ArrowRight: 40 };
-      const maximum = node.scrollWidth - node.clientWidth;
-      if (event.key === 'Home') node.scrollLeft = 0;
-      else if (event.key === 'End') node.scrollLeft = maximum;
-      else if (Object.hasOwn(offsets, event.key)) node.scrollLeft = Math.max(0, Math.min(maximum, (node.scrollLeft || 0) + offsets[event.key]));
-      else return;
-      event.preventDefault();
-      update(node);
-    }, options);
-    node.addEventListener('pointerdown', event => {
-      // Leave touch/pen scrolling native and modified mouse gestures available for selection.
-      if (event.pointerType !== 'mouse' || event.button !== 0 || event.isPrimary === false || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || !node.closest('.is-overflowing')) return;
-      if (typeof node.setPointerCapture !== 'function') return;
-      try { node.setPointerCapture(event.pointerId); } catch { return; }
-      drags.set(node, { id: event.pointerId, x: event.clientX, position: node.scrollLeft || 0 });
-      node.classList.toggle('is-dragging', true);
-      event.preventDefault();
-      node.focus({ preventScroll: true });
-    }, options);
-    node.addEventListener('pointermove', event => {
-      const drag = drags.get(node);
-      if (!drag || event.pointerId !== drag.id) return;
-      node.scrollLeft = Math.max(0, Math.min(node.scrollWidth - node.clientWidth, drag.position + drag.x - event.clientX));
-      update(node);
-    }, options);
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      node.addEventListener(type, event => endDrag(node, event), options);
-    }
-    update(node);
-  }
-  const observer = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(entries => entries.forEach(({ target }) => {
-      update(target);
-      if (!target.closest('.is-overflowing')) endDrag(target);
-    }))
-    : null;
-  values.forEach(node => observer?.observe(node));
-  // A font can change text width without changing the cell's border box.
-  root.ownerDocument?.fonts?.ready?.then(() => {
-    if (!listeners.signal.aborted) values.forEach(update);
-  }).catch(() => {});
-  return () => {
-    listeners.abort();
-    observer?.disconnect();
-    for (const node of drags.keys()) endDrag(node);
+  const batch = nodes => {
+    const measurements = nodes.map(node=>[node,measure(node)]);
+    for (const [node,state] of measurements) { apply(node,state); if (!state.overflowing) endDrag(node); }
   };
+  const update = node => batch([node]);
+  const listen = (type, handler, options={}) => root.addEventListener(type,event=>{
+    const node=event.target.closest?.('.table-cell-value');
+    if (members.has(node)) handler(node,event);
+  },{signal:listeners.signal,...options});
+  // Element scroll does not bubble; capture it at the container instead.
+  listen('scroll',node=>update(node),{capture:true,passive:true});
+  listen('keydown',(node,event)=>{
+    if (!node.closest('.is-overflowing') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const offsets={ArrowLeft:-40,ArrowRight:40};
+    const maximum=node.scrollWidth-node.clientWidth;
+    if (event.key==='Home') node.scrollLeft=0;
+    else if (event.key==='End') node.scrollLeft=maximum;
+    else if (Object.hasOwn(offsets,event.key)) node.scrollLeft=Math.max(0,Math.min(maximum,(node.scrollLeft||0)+offsets[event.key]));
+    else return;
+    event.preventDefault(); update(node);
+  });
+  listen('pointerdown',(node,event)=>{
+    if (event.pointerType!=='mouse' || event.button!==0 || event.isPrimary===false || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || !node.closest('.is-overflowing')) return;
+    if (typeof node.setPointerCapture!=='function') return;
+    try { node.setPointerCapture(event.pointerId); } catch { return; }
+    drags.set(node,{id:event.pointerId,x:event.clientX,position:node.scrollLeft||0});
+    node.classList.toggle('is-dragging',true); event.preventDefault(); node.focus({preventScroll:true});
+  });
+  listen('pointermove',(node,event)=>{
+    const drag=drags.get(node);
+    if (!drag || event.pointerId!==drag.id) return;
+    node.scrollLeft=Math.max(0,Math.min(node.scrollWidth-node.clientWidth,drag.position+drag.x-event.clientX)); update(node);
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) listen(type,endDrag);
+  batch(values);
+  const observer=typeof ResizeObserver==='function' ? new ResizeObserver(entries=>{
+    if (!listeners.signal.aborted) batch(entries.map(({target})=>target).filter(node=>members.has(node)));
+  }) : null;
+  values.forEach(node=>observer?.observe(node));
+  root.ownerDocument?.fonts?.ready?.then(()=>{if(!listeners.signal.aborted) batch(values);}).catch(()=>{});
+  return ()=>{ listeners.abort(); observer?.disconnect(); for(const node of drags.keys()) endDrag(node); };
+}
+
+const selections = new WeakMap();
+/** Change just the previously selected and newly selected controls. */
+export function updateRecordSelection(root, selected) {
+  const state=selections.get(root);
+  if (!state || state.selected===selected) return;
+  for (const [id,active] of [[state.selected,false],[selected,true]]) {
+    const entry=state.rows.get(id);
+    if (!entry) continue;
+    entry.row.classList.toggle('active',active);
+    if (active) entry.control.setAttribute('aria-current','true');
+    else entry.control.removeAttribute('aria-current');
+  }
+  state.selected=selected;
 }
 
 /** Render supplied records; the Workbench owns filtering, selection and editing. */
@@ -169,7 +194,9 @@ export function recordView({
   const primary = columns[0];
   const activeSort=sort && columns.includes(sort.key)?sort:null;
   records=sortItems(records,activeSort,(record,key)=>recordSortValue(schema,record,key,fieldValue));
-  const labelOf = name => schema.fields.find(field => field.name === name)?.label || name;
+  const labels = new Map(schema.fields.map(field=>[field.name,field.label||field.name]));
+  const labelOf = name => labels.get(name) || name;
+  const rows = new Map();
 
   if (view === 'table') {
     const { wrapper, body } = tableFrame(`${label} table`, 'Knots', columns.map(key=>({key,label:labelOf(key)})), 'data-table', activeSort, onSort);
@@ -187,6 +214,7 @@ export function recordView({
           select.setAttribute('aria-label', `Inspect ${recordLabel}`);
           if (selected === knot.id) select.setAttribute('aria-current', 'true');
           cell.append(select);
+          rows.set(knot.id,{row,control:select});
         } else {
           cell.append(tableValue(fieldValue(knot, name), `${labelOf(name)} for ${recordLabel}`));
         }
@@ -195,6 +223,7 @@ export function recordView({
       activateRow(row, () => onOpen(knot));
       body.append(row);
     }
+    selections.set(wrapper,{rows,selected});
     return wrapper;
   }
 
@@ -202,10 +231,12 @@ export function recordView({
   const list = el('div', null, 'record-list');
   for (const knot of records) {
     const row = button('', () => onOpen(knot), `record${selected === knot.id ? ' active' : ''}`);
-    row.setAttribute('aria-label', `Inspect ${fieldValue(knot, primary)}`);
+    const recordLabel=fieldValue(knot,primary);
+    row.setAttribute('aria-label', `Inspect ${recordLabel}`);
+    rows.set(knot.id,{row,control:row});
     if (selected === knot.id) row.setAttribute('aria-current', 'true');
     const text = el('span', null, 'record-content');
-    text.append(el('strong', fieldValue(knot, primary)));
+    text.append(el('strong', recordLabel));
     const values = el('span', null, 'record-fields');
     for (const name of columns.slice(1)) {
       const cell = el('span', null, 'record-field');
@@ -217,6 +248,7 @@ export function recordView({
     row.append(text);
     list.append(row);
   }
+  selections.set(list,{rows,selected});
   return list;
 }
 

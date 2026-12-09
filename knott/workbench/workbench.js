@@ -15,7 +15,7 @@ import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort } from './records.js?v=0.6.0-rc.5&patch=04.8';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.10.1';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
@@ -40,6 +40,7 @@ let activeWorkspace = 'workbench', loom = null, loomMount = null, workspaceReque
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
+let recordSnapshot = null, renderedKnots = null;
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
 const sortMemory=new Map();
@@ -320,6 +321,7 @@ function updateViewControl() {
   $('list-view').setAttribute('aria-pressed',String(view==='list'));$('table-view').setAttribute('aria-pressed',String(view==='table'));
 }
 function replaceRecords(...nodes) {
+  renderedKnots=null;
   stopObservingTable();
   const root = $('records');
   root.replaceChildren(...nodes);
@@ -328,29 +330,39 @@ function replaceRecords(...nodes) {
 function renderRecords() {
   updateViewControl();
   if (!schema) {
+    recordSnapshot=null;
     const nodes=[];
     if(manifest&&!Object.keys(manifest.strings).length){const empty=el('div',null,'empty');empty.append(el('h3','No strings'),button('New string',newString));nodes.push(empty);}
     replaceRecords(...nodes);
     return;
   }
   if (bench === 'strings' && editor?.kind === 'schema') { renderFieldList(editor); return; }
-  const query = $('search').value.trim().toLowerCase();
-  const records = knots.filter(k => [JSON.stringify(k), ...[...Object.keys(referenceLabels),...relationLabels.keys()].map(key => fieldValue(k,key))].join(' ').toLowerCase().includes(query));
-  if (!records.length) {
-    const empty = el('div', null, 'empty'); empty.append(el('h3',query ? 'No matches' : 'No knots'));
-    replaceRecords(empty); return;
+  // Only the active collection is retained. New data, schemas or resolved labels
+  // replace the snapshot, so search and display never reuse an old revision.
+  const dependencies=[knots,schema,referenceLabels,relationLabels];
+  if (!recordSnapshot || dependencies.some((value,index)=>value!==recordSnapshot.dependencies[index])) {
+    recordSnapshot={dependencies,index:createRecordIndex(knots,[...Object.keys(referenceLabels),...relationLabels.keys()],fieldValue)};
   }
+  const query = $('search').value.trim().toLowerCase();
   const layout=editor?.kind==='schema'&&editor.openField==='columns'?editor.data:schema;
-  replaceRecords(recordView({
-    schema:layout,
-    records,
-    selected,
-    view,
-    fullDetails: $('inspector').hidden || editor?.kind==='schema'&&editor.openField==='columns',
-    label: manifest.strings[stringName].label || stringName,
-    fieldValue,
-    onOpen: safe(openRecord), sort:sortPreference(), onSort:changeSort
-  }));
+  const fullDetails=$('inspector').hidden || editor?.kind==='schema'&&editor.openField==='columns';
+  const label=manifest.strings[stringName].label || stringName;
+  const sort=sortPreference();
+  // Column drafts can mutate in place; derive the layout key from actual visible columns.
+  const columns=recordColumns(layout,fullDetails);
+  const key=JSON.stringify([stringName,query,view,label,sort,columns.map(name=>[name,layout.fields.find(f=>f.name===name)?.label||name,layout.fields.find(f=>f.name===name)?.type])]);
+  if (renderedKnots?.snapshot===recordSnapshot && renderedKnots.key===key) {
+    if (renderedKnots.root) updateRecordSelection(renderedKnots.root,selected);
+    return;
+  }
+  const records=recordSnapshot.index.filter(query);
+  if (!records.length) {
+    const empty=el('div',null,'empty');empty.append(el('h3',query?'No matches':'No knots'));
+    replaceRecords(empty);renderedKnots={snapshot:recordSnapshot,key,root:null};return;
+  }
+  const root=recordView({schema:layout,records,selected,view,fullDetails,label,
+    fieldValue:recordSnapshot.index.value,onOpen:safe(openRecord),sort,onSort:changeSort});
+  replaceRecords(root);renderedKnots={snapshot:recordSnapshot,key,root};
 }
 
 function defaults() {
@@ -368,7 +380,7 @@ async function openRecord(record, isNew = false, skipGuard = false) {
   if (!skipGuard && !canLeave()) return;
   selected = isNew ? null : record.id;
   editor = {kind:'record', data:structuredClone(record), originalId:isNew ? null : record.id, dirty:isNew, tab:'form', source:null};
-  renderRecords(); await renderEditor();
+  await renderEditor();
   if (isNew) $('detail').querySelector('input,textarea,select')?.focus();
   else if (window.innerWidth<=820) $('inspector-title').focus();
 }
@@ -657,7 +669,7 @@ async function removeCurrentString() {
 }
 function newString() {
   if(!canLeave())return;
-  editor={kind:'new-string',dirty:false}; bench='knots';selected=null;markNav();renderRecords();panel('New string');
+  editor={kind:'new-string',dirty:false}; bench='knots';selected=null;markNav();panel('New string');
   let label='',key='',keyEdited=false;
   const labelField=formField('String name','',value=>{label=value;if(!keyEdited){key=value.toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-|-$/g,'');keyField.input.value=key;}modified();});
   const keyField=formField('String key','',value=>{key=value.trim();keyEdited=true;modified();},{hint:'A short key used in files and the JavaScript API.'});
