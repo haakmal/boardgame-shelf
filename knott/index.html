@@ -13,7 +13,7 @@
   </script>
   <link rel="stylesheet" href="workbench/themes/default.css">
   <link rel="stylesheet" href="../fabric/weaves/style.css?v=0.6.0-rc.5">
-  <link rel="stylesheet" href="workbench/styles/workbench.css?v=0.6.0-rc.5&amp;patch=04.7.1">
+  <link rel="stylesheet" href="workbench/styles/workbench.css?v=0.6.0-rc.5&amp;patch=04.8">
   <link rel="stylesheet" href="workbench/styles/brand.css?v=0.4.9">
   <link rel="stylesheet" href="workbench/styles/loom.css?v=0.6.0-rc.5">
   <link rel="icon" href="brand/favicon.svg?v=0.4.8" type="image/svg+xml">
@@ -55,10 +55,10 @@
           <h1 class="visually-hidden" id="heading">Knots</h1>
           <div class="string-context">
             <label class="context-select" for="strings"><span>String</span><select id="strings" aria-label="String"></select></label>
-            <details class="menu" id="string-menu"><summary class="button quiet" aria-label="String actions"><span class="icon" data-icon="ellipsis" aria-hidden="true"></span><span>String actions</span></summary><div class="menu-popover"><button id="new-string"><span class="icon" data-icon="plus" aria-hidden="true"></span>New string</button><button id="export-string"><span class="icon" data-icon="file-export" aria-hidden="true"></span>Export string</button><button id="remove-string"><span class="icon" data-icon="trash" aria-hidden="true"></span>Remove string</button></div></details>
+            <details class="menu" id="string-menu"><summary class="button quiet" aria-label="String actions"><span class="icon" data-icon="ellipsis" aria-hidden="true"></span><span>String actions</span></summary><div class="menu-popover"><button id="new-string"><span class="icon" data-icon="plus" aria-hidden="true"></span>New string</button><button id="page-fields"><span class="icon" data-icon="eye" aria-hidden="true"></span>Page fields</button><button id="export-string"><span class="icon" data-icon="file-export" aria-hidden="true"></span>Export string</button><button id="remove-string"><span class="icon" data-icon="trash" aria-hidden="true"></span>Remove string</button></div></details>
           </div>
           <div class="bench-switch" role="group" aria-label="String view"><button id="bench-knots" type="button" aria-pressed="true">Knots</button><button id="bench-fields" type="button" aria-pressed="false">Fields</button></div>
-          <button id="presentation" class="quiet" type="button" aria-pressed="false"><span class="icon" data-icon="sliders" aria-hidden="true"></span>Presentation</button>
+          <button id="columns" class="quiet" type="button" aria-pressed="false"><span class="icon" data-icon="sliders" aria-hidden="true"></span>Columns</button><button id="field-order" class="quiet" type="button" aria-pressed="false" hidden><span class="icon" data-icon="list" aria-hidden="true"></span>Order</button>
         </div>
         <div class="browser-actions"><span id="structure-state" hidden><button id="save-structure" class="primary">Save</button></span><button class="primary" id="new" aria-label="New knot" title="New knot"><span class="icon" data-icon="plus" aria-hidden="true"></span><span id="new-label">New knot</span></button></div>
       </div>
@@ -80,13 +80,13 @@
     </section>
   </div>
   <main class="loom-workspace" id="loom-workspace" aria-label="Loom" tabindex="-1" hidden></main>
-  <footer class="statusbar"><span class="status-connection"><span class="icon" data-icon="code-branch" aria-hidden="true"></span><span id="connection-status">Local</span></span><span id="status" role="status">Loading…</span><span class="grow"></span><a id="publication-status" target="_blank" rel="noopener" aria-live="polite" hidden></a><span id="file-status"></span><span id="knott-version" title="Installed Knott release">Knott 04.7.1</span></footer>
+  <footer class="statusbar"><span class="status-connection"><span class="icon" data-icon="code-branch" aria-hidden="true"></span><span id="connection-status">Local</span></span><span id="status" role="status">Loading…</span><span class="grow"></span><a id="publication-status" target="_blank" rel="noopener" aria-live="polite" hidden></a><span id="file-status"></span><span id="knott-version" title="Installed Knott release">Knott 04.8</span></footer>
   <dialog class="project-dialog" id="project-dialog" aria-labelledby="project-title">
     <div class="inspector-head"><h2 id="project-title" tabindex="-1">Project</h2><div class="editor-tools"><span class="small muted" id="project-state" aria-live="polite"></span><button id="project-close" class="icon-button quiet" type="button" aria-label="Close project settings" title="Close project settings"><span class="icon" data-icon="xmark" aria-hidden="true"></span></button></div></div>
     <div class="detail" id="project-detail"></div>
     <div class="inspector-foot" id="project-actions"></div>
   </dialog>
   <div id="toast" class="toast" data-kind="info" hidden><svg class="toast-timer" aria-hidden="true" focusable="false" preserveAspectRatio="none"><rect data-toast-progress pathLength="1" x="1" y="1" width="0" height="0" rx="4"/></svg><span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span><button id="toast-close" class="icon-button quiet" type="button" aria-label="Dismiss notification"><span class="icon" data-icon="xmark" aria-hidden="true"></span></button></div>
-  <script type="module" src="workbench/workbench.js?v=0.6.0-rc.5&amp;patch=04.7.1"></script>
+  <script type="module" src="workbench/workbench.js?v=0.6.0-rc.5&amp;patch=04.8"></script>
 </body>
 </html>

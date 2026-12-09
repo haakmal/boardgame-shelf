@@ -6,13 +6,13 @@ import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
 import { resolveRelations } from '../core/relations.js';
 import { validateConditions } from '../core/conditions.js';
-import { assertSchema } from '../core/validation.js?v=04.7';
+import { assertSchema } from '../core/validation.js?v=04.8';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.7';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
-import { recordView, fieldsTable, observeTableValues } from './records.js?v=0.6.0-rc.5&patch=04.3.2';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort } from './records.js?v=0.6.0-rc.5&patch=04.8';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
@@ -38,12 +38,26 @@ let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
+const sortMemory=new Map();
+function sortPreference(mode=bench) {
+  const key=`knott:sort:${projectRoot}:${stringName}:${mode}`;
+  if(!sortMemory.has(key)) {try{const value=JSON.parse(localStorage.getItem(key)||'null');sortMemory.set(key,value&&typeof value.key==='string'&&['ascending','descending'].includes(value.direction)?value:null);}catch{sortMemory.set(key,null);}}
+  return sortMemory.get(key);
+}
+function changeSort(key) {
+  const storageKey=`knott:sort:${projectRoot}:${stringName}:${bench}`;
+  const next=nextSort(sortPreference(),key);sortMemory.set(storageKey,next);
+  try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{}
+  const wrap=$('records').querySelector('.table-wrap'), position=wrap?.scrollLeft||0, top=wrap?.scrollTop||0;
+  renderRecords();const updated=$('records').querySelector('.table-wrap');if(updated){updated.scrollLeft=position;updated.scrollTop=top;}
+  [...$('records').querySelectorAll('.sort-heading')].find(node=>node.dataset.sortKey===key)?.focus({preventScroll:true});
+}
 const publicationKey = `knott:publication:${projectRoot}`;
 const repositorySettingsKey = `knott:repository:${projectRoot}`;
 const repositorySession = createRepositorySession({ project: projectRoot });
 const publishingEnabled = () => manifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
-const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.[0]?.name || 'id'] ?? record.id);
+const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.find(field=>field.type!=='relation')?.name || 'id'] ?? record.id);
 function notify(message, kind = 'info') { toaster.show(message, { kind }); }
 function draftNotice(action = 'Draft saved') {
   return knott.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
@@ -196,16 +210,17 @@ function dismiss(force = false) {
 function markNav() {
   $('bench-knots').setAttribute('aria-pressed',String(bench==='knots'));
   $('bench-fields').setAttribute('aria-pressed',String(bench==='strings'));
-  $('presentation').setAttribute('aria-pressed',String(editor?.kind==='schema'&&editor.openField==='presentation'&&!$('inspector').hidden));
+  $('columns').hidden=bench!=='knots';$('field-order').hidden=bench!=='strings';
+  for(const [id,mode] of [['columns','columns'],['field-order','order']])$(id).setAttribute('aria-pressed',String(editor?.kind==='schema'&&editor.openField===mode&&!$('inspector').hidden));
   $('strings').value = stringName || '';
   $('heading').textContent = bench === 'strings' ? 'Fields' : 'Knots';
   $('empty-work').textContent = bench === 'strings' ? 'Select a field' : 'Select a knot';
   $('new').title = $('new').ariaLabel = bench === 'strings' ? 'New field' : 'New knot';
   $('new-label').textContent=$('new').title;
-  $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Presentation controls its list labels and page fields. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Fields defines its data; Presentation controls how it appears.';
+  $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Order arranges fields for every knot. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Columns controls the table layout; Page fields is in String actions.';
   $('view-menu').hidden = bench === 'strings';
-  $('structure-state').hidden = !(bench === 'strings' && editor?.dirty && $('inspector').hidden);
-  $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('presentation').disabled = !schema; $('new').disabled = !schema;
+  $('structure-state').hidden = !(editor?.kind==='schema' && editor.dirty && $('inspector').hidden);
+  $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('columns').disabled = !schema; $('field-order').disabled = !schema; $('page-fields').disabled = !schema; $('new').disabled = !schema;
   $('export-string').disabled = !stringName;
   $('remove-string').disabled = !stringName;
 }
@@ -272,15 +287,16 @@ function renderRecords() {
     const empty = el('div', null, 'empty'); empty.append(el('h3',query ? 'No matches' : 'No knots'));
     replaceRecords(empty); return;
   }
+  const layout=editor?.kind==='schema'&&editor.openField==='columns'?editor.data:schema;
   replaceRecords(recordView({
-    schema,
+    schema:layout,
     records,
     selected,
     view,
-    fullDetails: $('inspector').hidden,
+    fullDetails: $('inspector').hidden || editor?.kind==='schema'&&editor.openField==='columns',
     label: manifest.strings[stringName].label || stringName,
     fieldValue,
-    onOpen: safe(openRecord)
+    onOpen: safe(openRecord), sort:sortPreference(), onSort:changeSort
   }));
 }
 
@@ -315,7 +331,7 @@ function applySource() {
     if(added && removed.some(key=>knots.some(record=>Object.hasOwn(record,key)))) throw new Error('Field key cannot be changed while values exist. Change its label instead, or remove and add fields separately.');
   }
   editor.data = parsed;
-  if(editor.kind==='schema'&&editor.openField!==null&&editor.openField!=='presentation'&&!parsed.fields[editor.openField])editor.openField='presentation';
+  if(editor.kind==='schema'&&editor.openField!==null&&typeof editor.openField==='number'&&!parsed.fields[editor.openField])editor.openField='order';
 }
 async function switchEditorTab(tab) {
   if (uiBusy) return;
@@ -327,10 +343,10 @@ async function renderEditor() {
   if (!current || !['record','schema'].includes(current.kind)) return;
   const ticket=++renderTicket;
   const isRecord = current.kind === 'record';
-  if(!isRecord)renderFieldList(current);
+  if(!isRecord&&bench==='strings')renderFieldList(current);
   const title = isRecord
     ? current.originalId ? titleOf(current.data) : 'New knot'
-    : current.openField === 'presentation' ? 'Presentation'
+    : ({columns:'Columns',order:'Field order',pages:'Page fields'})[current.openField] ? ({columns:'Columns',order:'Field order',pages:'Page fields'})[current.openField]
       : current.data.fields[current.openField]?.label || current.data.fields[current.openField]?.name || 'Structure';
   panel(title, true);
   $('form-tab').setAttribute('aria-pressed',String(current.tab === 'form')); $('source-tab').setAttribute('aria-pressed',String(current.tab === 'source'));
@@ -399,7 +415,7 @@ async function saveEditor() {
         await knott.stageFile(manifest.strings[stringName].data,stringify(records));
       } else record=await knott.add(stringName,current.data);
       current.data=record; current.originalId=record.id; selected=record.id;
-    } else { for(const field of current.data.fields.filter(field=>field.type==='reference'&&(field.filters!==undefined||field.display!==undefined))) {const target=field.string===stringName?current.data:await knott.schema(field.string);validateConditions(field.filters||[],target);if(field.display&&field.display!=='id'&&!target.fields.some(item=>item.name===field.display))throw new Error('Reference display field not found: '+field.display); } await knott.setSchema(stringName,current.data); schema=await knott.schema(stringName); current.originalKeys=new Set(schema.fields.map(f=>f.name)); }
+    } else { assertSchema(current.data); for(const field of current.data.fields.filter(field=>field.type==='reference'&&(field.filters!==undefined||field.display!==undefined))) {const target=field.string===stringName?current.data:await knott.schema(field.string);validateConditions(field.filters||[],target);if(field.display&&field.display!=='id'&&!target.fields.some(item=>item.name===field.display))throw new Error('Reference display field not found: '+field.display); } await knott.setSchema(stringName,current.data); schema=await knott.schema(stringName); current.originalKeys=new Set(schema.fields.map(f=>f.name)); }
     current.dirty=false; $('structure-state').hidden=true; current.source = current.tab === 'source' ? stringify(current.data) : null;
     await reloadCollection(); if(!wasHidden)await renderEditor();
   });
@@ -414,9 +430,11 @@ async function reloadCollection() {
 }
 function renderFieldList(current) {
   const onOpen = safe(async index => {
+    const name=current.data.fields[index]?.name;
     applySource();
     current.tab = 'form';
-    current.openField = index;
+    current.openField = current.data.fields.findIndex(field=>field.name===name);
+    if(current.openField<0)current.openField='order';
     await renderEditor();
     if (window.innerWidth <= 680) $('inspector-title').focus();
   });
@@ -425,7 +443,7 @@ function renderFieldList(current) {
     query: $('search').value.trim().toLowerCase(),
     label: manifest.strings[stringName].label || stringName,
     selected: current.openField,
-    onOpen
+    onOpen, sort:sortPreference(), onSort:changeSort
   }));
 }
 
@@ -438,12 +456,14 @@ async function addField() {
 }
 async function renderStructure(current,ticket) {
   const root=$('detail'), structure=current.data;
-  structure.presentation ||= {primary:structure.fields.find(field=>field.type!=='relation')?.name || 'id',secondary:[]};
-  if(current.openField !== 'presentation') {
+  structure.presentation ||= {};
+  structure.presentation.primary ??= structure.fields.find(field=>field.type!=='relation')?.name || 'id';
+  structure.presentation.secondary ??= [];
+  if(typeof current.openField==='number') {
     const index=current.openField, field=structure.fields[index];
     if(!field){root.append(el('p','Select a field','muted'));return;}
     const body=el('div',null,'structure-field-body');
-    const label=formField('Label',field.label || '',value=>{field.label=value;$('inspector-title').textContent=value || field.name;modified();renderFieldList(current);});
+    const label=formField('Label',field.label || '',value=>{field.label=value;$('inspector-title').textContent=value || field.name;modified();if(bench==='strings')renderFieldList(current);});
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
@@ -480,23 +500,59 @@ async function renderStructure(current,ticket) {
     },{type:field.type==='number'?'number':field.type==='date'?'date':['list','textarea','markdown'].includes(field.type)?'textarea':'text',hint:'Optional. Used for new knots.'}).wrapper);
     body.append(visibilityEditor(field,structure,modified));
     const controls=el('div',null,'structure-actions');
-    const up=button('',()=>{[structure.fields[index-1],structure.fields[index]]=[structure.fields[index],structure.fields[index-1]];current.openField=index-1;modified();renderEditor();},'icon-button','arrow-up'); up.title='Move field up'; up.disabled=index===0; up.setAttribute('aria-label',`Move ${field.label || field.name} up`);
-    const down=button('',()=>{[structure.fields[index],structure.fields[index+1]]=[structure.fields[index+1],structure.fields[index]];current.openField=index+1;modified();renderEditor();},'icon-button','arrow-down'); down.title='Move field down'; down.disabled=index===structure.fields.length-1; down.setAttribute('aria-label',`Move ${field.label || field.name} down`);
-    controls.append(up,down,button('Remove field',()=>{
+    controls.append(button('Remove field',()=>{
       if (isExisting && !confirm('Remove this field from the editing form? Its stored values will remain in the YAML.')) return;
       structure.fields.splice(index,1); structure.presentation.secondary=(structure.presentation.secondary||[]).filter(key=>key!==field.name);
+      if (structure.presentation.columns) structure.presentation.columns=structure.presentation.columns.filter(key=>key!==field.name);
       if (structure.presentation.detail) structure.presentation.detail=structure.presentation.detail.filter(key=>key!==field.name);
       if(structure.presentation.primary===field.name)structure.presentation.primary=structure.fields.find(field=>field.type!=='relation')?.name || 'id';
-      current.openField=structure.fields.length?Math.min(index,structure.fields.length-1):'presentation'; modified(); renderEditor();
+      current.openField=structure.fields.length?Math.min(index,structure.fields.length-1):'order'; modified(); renderEditor();
     },'','trash'));body.append(controls);root.append(body); return;
   }
-  root.append(formField('Primary label',structure.presentation.primary,value=>{structure.presentation.primary=value;modified();},{hint:'The first column and the main label of a knot.',options:[{value:'id',label:'ID'},...structure.fields.filter(f=>f.type!=='relation').map(f=>({value:f.name,label:f.label || f.name}))]}).wrapper);
-  const secondary=el('div',null,'field'),secondaryHead=el('div',null,'field-head'),secondaryLabel=el('span','Supporting fields','field-label');secondaryLabel.id='supporting-fields-heading';
-  secondaryHead.append(secondaryLabel,helpHint('Shown alongside the primary label when the inspector is open. Closing the inspector displays all schema fields.','Help: Supporting fields'));secondary.append(secondaryHead);
-  const secondaryOptions=el('div',null,'checkbox-grid');secondaryOptions.setAttribute('role','group');secondaryOptions.setAttribute('aria-labelledby',secondaryLabel.id);
-  for(const field of structure.fields) secondaryOptions.append(toggle(field.label || field.name,(structure.presentation.secondary||[]).includes(field.name),checked=>{const values=new Set(structure.presentation.secondary||[]);checked?values.add(field.name):values.delete(field.name);structure.presentation.secondary=[...values];modified();}));
-  secondary.append(secondaryOptions);
-  root.append(secondary);
+  if(current.openField==='order') {
+    root.append(el('p','Arrange fields for every knot in this String. Drag a row or use its arrow buttons. Clear any table sort to see the stored order there.','muted'));
+    const list=el('div',null,'field-order-list');root.append(list);
+    const original=structure.fields.slice();let dragged=null;
+    const move=(from,to)=>{
+      if(from===to||from<0||to<0||from>=structure.fields.length||to>=structure.fields.length)return;
+      const [field]=structure.fields.splice(from,1);structure.fields.splice(to,0,field);modified();draw();
+      if(bench==='strings')renderFieldList(current);
+    };
+    function draw(){
+      list.replaceChildren();
+      structure.fields.forEach((field,index)=>{
+        const row=el('div',null,'field-order-row');row.draggable=true;row.dataset.field=field.name;
+        const grip=el('span','', 'field-order-grip');grip.setAttribute('aria-hidden','true');
+        const label=el('span',field.label||field.name,'field-order-label');label.title=field.name;
+        const arrow=(direction,offset)=>{const control=button('',()=>{move(index,index+offset);const row=[...list.children].find(item=>item.dataset.field===field.name);const controls=[...row.querySelectorAll('button')];(controls.find(b=>b.dataset.direction===direction&&!b.disabled)||controls.find(b=>!b.disabled))?.focus();},'icon-button quiet',`arrow-${direction}`);control.dataset.direction=direction;control.disabled=index+offset<0||index+offset>=structure.fields.length;control.setAttribute('aria-label',`Move ${field.label||field.name} ${direction}`);control.title=`Move ${field.label||field.name} ${direction}`;return control;};
+        row.append(grip,el('span',String(index+1),'muted'),label,arrow('up',-1),arrow('down',1));
+        row.addEventListener('dragstart',event=>{dragged=field.name;event.dataTransfer?.setData('text/plain',field.name);if(event.dataTransfer)event.dataTransfer.effectAllowed='move';});
+        row.addEventListener('dragover',event=>{if(dragged!==null){event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';row.classList.toggle('drop-target',true);}});
+        row.addEventListener('dragleave',()=>row.classList.toggle('drop-target',false));
+        row.addEventListener('drop',event=>{event.preventDefault();const from=structure.fields.findIndex(item=>item.name===dragged);dragged=null;row.classList.toggle('drop-target',false);move(from,index);});
+        row.addEventListener('dragend',()=>{dragged=null;for(const item of list.children)item.classList.toggle('drop-target',false);});
+        list.append(row);
+      });
+    }
+    draw();root.append(button('Reset order',()=>{structure.fields=original.slice();modified();draw();if(bench==='strings')renderFieldList(current);},'quiet'));return;
+  }
+  if(current.openField==='columns') {
+    const refresh=()=>{modified();renderRecords();};
+    const primaryOptions=[{value:'id',label:'ID'},...structure.fields.filter(f=>f.type!=='relation').map(f=>({value:f.name,label:f.label||f.name}))];
+    root.append(formField('Primary label',structure.presentation.primary,value=>{structure.presentation.primary=value;modified();renderEditor();},{hint:'The first column and the main label of a knot across the project.',options:primaryOptions}).wrapper);
+    const automatic=!Array.isArray(structure.presentation.columns);
+    root.append(toggle('Automatic columns',automatic,checked=>{if(checked)delete structure.presentation.columns;else structure.presentation.columns=recordColumns(structure,true).filter(name=>name!==structure.presentation.primary);modified();renderEditor();}));
+    root.append(el('p',automatic?'Automatic: all fields when closed; supporting fields when the inspector is open. Changing a selection switches to fixed columns.':'Choose columns to display regardless of whether the inspector is open.','muted'));
+    const group=el('div',null,'checkbox-grid');group.setAttribute('role','group');group.setAttribute('aria-label','Visible columns');
+    const visible=recordColumns(structure,true);
+    for(const field of [{name:'id',label:'ID'},...structure.fields]){
+      const isPrimary=field.name===structure.presentation.primary;
+      const control=toggle(field.label||field.name,isPrimary||visible.includes(field.name),checked=>{const values=new Set(recordColumns(structure,true).filter(name=>name!==structure.presentation.primary));checked?values.add(field.name):values.delete(field.name);structure.presentation.columns=[...values];if(automatic){modified();renderEditor();}else refresh();});
+      control.querySelector('input').disabled=isPrimary;group.append(control);
+    }
+    root.append(group);return;
+  }
+  if(current.openField!=='pages')return;
   const detail=el('div',null,'field'), detailHead=el('div',null,'field-head'),detailLabel=el('span','Page fields','field-label');detailLabel.id='page-fields-heading';
   detailHead.append(detailLabel,helpHint('Each page shows all fields by default. Choose fields to limit the expanded view; their order follows the selection list in the YAML source.','Help: Page fields'));
   const detailOptions=el('div',null,'checkbox-grid');detailOptions.setAttribute('role','group');detailOptions.setAttribute('aria-labelledby',detailLabel.id);
@@ -514,13 +570,13 @@ async function openStructure({skipGuard=false}={}) {
   bench='strings'; markNav(); $('search').value='';
   selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};$('inspector').hidden=true;renderRecords();
 }
-async function openPresentation() {
+async function openLayout(mode) {
   if(uiBusy||!schema)return;
   if(editor?.kind!=='schema') {
     if(!canLeave())return;
-    await openStructure({skipGuard:true});
+    selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};
   }
-  applySource();editor.tab='form';editor.openField='presentation';bench='strings';
+  applySource();editor.tab='form';editor.openField=mode;
   await renderEditor();
 }
 async function switchBench(next) {
@@ -818,7 +874,7 @@ async function refreshReconciledEditors(paths, previousManifest) {
         editor.data=structuredClone(schema);editor.originalKeys=new Set(schema.fields.map(field=>field.name));
         editor.source=editor.tab==='source'?stringify(schema):null;
         if(fieldName){const index=schema.fields.findIndex(field=>field.name===fieldName);editor.openField=index<0?null:index;if(index<0)$('inspector').hidden=true;}
-        if(!$('inspector').hidden)await renderEditor();else renderFieldList(editor);
+        if(!$('inspector').hidden)await renderEditor();else renderRecords();
       }
     }
   }
@@ -934,10 +990,10 @@ function showCommit({reviewState}={}) {
 
 $('save-structure').onclick=safe(saveEditor);
 $('new').onclick=safe(()=>bench==='strings'?addField():newRecord());
-$('bench-knots').onclick=safe(()=>switchBench('knots'));$('bench-fields').onclick=safe(()=>switchBench('strings'));$('presentation').onclick=safe(openPresentation);
+$('bench-knots').onclick=safe(()=>switchBench('knots'));$('bench-fields').onclick=safe(()=>switchBench('strings'));$('columns').onclick=safe(()=>openLayout('columns'));$('field-order').onclick=safe(()=>openLayout('order'));$('page-fields').onclick=safe(()=>openLayout('pages'));
 $('strings').onchange=safe(async()=>{const next=$('strings').value;if(canLeave()){await operation(()=>selectString(next,{initial:true})).catch(error=>{markNav();throw error;});}else markNav();});
 $('search').oninput=renderRecords;$('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
-function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);}catch(error){showError(error);}return;}dismiss();}
+function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;

@@ -152,7 +152,7 @@ const projectField=name=>{const field=$('project-detail').querySelectorAll('inpu
 const chooseProject=async(name,value)=>{const field=projectField(name);field.value=value;await field.fire('change');};
 const mockTheme=async id=>{for(const file of ['index.html','knot.html','style.css'])fixtureOverrides.set(`fabric/themes/${id}/${file}`,await readFile(new URL(`fabric/themes/index/${file}`,fixtureBase),'utf8'));};
 const clearMockTheme=id=>{for(const file of ['index.html','knot.html','style.css'])fixtureOverrides.delete(`fabric/themes/${id}/${file}`);};
-const record=async label=>{const b=$('records').querySelectorAll('button').find(b=>b.textContent.startsWith(label));assert.ok(b,`Missing row: ${label}`);await b.fire('click');};
+const record=async label=>{const b=$('records').querySelectorAll('button').find(b=>!b.dataset.sortKey&&b.textContent.startsWith(label));assert.ok(b,`Missing row: ${label}`);await b.fire('click');};
 const edit=async(name,value)=>{const n=$($('project-dialog').open?'project-detail':'detail').querySelectorAll('input,textarea,select').find(n=>n.name===name);assert.ok(n,`Missing field: ${name}`);n.value=value;await n.fire('input');};
 const select=async(id,value)=>{$(id).value=value;await $(id).fire('change');};
 const entryOnlyControl=()=>$('detail').querySelectorAll('input').find(node=>node.name==='entryOnly');
@@ -230,20 +230,21 @@ await test('an explicit setup URL opens the guide after the requested workspace 
     assert.equal(result.status,0,`${query}: ${result.stderr || result.stdout}`);
   }
 });
-await test('strings are labelled collections; Knots, Fields and Presentation act within their context',async()=>{
+await test('strings are labelled collections; Knots, Fields and layout actions act within their context',async()=>{
   assert.equal($('bench'),null);
   assert.deepEqual($('strings').children.filter(option=>option.value).map(option=>option.textContent),['Games','Play history']);
   assert.equal($('bench-knots').attributes['aria-pressed'],'true');assert.equal($('connection-label').textContent,'Local');assert.equal($('connection-button').dataset.connected,'false');
   await mode('strings');assert.equal($('strings').value,'games');assert.equal($('bench-fields').attributes['aria-pressed'],'true');
   assert.ok(!$('records').querySelectorAll('button').some(button=>button.textContent==='Presentation'));
-  await $('presentation').fire('click');assert.equal($('inspector-title').textContent,'Presentation');assert.equal($('presentation').attributes['aria-pressed'],'true');
+  assert.equal($('columns').hidden,true);await $('field-order').fire('click');assert.equal($('inspector-title').textContent,'Field order');assert.equal($('field-order').attributes['aria-pressed'],'true');
   assert.equal($('strings').value,'games');await mode('knots');assert.equal($('strings').value,'games');
+  assert.equal($('field-order').hidden,true);await $('columns').fire('click');assert.equal($('inspector-title').textContent,'Columns');assert.equal($('bench-knots').getAttribute('aria-pressed'),'true');assert.equal($('columns').getAttribute('aria-pressed'),'true');await $('close').fire('click');
 });
 await test('closed inspector displays all schema columns; open inspector uses configured fields',async()=>{
   const headers=()=>$('records').querySelectorAll('th').map(x=>x.textContent);
-  assert.deepEqual(headers(),['Title','Categories','Minimum players','Maximum players','Available','Notes']);
+  assert.deepEqual(headers(),['Title','Minimum players','Maximum players','Categories','Available','Notes']);
   await record('Azul');
-  assert.deepEqual(headers(),['Title','Categories','Minimum players','Maximum players']);
+  assert.deepEqual(headers(),['Title','Minimum players','Maximum players','Categories']);
   assert.equal($('inspector').hidden,false);
   await $('close').fire('click');
   assert.equal($('inspector').hidden,true);
@@ -579,17 +580,17 @@ await test('field visibility can be configured through Fields, used in Knots, an
   assert.equal(Object.hasOwn((await knott.schema('games')).fields.find(f=>f.name==='notes'),'visibleWhen'),false);
   await mode('knots');
 });
-await test('Presentation and Fields preserve the same unsaved structure and mode changes guard record edits',async()=>{
+await test('Page fields and Fields preserve the same unsaved structure and Columns guards record edits',async()=>{
   await mode('strings');await record('Title');
   const help=$('detail').querySelector('textarea');help.value='A label chosen for this string.';await help.fire('input');
-  await $('presentation').fire('click');assert.equal($('strings').value,'games');assert.equal($('edit-state').textContent,'Unsaved');
-  const groups=$('detail').querySelectorAll('.checkbox-grid');assert.equal(groups.length,2);
-  assert.deepEqual(groups.map(group=>{assert.equal(group.attributes.role,'group');return $('detail').querySelector(`#${group.attributes['aria-labelledby']}`).textContent;}),['Supporting fields','Page fields']);
+  await $('page-fields').fire('click');assert.equal($('strings').value,'games');assert.equal($('edit-state').textContent,'Unsaved');
+  const groups=$('detail').querySelectorAll('.checkbox-grid');assert.equal(groups.length,1);
+  assert.deepEqual(groups.map(group=>{assert.equal(group.attributes.role,'group');return $('detail').querySelector(`#${group.attributes['aria-labelledby']}`).textContent;}),['Page fields']);
   await mode('strings');assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,false);
   confirmAnswer=false;await mode('knots');assert.equal($('bench-fields').attributes['aria-pressed'],'true');confirmAnswer=true;
   await $('save-structure').fire('click');assert.equal((await knott.schema('games')).fields.find(field=>field.name==='title').description,'A label chosen for this string.');
   await mode('knots');await record('Azul');await edit('notes','Keep this unsaved note');
-  confirmAnswer=false;await $('presentation').fire('click');assert.equal($('bench-knots').attributes['aria-pressed'],'true');assert.equal($('inspector-title').textContent,'Azul');
+  confirmAnswer=false;await $('columns').fire('click');assert.equal($('bench-knots').attributes['aria-pressed'],'true');assert.equal($('inspector-title').textContent,'Azul');
   assert.equal($('detail').querySelectorAll('textarea').find(node=>node.name==='notes').value,'Keep this unsaved note');
   confirmAnswer=true;await click($('inspector-actions'),'Save');await $('close').fire('click');
 });
@@ -696,8 +697,8 @@ await test('invalid Entry only source leaves saved data and corrective input int
   assert.equal(JSON.stringify(knott.changes()),before);assert.match(source.value,/entryOnly: yes/);assert.equal($('inspector').hidden,false);
   source.value=source.value.replace('entryOnly: yes','entryOnly: false');await source.fire('input');await click($('inspector-actions'),'Save');await $('close').fire('click');
 });
-await test('page detail field selection is saved through the existing Presentation view',async()=>{
-  await mode('strings');await $('presentation').fire('click');
+await test('page detail field selection is saved through the String actions Page fields view',async()=>{
+  await mode('strings');await $('page-fields').fire('click');
   const all=$('detail').querySelectorAll('label').find(label=>label.textContent==='Show all fields').querySelector('input');
   all.checked=false;await all.fire('change');
   const detailGroups=$('detail').querySelectorAll('.field'), group=detailGroups.at(-1);
@@ -1069,7 +1070,7 @@ await test('removing the final string leaves a usable New string action',async()
   await select('strings','plays');await $('remove-string').fire('click');assert.equal((await knott.config()).strings.plays,undefined);
   await knott.stageFile((await knott.config()).weaves,'[]\n');
   await $('remove-string').fire('click');assert.deepEqual(Object.keys((await knott.config()).strings),[]);
-  assert.equal($('strings').disabled,true);assert.equal($('bench-knots').disabled,true);assert.equal($('bench-fields').disabled,true);assert.equal($('presentation').disabled,true);assert.equal($('remove-string').disabled,true);
+  assert.equal($('strings').disabled,true);assert.equal($('bench-knots').disabled,true);assert.equal($('bench-fields').disabled,true);assert.equal($('columns').disabled,true);assert.equal($('remove-string').disabled,true);
   assert.ok($('records').textContent.includes('No strings'));assert.ok($('records').querySelectorAll('button').some(button=>button.textContent==='New string'));
 });
 await test('publishing settings save in an empty project without writing an invalid homepage',async()=>{
@@ -1114,4 +1115,48 @@ await test('Configuration opens existing theme source, retains unsaved edits, va
   confirmAnswer=false;await $('project-close').fire('click');assert.equal($('project-dialog').open,true);confirmAnswer=true;
   const edited='// Preserve comments\nexport const settings = {title: "New"};\n';source.value=edited;await source.fire('input');
   await click($('project-actions'),'Save');assert.equal($('project-dialog').open,false);assert.equal(await knott.readFile(path),edited);assert.ok(knott.changes().some(file=>file.path===path));
+});
+
+await test('sorting headings cycle, preserve stored data, and remember each String independently',async()=>{
+  await knott.resetDrafts();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  const original=await knott.get('games'), before=JSON.stringify(knott.changes());
+  const labels=()=>$('records').querySelector('tbody').querySelectorAll('button').map(node=>node.textContent);
+  const heading=key=>$('records').querySelectorAll('.sort-heading').find(node=>node.dataset.sortKey===key);
+  const direction=key=>heading(key).parent.getAttribute('aria-sort');
+  assert.deepEqual(labels(),original.map(item=>item.title));
+  await heading('min_players').fire('click');assert.equal(direction('min_players'),'ascending');assert.deepEqual(labels().slice(0,2),['Wingspan','Cascadia']);
+  await heading('min_players').fire('click');assert.equal(direction('min_players'),'descending');assert.deepEqual(labels().slice(-2),['Wingspan','Cascadia']);
+  await select('strings','plays');assert.equal(direction('date'),'none');await heading('date').fire('click');assert.equal(direction('date'),'ascending');
+  await select('strings','games');assert.equal(direction('min_players'),'descending');
+  await heading('min_players').fire('click');assert.equal(direction('min_players'),'none');assert.deepEqual(labels(),original.map(item=>item.title));
+  assert.deepEqual(await knott.get('games'),original);assert.equal(JSON.stringify(knott.changes()),before);
+  await select('strings','plays');await heading('date').fire('click');await heading('date').fire('click');await select('strings','games');
+});
+await test('Columns previews fixed selection without leaving Knots or modifying website field selection',async()=>{
+  await select('strings','games');const original=await knott.schema('games');
+  const headers=()=>$('records').querySelectorAll('th').map(node=>node.textContent);
+  await $('columns').fire('click');assert.equal($('bench-knots').getAttribute('aria-pressed'),'true');
+  const notes=$('detail').querySelectorAll('label').find(node=>node.textContent==='Notes').querySelector('input');notes.checked=false;await notes.fire('change');
+  assert.ok(!headers().includes('Notes'));assert.deepEqual(await knott.schema('games'),original);
+  await click($('inspector-actions'),'Save');await $('close').fire('click');assert.ok(!headers().includes('Notes'));
+  await record('Azul');assert.ok(!headers().includes('Notes'));await $('close').fire('click');
+  const next=await knott.schema('games');assert.deepEqual(next.presentation.secondary,original.presentation.secondary);assert.deepEqual(next.presentation.detail,original.presentation.detail);
+  assert.ok(Array.isArray(next.presentation.columns));
+  await $('columns').fire('click');const automatic=$('detail').querySelectorAll('label').find(node=>node.textContent==='Automatic columns').querySelector('input');automatic.checked=true;await automatic.fire('change');await click($('inspector-actions'),'Save');await $('close').fire('click');assert.ok(headers().includes('Notes'));
+});
+await test('Order supports keyboard buttons and drag, retains unsaved changes and saves only schema order',async()=>{
+  await select('strings','games');const original=await knott.schema('games'), records=await knott.get('games');
+  await mode('strings');await $('field-order').fire('click');
+  const rows=()=>$('detail').querySelectorAll('.field-order-row');
+  const keyOrder=()=>rows().map(row=>row.dataset.field);
+  assert.deepEqual(keyOrder(),original.fields.map(field=>field.name));
+  const arrow=rows()[3].querySelectorAll('button')[0];await arrow.fire('click');assert.equal(keyOrder()[2],'categories');
+  const dragged=rows().find(row=>row.dataset.field==='notes'), target=rows()[1];await dragged.fire('dragstart',{dataTransfer:{setData(){}}});await target.fire('dragover');await target.fire('drop');assert.equal(keyOrder()[1],'notes');
+  assert.deepEqual(await knott.schema('games'),original);
+  await click($('detail'),'Reset order');assert.deepEqual(keyOrder(),original.fields.map(field=>field.name));
+  await rows()[3].querySelectorAll('button')[0].fire('click');const expected=keyOrder();await click($('inspector-actions'),'Save');
+  assert.deepEqual((await knott.schema('games')).fields.map(field=>field.name),expected);assert.deepEqual(await knott.get('games'),records);
+  await $('close').fire('click');const fieldHeader=$('records').querySelectorAll('.sort-heading').find(node=>node.dataset.sortKey==='name');await fieldHeader.fire('click');
+  await record('Categories');assert.equal($('inspector-title').textContent,'Categories');await $('close').fire('click');
+  await mode('knots');await record('Azul');const form=$('detail').querySelector('form');assert.ok(form.querySelectorAll('input,textarea,select').findIndex(node=>node.name==='categories')<form.querySelectorAll('input,textarea,select').findIndex(node=>node.name==='max_players'));await $('close').fire('click');
 });

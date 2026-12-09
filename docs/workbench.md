@@ -1,12 +1,12 @@
 # Workbench
 
-**Knott 04.5 · 0.6.0-rc.5**
+**Knott 04.8 · 0.6.0-rc.5**
 
-Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. The contextual **Presentation** button controls the selected string's display.
+Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. In Knots, **Columns** controls the Workbench layout. In Fields, **Order** arranges the schema fields. **String actions → Page fields** controls standard website detail pages.
 
 **Workbench** and **Loom** are separate views selected in the header, with visible labels and distinct icons. Workbench uses the data-table symbol; Loom uses connected nodes. The String selector stays within Workbench. Switching views preserves search, list/table selection, the open editor and unfinished form values. The Loom has its own configuration and preview; see [Loom](loom.md).
 
-Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Presentation uses a separate sliders icon. Question icons open hints.
+Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Columns uses a separate sliders icon; Order uses a list icon. Question icons open hints.
 
 ## Knots and fields
 
@@ -31,7 +31,15 @@ The Fields table labels its columns **Field**, **Type** and **Key**. Field is th
 
 Images store paths; add files to `fabric/media/` through Git. URL fields also accept `mailto:`. Markdown escapes raw HTML.
 
-**Presentation** sets the primary label, supporting columns and page fields. Details show all declared fields by default, with the primary label as heading. Checkbox choices use two columns when space permits. Edit `presentation.detail` in schema source for explicit ordering.
+### Sorting, columns and field order (04.8)
+
+Click any column heading in the Knots or Fields table to sort ascending, descending, then return to stored order. A pair of faint arrows indicates an unsorted heading; a single arrow shows the active direction. Tab to the header button and press Enter or Space for keyboard sorting. Sorts are remembered per project, String and view in this browser; they do not stage drafts or rearrange stored knots. Knots List view uses the same visible-column sort as Table; return to Table to change it. A hidden sort column is inactive until visible again. Text, lists and resolved reference/relation labels use natural, case-insensitive ordering, dates are chronological, numbers numerical, and booleans No before Yes. Empty values are last in both directions; ties retain their original order.
+
+**Columns** stays in Knots and previews the table. The primary label stays first and remains the shared knot label. Automatic columns retain the previous full-width/compact inspector behaviour, using the existing supporting fields when a knot is open. Turn off Automatic columns (or change any column checkbox) for an explicit selection that stays consistent when the inspector opens or closes. Save stages a schema draft. The optional `presentation.columns` array selects Workbench-only supporting columns; omit it to restore automatic layout. An empty array shows only the primary label. This setting does not change `presentation.secondary` (used by Fabric summaries) or `presentation.detail` (page fields).
+
+**Order** appears in Fields. Drag a field row to another position or use the labelled up/down buttons. Reset order restores the order when the panel was opened. Save stages the reordered `fields` array without renaming keys or changing knot values. It applies to all knot forms, Workbench table columns after the primary label, and standard page details and Input forms that use schema order. Explicit page or Input field ordering remains authoritative. Clear an active Fields table sort to inspect the stored order there.
+
+**String actions → Page fields** opens website detail selection without changing the active bench. Standard detail pages show eligible declared fields by default, with the primary label as heading. Choose fields to restrict that display; edit `presentation.detail` in schema source for explicit ordering. Checkbox choices use two columns when space permits. Custom themes may define their own layout.
 
 Structure changes must remain valid for existing records. Removing a field keeps its stored values. Referenced records cannot be deleted until their references change.
 
@@ -43,7 +51,7 @@ For a Games collection, set Base game visibility to **Expansion → is → Yes**
 
 Visibility updates immediately in the record form as values change. Hidden controls are disabled and omitted from keyboard navigation. Hiding a field preserves stored values and unsaved edits; it does not clear the YAML. A required field is required only when visible, but any retained value must still be valid (including references). Schema saving also checks existing knots against the rule. Conditions cannot reference the field itself, missing fields, page values, or form a circular dependency. They evaluate the actual record values, even if a controlling field is itself hidden.
 
-Visibility is an editing convenience, not an access control: table columns, Source, API data and generated pages are unaffected. To exclude a field from page presentation, use Presentation or your theme. Input Form weaves respect the same visibility rules; explicitly configured compact Input controls continue to target their selected field.
+Visibility is an editing and standard detail-presentation convenience, not an access control: table columns, Source and API data are unaffected. Standard Fabric details respect visibility; to explicitly select page fields use String actions → Page fields or your theme. Input Form weaves respect the same visibility rules; explicitly configured compact Input controls continue to target their selected field.
 
 ## Play history
 
@@ -124,7 +132,7 @@ Standard Fabric knot details omit empty values and fields whose visibility rules
 
 ## Relation fields (04.7)
 
-A Relation is a computed inverse of a Reference, not a stored list. In Fields, add a field with type `relation`. Choose the source String, then its reference field pointing to this String. Choose a display field and ordering; optionally add conditions on the source knots. Set Visibility rules on the current knot independently, as for any field. By default the website omits empty relations. Enable per-knot website visibility to offer a checkbox in the knot form, initially on; switching it off hides the rendered list but retains the connection. The related titles in the editor are read-only. To change membership edit the incoming knots' references. Relation lists appear in the standard page renderer (including entry-only related knots, which are shown as text). If Presentation uses an explicit list of Page fields, include your Relation there. Do not enter a relation value in YAML. Relations cannot be primary labels, condition operands or writable Input fields. The optional `relationVisibility` mapping is presentation metadata, not relation membership.
+A Relation is a computed inverse of a Reference, not a stored list. In Fields, add a field with type `relation`. Choose the source String, then its reference field pointing to this String. Choose a display field and ordering; optionally add conditions on the source knots. Set Visibility rules on the current knot independently, as for any field. By default the website omits empty relations. Enable per-knot website visibility to offer a checkbox in the knot form, initially on; switching it off hides the rendered list but retains the connection. The related titles in the editor are read-only. To change membership edit the incoming knots' references. Relation lists appear in the standard page renderer (including entry-only related knots, which are shown as text). If Page fields uses an explicit list, include your Relation there. Do not enter a relation value in YAML. Relations cannot be primary labels, condition operands or writable Input fields. The optional `relationVisibility` mapping is presentation metadata, not relation membership.
 
 For expansions in the same String, make `base_game` an ordinary Reference to Games, with visibility `Expansion is Yes`. Add an `expansions` Relation, source Games, reference `base_game`, display Title, condition `Expansion is Yes`, visibility `Expansion is not Yes`, and hide when empty. Enable per-knot website visibility if wanted. Entry-only expansion knots still participate. No Weave or template placement is needed with a compatible renderer. Remove a previously placed duplicate expansion-list weave if desired.
 

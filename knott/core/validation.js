@@ -45,7 +45,7 @@ export function assertSchema(schema) {
   assertVisibility(schema);
   if (schema.presentation !== undefined) {
     if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
-    const { primary, secondary, detail } = schema.presentation;
+    const { primary, secondary, detail, columns } = schema.presentation;
     if (schema.fields.some(f=>f.type==='relation' && f.name===primary)) throw new Error('A computed relation cannot be the primary label.');
     if (primary !== undefined && (typeof primary !== 'string' || (primary !== 'id' && !seen.has(primary)))) throw new Error('The primary display field must be an existing field key or id.');
     if (secondary !== undefined) {
@@ -54,6 +54,15 @@ export function assertSchema(schema) {
       for (const key of secondary) {
         if (typeof key !== 'string' || (key !== 'id' && !seen.has(key))) throw new Error('Every secondary display field must be an existing field key or id.');
         if (displayed.has(key)) throw new Error(`Duplicate secondary display field: ${key}.`);
+        displayed.add(key);
+      }
+    }
+    if (columns !== undefined) {
+      if (!Array.isArray(columns)) throw new Error('Workbench columns must be a list of field keys.');
+      const displayed = new Set();
+      for (const key of columns) {
+        if (typeof key !== 'string' || (key !== 'id' && !seen.has(key))) throw new Error('Every Workbench column must be an existing field key or id.');
+        if (displayed.has(key)) throw new Error(`Duplicate Workbench column: ${key}.`);
         displayed.add(key);
       }
     }

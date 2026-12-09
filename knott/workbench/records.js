@@ -1,6 +1,34 @@
-import { el, button } from './dom.js';
+import { el, button, icon } from './dom.js';
 
-function tableFrame(label, title, columns, className) {
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+export function nextSort(current, key) {
+  return current?.key !== key ? {key, direction:'ascending'} : current.direction === 'ascending' ? {key, direction:'descending'} : null;
+}
+export function sortItems(items, sort, valueOf) {
+  if (!sort || !['ascending','descending'].includes(sort.direction)) return items;
+  const direction = sort.direction === 'ascending' ? 1 : -1;
+  const empty = value => value == null || (typeof value==='string' && !value.trim()) || (Array.isArray(value) && !value.length);
+  return [...items].sort((a,b) => {
+    const x=valueOf(a,sort.key), y=valueOf(b,sort.key);
+    if (empty(x) || empty(y)) return Number(empty(x))-Number(empty(y));
+    return direction * ((typeof x === 'number' && typeof y === 'number') || (typeof x === 'boolean' && typeof y === 'boolean') ? Number(x)-Number(y) : collator.compare(String(x),String(y)));
+  });
+}
+export function recordColumns(schema, fullDetails) {
+  const primary = schema.presentation?.primary || schema.fields.find(field=>field.type!=='relation')?.name || 'id';
+  const configured = schema.presentation?.columns ?? schema.presentation?.secondary ?? [];
+  const chosen = Array.isArray(schema.presentation?.columns) ? configured : fullDetails ? [...configured, ...schema.fields.map(field=>field.name)] : configured;
+  return [...new Set([primary,...schema.fields.map(field=>field.name).filter(name=>chosen.includes(name)),...chosen.filter(name=>name==='id')])];
+}
+export function recordSortValue(schema, record, name, fieldValue) {
+  const field=schema.fields.find(item=>item.name===name);
+  if (field?.type==='relation') { const label=fieldValue(record,name);return label==='—'?null:label; }
+  const raw=record[name];
+  if (raw==null || (typeof raw==='string' && !raw.trim()) || (Array.isArray(raw)&&!raw.length)) return null;
+  if (field?.type==='reference' || field?.type==='list') return fieldValue(record,name);
+  return raw;
+}
+function tableFrame(label, title, columns, className, sort, onSort) {
   const wrapper = el('div', null, 'table-wrap');
   wrapper.tabIndex = 0;
   wrapper.setAttribute('role', 'region');
@@ -12,8 +40,20 @@ function tableFrame(label, title, columns, className) {
   table.setAttribute('aria-label', title);
   const head = el('thead');
   const row = el('tr');
-  for (const label of columns) {
-    const cell = el('th', label);
+  for (const {key,label} of columns) {
+    const cell = el('th');
+    if (onSort) {
+      const active=sort?.key===key ? sort.direction : 'none';
+      cell.setAttribute('aria-sort',active);
+      const next=nextSort(sort,key);
+      const control=button('',()=>onSort(key),'sort-heading');
+      control.dataset.sortKey=key;
+      control.setAttribute('aria-label',`${label}: ${next ? 'sort '+next.direction : 'restore original order'}`);
+      control.title=`${label}: ${next ? 'sort '+next.direction : 'restore original order'}`;
+      const glyph=el('span',null,'sort-glyph');glyph.setAttribute('aria-hidden','true');
+      if(active==='none')glyph.append(icon('arrow-up'),icon('arrow-down'));else glyph.append(icon(active==='ascending'?'arrow-up':'arrow-down'));
+      control.append(el('span',label,'sort-label'),glyph);cell.append(control);
+    } else cell.textContent=label;
     cell.scope = 'col';
     cell.title = label;
     row.append(cell);
@@ -123,19 +163,16 @@ export function observeTableValues(root) {
 
 /** Render supplied records; the Workbench owns filtering, selection and editing. */
 export function recordView({
-  schema, records, selected, view, fullDetails, label, fieldValue, onOpen
+  schema, records, selected, view, fullDetails, label, fieldValue, onOpen, sort, onSort
 }) {
-  const primary = schema.presentation?.primary || schema.fields[0]?.name || 'id';
-  const configured = schema.presentation?.secondary || [];
-  const columns = [...new Set([
-    primary,
-    ...configured,
-    ...(fullDetails ? schema.fields.map(field => field.name) : [])
-  ])];
+  const columns = recordColumns(schema,fullDetails);
+  const primary = columns[0];
+  const activeSort=sort && columns.includes(sort.key)?sort:null;
+  records=sortItems(records,activeSort,(record,key)=>recordSortValue(schema,record,key,fieldValue));
   const labelOf = name => schema.fields.find(field => field.name === name)?.label || name;
 
   if (view === 'table') {
-    const { wrapper, body } = tableFrame(`${label} table`, 'Knots', columns.map(labelOf), 'data-table');
+    const { wrapper, body } = tableFrame(`${label} table`, 'Knots', columns.map(key=>({key,label:labelOf(key)})), 'data-table', activeSort, onSort);
     for (const knot of records) {
       const row = el('tr');
       const recordLabel = fieldValue(knot, primary);
@@ -184,9 +221,10 @@ export function recordView({
 }
 
 /** The Fields table uses the same accessible frame as the Knots table. */
-export function fieldsTable({ fields, query, label, selected, onOpen }) {
-  const { wrapper, body } = tableFrame(`${label} fields table`, 'Fields', ['Field', 'Type', 'Key'], 'data-table fields-table');
-  fields.forEach((field, index) => {
+export function fieldsTable({ fields, query, label, selected, onOpen, sort, onSort }) {
+  const { wrapper, body } = tableFrame(`${label} fields table`, 'Fields', [{key:'label',label:'Field'},{key:'type',label:'Type'},{key:'name',label:'Key'}], 'data-table fields-table',sort,onSort);
+  const indexed=fields.map((field,index)=>({field,index}));
+  sortItems(indexed,sort,({field},key)=>key==='label'?field.label||field.name:field[key]).forEach(({field,index}) => {
     if (!`${field.label || ''} ${field.name} ${field.type}`.toLowerCase().includes(query)) return;
     const label = field.label || field.name;
     const row = el('tr');
