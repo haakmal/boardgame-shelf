@@ -8,6 +8,14 @@ presentation:
     - complexity
     - expansion
     - play_time
+  columns:
+    - min_players
+    - max_players
+    - categories
+    - play_time
+    - complexity
+    - available
+    - notes
 fields:
   - name: title
     label: Title
