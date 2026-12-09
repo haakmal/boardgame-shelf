@@ -26,3 +26,10 @@ strings:
     label: Play history
     schema: data/schemas/plays.yaml
     data: data/strings/plays.yaml
+workbench:
+  authentication:
+    enabled: true
+    username: hakmal
+    salt: 26c7cfaaff4a3dc6c4876794f076946d
+    passwordHash: d2cf92ed0bfbbd4762a0e7260a9c5084eba352f976a57333854162a8b1f5c8bc
+    iterations: 600000
