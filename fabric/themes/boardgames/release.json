@@ -1,10 +1,10 @@
 {
   "name": "boardgames",
-  "version": "01.9",
+  "version": "01.9.1",
   "date": "2026-12-10",
   "requiresKnott": "0.6.0-rc.5",
-  "requiresKnottRelease": "04.10.2",
-  "archive": "knott-boardgames-01.9-theme-performance-update.tar",
+  "requiresKnottRelease": "04.11",
+  "archive": "knott-boardgames-01.9.1-compiled-data-update.tar",
   "walkthrough": "docs/WALKTHROUGH.md",
   "changelog": "docs/CHANGELOG.md"
 }

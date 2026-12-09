@@ -1,3 +1,7 @@
+# Boardgames 01.9.1 — Compiled-data compatibility
+
+- Load Knott 04.11 and its current weave runtime. Published pages can use the publisher’s compiled data; source previews and browser drafts continue to use YAML as needed. No layout, stylesheet, settings, homepage or record changes.
+
 # Boardgames 01.9 — Theme performance
 
 - Import the 04.10 cache-enabled Knott client using its current asset URL.
