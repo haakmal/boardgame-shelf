@@ -13,6 +13,9 @@ fields:
     label: Title
     type: text
     required: true
+  - name: image
+    label: Cover
+    type: image
   - name: min_players
     label: Minimum players
     type: number
@@ -24,16 +27,20 @@ fields:
   - name: categories
     label: Categories
     type: list
+  - name: play_time
+    label: Playing time (min)
+    type: number
+    description: In minutes
+  - name: complexity
+    label: Complexity
+    type: number
+    max: 5
+    min: 1
+    integer: false
   - name: available
     label: Available
     type: boolean
     default: true
-  - name: notes
-    label: Notes
-    type: textarea
-  - name: image
-    label: Cover
-    type: image
   - name: expansion
     label: Is expansion?
     type: boolean
@@ -50,16 +57,6 @@ fields:
       - field: expansion
         operator: eq
         value: true
-  - name: play_time
-    label: Playing time (min)
-    type: number
-    description: In minutes
-  - name: complexity
-    label: Complexity
-    type: number
-    max: 5
-    min: 1
-    integer: false
   - name: expansions
     label: Expansions
     type: relation
@@ -74,3 +71,6 @@ fields:
       - field: expansion
         operator: neq
         value: true
+  - name: notes
+    label: Notes
+    type: textarea
