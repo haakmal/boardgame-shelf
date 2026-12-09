@@ -111,3 +111,22 @@ test('stylesheet replacement keeps the original active until load, and preserves
  next.cloneNode=makeReplacement;const failed=refreshStylesheet(next,nextURL+'-bad',doc);const rejected=assert.rejects(failed,/could not be loaded/);
  const bad=doc.head.children.at(-1);await bad.fire('error');await rejected;assert.equal(doc.head.children.includes(next),true);assert.equal(doc.head.children.includes(bad),false);
 });
+
+test('stylesheet refresh and application import overlap; previous stylesheet remains until refresh completes', async () => {
+  const {doc,stylesheet,moduleURL}=fixture();
+  let releaseStyle, imported=false;
+  const gate=new Promise(resolve=>{releaseStyle=resolve;});
+  const pending=bootBoardgames({document:doc,moduleURL,fetcher:async()=>response('01.9'),
+    loadStyle:async(link,href)=>{await gate;link.setAttribute('href',href);},loadModule:async()=>{imported=true;}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(imported,true);assert.match(stylesheet.getAttribute('href'),/01\.2/);
+  releaseStyle();assert.equal((await pending).ok,true);assert.match(stylesheet.getAttribute('href'),/01\.9/);
+});
+
+test('a failed stylesheet refresh keeps the existing stylesheet and does not suppress the imported app', async () => {
+  const {doc,stylesheet,moduleURL,hooks}=fixture();let imported=0;
+  const result=await bootBoardgames({document:doc,moduleURL,fetcher:async()=>response('01.9'),
+    loadStyle:async()=>{throw new Error('Style unavailable');},loadModule:async()=>{imported++;}});
+  assert.equal(result.ok,true);assert.equal(imported,1);assert.match(result.styleError.message,/Style unavailable/);
+  assert.match(stylesheet.getAttribute('href'),/01\.2/);assert.equal(hooks.status.textContent,'');
+});

@@ -50,17 +50,20 @@ export async function bootBoardgames({
     }
     const version = `boardgames-${release.version}`;
     const stylesheet = doc.querySelector('#theme-style');
-    let styleURL;
+    let styleURL, styleTask = Promise.resolve(null);
     if (stylesheet) {
       // Keep an authored stylesheet path and any unrelated query parameters.
       styleURL = new URL(stylesheet.getAttribute('href') || 'style.css', doc.baseURI || base.href);
       styleURL.searchParams.set('v', version);
-      await loadStyle(stylesheet, styleURL.href, doc);
+      styleTask = Promise.resolve().then(() => loadStyle(stylesheet, styleURL.href, doc)).then(() => null, error => error);
     }
     const appURL = new URL('app.js', theme);
     appURL.searchParams.set('v', version);
-    await loadModule(appURL.href);
-    return {ok: true, version, appURL: appURL.href, styleURL: styleURL?.href};
+    // Import and initialise while the replacement stylesheet downloads. The
+    // existing render-blocking stylesheet stays in place until the swap succeeds.
+    const [, styleError] = await Promise.all([loadModule(appURL.href), styleTask]);
+    if (styleError) console.warn('Boardgames: keeping the initial stylesheet.', styleError);
+    return {ok: true, version, appURL: appURL.href, styleURL: styleURL?.href, ...(styleError ? {styleError} : {})};
   } catch (error) {
     const status = doc.querySelector('[data-bg-status]');
     if (status) {

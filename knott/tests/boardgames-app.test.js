@@ -538,3 +538,78 @@ test('Played keeps the isolated draft and shows Push failure if the opt-in desti
   await button(hooks.played,'Played').fire('click');await until(()=>button(hooks.played,'Push')?.hidden===false);
   await button(hooks.played,'Push').fire('click');assert.match(hooks.played.textContent,/Failed: No access key/);assert.equal(client.changes().length,1);
 });
+
+// Gate optional network reads instead of relying on arbitrary wall-clock delays.
+// This proves that an actual 77-card controller render no longer waits on either.
+test('77-game shelf is usable before picker or Played configuration finishes; picker does not wait for Played schema', async t => {
+  const state = await project(), {doc, hooks} = boardgameDocument();
+  const catalogue = [...games, ...Array.from({length:72}, (_, i) => ({id:`game-${i}`,title:`Game ${i}`,min_players:1,max_players:4,categories:['Strategy'],available:true}))];
+  state.files.set('data/strings/games.yaml', stringify(catalogue));
+  let releaseWeaves, releaseSchema;
+  const savedGate = new Promise(resolve => { releaseWeaves = resolve; });
+  const schemaGate = new Promise(resolve => { releaseSchema = resolve; });
+  const calls = [];
+  const client = {...state.client,
+    readFile: async (...args) => { if (args[0] === 'fabric/weaves/saved.yaml') { calls.push('weaves'); await savedGate; } return state.client.readFile(...args); },
+    schema: async name => { if (name === 'plays') { calls.push('plays schema'); await schemaGate; } return state.client.schema(name); }
+  };
+  const mounted = mountBoardgames({document:doc, location:{href:base.href}, base, client, options, storage:state.storage});
+  t.after(async () => { releaseWeaves(); releaseSchema(); (await mounted)(); });
+  await until(() => !hooks.catalog.hidden);
+  assert.equal(shelfNames(hooks).length, 77); assert.equal(hooks.pick.disabled, true);
+  assert.match(hooks['picker-status'].textContent, /Loading picker/);
+  assert.ok(calls.includes('weaves') && calls.includes('plays schema'), 'Optional reads already started');
+  const firstShelf = hooks.collection.children[0];
+  await logButton(hooks,'Azul').fire('click');
+  assert.match(hooks.played.textContent, /Loading Played/); assert.equal(hooks.played.querySelector('form'),null);
+  releaseWeaves();
+  await until(() => !hooks.pick.disabled);
+  assert.equal(hooks.collection.children[0], firstShelf, 'Picker readiness must not recreate the shelf');
+  assert.match(hooks.played.textContent, /Loading Played/);
+  releaseSchema(); await mounted;
+  await until(() => button(hooks.played,'Played')?.disabled === false);
+  assert.equal(hooks.collection.children[0],firstShelf, 'Played readiness must not recreate covers');
+  assert.deepEqual(JSON.parse(hooks.played.querySelector('[data-knott-weave]').dataset.knottContext),{gameId:'azul'});
+  assert.equal(state.client.changes().length,0);
+});
+
+test('weave-only updates retain existing cards and search filters; failed optional reads keep catalogue visible', async t => {
+  const state = await mount(t), {hooks, client} = state;
+  await change(hooks,'search','Azul');
+  const shelf = hooks.collection.children[0], card = shelf.children[0];
+  const updated = structuredClone(weaves); updated[0].buttonLabel = 'Pick anew';
+  await client.stageFile('fabric/weaves/saved.yaml', stringify(updated));
+  await until(() => hooks.pick.textContent === 'Pick anew');
+  assert.equal(hooks.collection.children[0],shelf); assert.equal(hooks.collection.children[0].children[0],card);
+  assert.equal(hooks.search.value,'Azul');
+  const failed = await mount(t,{prepare:({files})=>files.set('fabric/weaves/saved.yaml','not a list')});
+  assert.equal(failed.hooks.catalog.hidden,false); assert.equal(failed.hooks.pick.disabled,true);
+  assert.match(failed.hooks['picker-status'].textContent,/Saved weaves/);
+  await logButton(failed.hooks,'Azul').fire('click'); await until(()=>failed.hooks.played.textContent.includes('Set up Played'));
+  assert.equal(failed.hooks.played.querySelector('form'),null);
+});
+
+test('newer weave configuration wins an older progressive refresh', async t => {
+  const state=await project(), {doc,hooks}=boardgameDocument();
+  let releaseOld, captured=false;
+  const gate=new Promise(resolve=>{releaseOld=resolve;});
+  const client={...state.client,readFile:async(...args)=>{
+    const value=await state.client.readFile(...args);
+    if(args[0]==='fabric/weaves/saved.yaml' && !captured){captured=true;await gate;}
+    return value;
+  }};
+  const mounted=mountBoardgames({document:doc,location:{href:base.href},base,client,options,storage:state.storage});
+  t.after(async()=>{releaseOld();(await mounted)();});
+  await until(()=>!hooks.catalog.hidden && captured);
+  const updated=structuredClone(weaves);updated[0].buttonLabel='New configuration';
+  await state.client.stageFile('fabric/weaves/saved.yaml',stringify(updated));
+  await until(()=>hooks.pick.textContent==='New configuration');
+  releaseOld();await mounted;
+  assert.equal(hooks.pick.textContent,'New configuration');
+  assert.equal(hooks.catalog.hidden,false);
+});
+
+test('detail cover uses eager loading while shelf covers remain lazy', async t => {
+  const {hooks}=await mount(t,{page:'detail',path:'fabric/themes/boardgames/knot.html?game=azul'});
+  const image=hooks.cover.querySelector('img');assert.equal(image.loading,'eager');assert.equal(image.decoding,'async');
+});

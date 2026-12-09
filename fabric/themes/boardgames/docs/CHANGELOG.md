@@ -1,3 +1,12 @@
+# Boardgames 01.9 — Theme performance
+
+- Import the 04.10 cache-enabled Knott client using its current asset URL.
+- Start release-specific CSS and JavaScript together; keep the initial stylesheet until a replacement loads, and keep the app usable if replacement CSS fails. Retain the stable loader and uncached release check for existing authored homepages.
+- Start Games, Play history, needed schemas and saved weave reads concurrently. Render the complete catalogue after essential records and statistics arrive, without waiting for the picker or Played. Validate and enable those controls independently; show a pending state rather than an incorrect setup error.
+- Update picker readiness without rebuilding cards or table rows. Preserve the catalogue DOM when its data snapshot is unchanged, including weave-only edits. Keep latest-refresh guards and preserve completed Played input state on history refresh.
+- Parallelise detail reference and inverse-relation reads, reuse loaded self-reference records, reuse date formatting, and load the single detail cover eagerly while keeping shelf covers lazy and decoded asynchronously.
+- Preserve theme appearance, settings, source/clean routes, data, schemas, saved weaves, drafts, Direct Push and homepage. No migration or core-file replacement.
+
 # Boardgames 01.8 — Interface refinement
 
 - Icon-only Workbench wrench, with accessible name and tooltip.

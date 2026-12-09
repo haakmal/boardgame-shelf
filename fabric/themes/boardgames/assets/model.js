@@ -1,7 +1,7 @@
 /** Board-game presentation rules. All persistent writes remain Knott weaves. */
 import {assertField} from '../../../../knott/core/validation.js';
 import {knotHref} from '../../../../knott/core/routes.js';
-import {resolveFields} from './fields.js?v=boardgames-01.8';
+import {resolveFields} from './fields.js?v=boardgames-01.9';
 
 const dateField = {label: 'Play date', type: 'date', required: true};
 const folded = value => String(value).trim().toLocaleLowerCase();

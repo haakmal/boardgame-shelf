@@ -1,19 +1,20 @@
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.9';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.10';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
 import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.9';
-import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.8';
-import {resolveFields} from './fields.js?v=boardgames-01.8';
-import {settings} from '../settings.js?v=boardgames-01.8';
-import {icon} from './icons.js?v=boardgames-01.8';
-import {prepareLayout} from './layout.js?v=boardgames-01.8';
-import {mountAppearance} from './appearance.js?v=boardgames-01.8';
+import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.9';
+import {resolveFields} from './fields.js?v=boardgames-01.9';
+import {settings} from '../settings.js?v=boardgames-01.9';
+import {icon} from './icons.js?v=boardgames-01.9';
+import {prepareLayout} from './layout.js?v=boardgames-01.9';
+import {mountAppearance} from './appearance.js?v=boardgames-01.9';
 
 const siteRoot = new URL('../../../../', import.meta.url);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-const dateLabel = value => value ? new Intl.DateTimeFormat('en', {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(`${value}T00:00:00Z`)) : 'Not yet';
+const dates = new Intl.DateTimeFormat('en', {dateStyle: 'medium', timeZone: 'UTC'});
+const dateLabel = value => value ? dates.format(new Date(`${value}T00:00:00Z`)) : 'Not yet';
 
 function checkPlayedWeave(config, schema, source, fields) {
   if (config.type !== 'form') throw new Error('Played: choose Type → Input in Loom.');
@@ -69,6 +70,8 @@ export async function mountBoardgames({
   let alive = true, loading = 0, inputTicket = 0, inputKey = null;
   let disposeInput = () => {}, disposeExtras = () => {}, extrasStarted = false;
   let manifest, games = [], stats = new Map(), schema, picker, played, pickerError = '', playedError = '', chosen = null, choiceTrigger = null;
+  let pickerPending = !!options.weaves?.picker, playedPending = !!options.weaves?.played;
+  let catalogSnapshot = null, pendingPlayedFocus = null;
   let view = 'shelf';
   const preferenceKey = `knott:boardgames:view:${base.href}`;
   try { storage ??= globalThis.localStorage; if (storage?.getItem(preferenceKey) === 'table') view = 'table'; } catch {}
@@ -100,7 +103,7 @@ export async function mountBoardgames({
     const url = resolveContentURL(game[fields.games.image], {basePath, image: true});
     if (url) {
       const image = make('img');
-      image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
+      image.alt = ''; image.loading = page === 'detail' ? 'eager' : 'lazy'; image.decoding = 'async';
       image.referrerPolicy = 'no-referrer';
       // Keep a real layout box for native lazy loading; the name stays visible
       // until the cover has loaded, and returns if the image fails.
@@ -140,11 +143,15 @@ export async function mountBoardgames({
   }
   async function bindPlayed(game) {
     const host = $('played'); if (!host) return;
-    const id = options.weaves?.played || '', key = JSON.stringify([game.id, id, played, playedError]);
+    const id = options.weaves?.played || '', key = JSON.stringify([game.id, id, played, playedError, playedPending]);
     if (key === inputKey) return; // Preserve the Input's completed state on history refresh.
     inputKey = key;
     const ticket = ++inputTicket;
     disposeInput(); disposeInput = () => {};
+    if (playedPending) {
+      const message = make('p', 'Loading Played…', 'knott-weave-status'); message.setAttribute('role', 'status');
+      host.replaceChildren(message); return;
+    }
     if (!played) {
       setupLink(host, 'Set up Played');
       if (playedError) { const message = make('p', playedError, 'knott-weave-status'); message.setAttribute('role', 'status'); host.prepend(message); }
@@ -163,7 +170,7 @@ export async function mountBoardgames({
   }
   function clearChoice({restoreFocus = false} = {}) {
     const trigger = choiceTrigger;
-    choiceTrigger = null;
+    choiceTrigger = null; pendingPlayedFocus = null;
     chosen = null; inputKey = null; inputTicket++;
     disposeInput(); disposeInput = () => {};
     if ($('selection')) $('selection').hidden = true;
@@ -180,7 +187,10 @@ export async function mountBoardgames({
     const link = $('selected-link'), href = hrefFor(game);
     link.hidden = !href; if (href) link.href = href;
     await bindPlayed(game);
-    if (focus && chosen?.id === game.id) $('played')?.querySelector('button, a')?.focus();
+    if (focus && chosen?.id === game.id) {
+      if (playedPending) pendingPlayedFocus = {id: game.id, trigger};
+      else $('played')?.querySelector('button, a')?.focus();
+    }
   }
   function chooseButton(game) {
     const button = make('button', undefined, 'bg-button bg-button-quiet bg-log-play');
@@ -243,18 +253,24 @@ export async function mountBoardgames({
     root.replaceChildren(records.length ? (view === 'table' ? renderTable(records) : renderShelf(records)) : make('p', 'No games match these filters.', 'bg-empty'));
     $('summary').textContent = `${records.length} of ${plural(games.length, 'game')}`;
     for (const button of doc.querySelectorAll('[data-bg-view]')) button.setAttribute('aria-pressed', String(button.dataset.bgView === view));
-    const eligible = candidates();
     if (layout.count) {
       const current = filters(), active = [current.players, current.category, current.neglected].filter(Boolean).length;
       layout.count.textContent = String(active); layout.count.hidden = !active;
       layout.summary?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
     }
+    renderPicker(records);
+  }
+  function renderPicker(records = visibleGames()) {
+    const eligible = picker ? select(records, picker) : [];
     $('pick').disabled = !eligible.length;
     $('picker-status').setAttribute('class', `bg-note bg-picker-status${picker && eligible.length ? ' bg-sr-only' : ''}`);
     if (picker) {
       const icon = $('pick').querySelector('svg');
-      $('pick').replaceChildren(...(icon ? [icon] : []), make('span', picker.buttonLabel || 'Pick a game'));
+      const label = picker.buttonLabel || 'Pick a game';
+      if ($('pick').textContent !== label) $('pick').replaceChildren(...(icon ? [icon] : []), make('span', label));
       $('picker-status').textContent = eligible.length ? `${plural(eligible.length, 'eligible game')}` : 'No eligible games. Adjust the filters or the picker’s conditions.';
+    } else if (pickerPending) {
+      $('picker-status').textContent = 'Loading picker…';
     } else {
       const message = make('span', `${pickerError || 'Choose a saved Randomiser in the theme settings.'} `);
       const link = make('a', 'Set up picker'); link.href = guideURL;
@@ -264,15 +280,21 @@ export async function mountBoardgames({
   async function renderDetail(game, ticket) {
     const detailSchema = {...schema, presentation: {...schema.presentation, detail: schema.presentation?.detail?.filter(key => key !== fields.games.image) || schema.fields.map(field => field.name).filter(key => ![schema.presentation?.primary || fields.games.title, fields.games.image].includes(key))}};
     const referenceFields = {}, related = new Map();
-    for (const field of schema.fields.filter(field => field.type === 'reference')) {
-      if (!related.has(field.string)) related.set(field.string, Promise.all([client.get(field.string), client.schema(field.string)]));
-      const [records, structure] = await related.get(field.string);
-      const labelKey = field.display || structure.presentation?.primary || structure.fields[0]?.name || 'id';
-      referenceFields[field.name] = Object.fromEntries(records.map(record => [record.id, {
-        label: String(record[labelKey] ?? record.id), href: knotHref(manifest, field.string, record, {basePath})
-      }]));
+    const refFields = schema.fields.filter(field => field.type === 'reference');
+    for (const field of refFields) {
+      if (!related.has(field.string)) related.set(field.string, field.string === options.games
+        ? Promise.resolve([games, schema]) : Promise.all([client.get(field.string), client.schema(field.string)]));
     }
-    const relations = await resolveRelations(client, options.games, schema, {basePath, config: manifest, records: games});
+    const [relations] = await Promise.all([
+      resolveRelations(client, options.games, schema, {basePath, config: manifest, records: games}),
+      Promise.all(refFields.map(async field => {
+        const [records, structure] = await related.get(field.string);
+        const labelKey = field.display || structure.presentation?.primary || structure.fields[0]?.name || 'id';
+        referenceFields[field.name] = Object.fromEntries(records.map(record => [record.id, {
+          label: String(record[labelKey] ?? record.id), href: knotHref(manifest, field.string, record, {basePath})
+        }]));
+      }))
+    ]);
     const content = renderKnotDetails(detailSchema, game, {basePath, referenceFields, relations});
     if (!alive || ticket !== loading) return;
     $('title').textContent = titleOf(game);
@@ -300,30 +322,17 @@ export async function mountBoardgames({
     try {
       const config = await client.config();
       if (!config.strings?.[options.games] || !config.strings?.[options.plays]) throw new Error('Check the Games and Play history String keys in settings.js.');
-      const [nextGames, plays, nextSchema] = await Promise.all([client.get(options.games), client.get(options.plays), client.schema(options.games)]);
+      // Start independent reads together. Attach rejection handlers immediately:
+      // supplementary failures must never hide an otherwise usable shelf.
+      const settled = promise => Promise.resolve(promise).then(value => ({value}), error => ({error}));
+      const needsPicker = page === 'catalog' && !!options.weaves?.picker;
+      const schemaTask = settled(page === 'detail' || needsPicker ? client.schema(options.games) : Promise.resolve(null));
+      const weaveTask = settled(needsPicker || options.weaves?.played ? loadWeaves(client) : Promise.resolve([]));
+      const playSchemaTask = settled(options.weaves?.played ? client.schema(options.plays) : Promise.resolve(null));
+      const [nextGames, plays] = await Promise.all([client.get(options.games), client.get(options.plays)]);
       const nextStats = playStats(nextGames, plays, options.recentPlays, modelOptions);
-      let nextPicker = null, nextPlayed = null, problem = '', inputProblem = '', weaves = [], weaveError;
-      try { if (options.weaves?.picker || options.weaves?.played) weaves = await loadWeaves(client); }
-      catch (error) { weaveError = error; }
-      if (options.weaves?.picker) {
-        try {
-          if (weaveError) throw weaveError;
-          nextPicker = weaves.find(item => item.id === options.weaves.picker);
-          if (!nextPicker) throw new Error('The saved picker could not be found.');
-          if (nextPicker.type !== 'randomiser' || nextPicker.source !== options.games) throw new Error('Choose a Randomiser using the Games String.');
-          validateWeave(nextPicker, nextSchema);
-        } catch (error) { problem = error.message; nextPicker = null; }
-      }
-      if (options.weaves?.played) {
-        try {
-          if (weaveError) throw weaveError;
-          nextPlayed = weaves.find(item => item.id === options.weaves.played);
-          if (!nextPlayed) throw new Error('The saved Played weave could not be found.');
-          checkPlayedWeave(nextPlayed, await client.schema(options.plays), options.plays, fields);
-        } catch (error) { inputProblem = error.message; nextPlayed = null; }
-      }
       if (!alive || ticket !== loading) return;
-      manifest = config; games = nextGames; stats = nextStats; schema = nextSchema; picker = nextPicker; played = nextPlayed; pickerError = problem; playedError = inputProblem;
+      manifest = config; games = nextGames; stats = nextStats;
       $('status').textContent = ''; draftStatus();
       let detailContext = {};
       if (page === 'catalog') {
@@ -334,25 +343,82 @@ export async function mountBoardgames({
         $('title').textContent = siteTitle;
         const hint = $('help')?.querySelector('p');
         if (hint) hint.textContent = `Not played in the last ${options.recentPlays} recorded plays across this collection. Never-played games are included.`;
-        const selectedCategory = $('category').value;
-        $('category').replaceChildren(); const any = make('option', 'All types'); any.value = ''; $('category').append(any);
-        for (const value of [...new Set(games.flatMap(typesOf))].sort((a, b) => a.localeCompare(b))) { const option = make('option', value); option.value = value; $('category').append(option); }
-        $('category').value = [...$('category').options].some(item => item.value === selectedCategory) ? selectedCategory : '';
-        renderCatalog(); $('catalog').hidden = false; $('static').hidden = true;
+        const snapshot = JSON.stringify([config, nextGames, plays]);
+        if (snapshot !== catalogSnapshot || $('catalog').hidden) {
+          const selectedCategory = $('category').value;
+          $('category').replaceChildren(); const any = make('option', 'All types'); any.value = ''; $('category').append(any);
+          for (const value of [...new Set(games.flatMap(typesOf))].sort((a, b) => a.localeCompare(b))) { const option = make('option', value); option.value = value; $('category').append(option); }
+          $('category').value = [...$('category').options].some(item => item.value === selectedCategory) ? selectedCategory : '';
+          renderCatalog(); catalogSnapshot = snapshot;
+        }
+        $('catalog').hidden = false; $('static').hidden = true;
         if (chosen) { const current = games.find(game => game.id === chosen.id); if (current) await showChoice(current); else clearChoice(); }
       } else {
+        const gameSchema = await schemaTask;
+        if (!alive || ticket !== loading) return;
+        if (gameSchema.error) throw gameSchema.error;
+        schema = gameSchema.value;
         const game = resolveGame(manifest, games, currentURL.pathname, {basePath, source: options.games, sourcePreview, previewId: currentURL.searchParams.get('game')});
         if (game) { detailContext = {knotId:game.id,stringId:options.games}; await renderDetail(game, ticket); }
         else if (sourcePreview) $('status').textContent = 'Choose a page-enabled game from the shelf to preview its details.';
       }
-      if (alive && ticket === loading && !extrasStarted && $('extra-weaves') && (page !== 'detail' || detailContext.knotId)) {
+      if (!alive || ticket !== loading) return;
+      // Resolve controls independently, without reconstructing the catalogue.
+      // Only the current refresh may install controls; newer drafts win races.
+      const pickerReady = async () => {
+        if (page !== 'catalog') return;
+        let next = null, problem = '';
+        if (options.weaves?.picker) try {
+          const [saved, structure] = await Promise.all([weaveTask, schemaTask]);
+          if (saved.error) throw saved.error;
+          if (structure.error) throw structure.error;
+          next = saved.value.find(item => item.id === options.weaves.picker);
+          if (!next) throw new Error('The saved picker could not be found.');
+          if (next.type !== 'randomiser' || next.source !== options.games) throw new Error('Choose a Randomiser using the Games String.');
+          validateWeave(next, structure.value);
+        } catch (error) { problem = error.message; next = null; }
+        if (!alive || ticket !== loading) return;
+        picker = next; pickerError = problem; pickerPending = false; renderPicker();
+      };
+      const playedReady = async () => {
+        let next = null, problem = '';
+        if (options.weaves?.played) try {
+          const saved = await weaveTask;
+          if (saved.error) throw saved.error;
+          next = saved.value.find(item => item.id === options.weaves.played);
+          if (!next) throw new Error('The saved Played weave could not be found.');
+          const structure = await playSchemaTask;
+          if (structure.error) throw structure.error;
+          checkPlayedWeave(next, structure.value, options.plays, fields);
+        } catch (error) { problem = error.message; next = null; }
+        if (!alive || ticket !== loading) return;
+        played = next; playedError = problem; playedPending = false;
+        const game = games.find(item => item.id === (page === 'catalog' ? chosen?.id : detailContext.knotId));
+        if (game) {
+          try { await bindPlayed(game); } catch (error) { if (ticket === loading) showError(error); return; }
+          const focus = pendingPlayedFocus;
+          if (focus?.id === game.id && chosen?.id === game.id && alive && ticket === loading) {
+            pendingPlayedFocus = null;
+            // Do not steal focus if the user has already moved to another control.
+            if (!doc.activeElement || doc.activeElement === doc.body || doc.activeElement === focus.trigger) $('played')?.querySelector('button, a')?.focus();
+          }
+        }
+      };
+      const extrasReady = async () => {
+        const extras = $('extra-weaves');
+        if (!alive || ticket !== loading || extrasStarted || !extras || (page === 'detail' && !detailContext.knotId)) return;
         extrasStarted = true;
-        const dispose = await mountWeaves($('extra-weaves'), {knott: client, writer: client, basePath, context:detailContext});
-        if (alive) disposeExtras = dispose; else dispose();
-      }
+        try {
+          const dispose = await mountWeaves(extras, {knott: client, writer: client, basePath, context:detailContext});
+          if (alive) disposeExtras = dispose; else dispose();
+        } catch (error) { extrasStarted = false; if (ticket === loading) showError(error); }
+      };
+      await Promise.all([pickerReady(), playedReady(), extrasReady()]);
     } catch (error) {
       if (!alive || ticket !== loading) return;
-      showError(error);
+      showError(error); catalogSnapshot = null; manifest = null;
+      picker = null; played = null; pickerPending = !!options.weaves?.picker; playedPending = !!options.weaves?.played;
+      if (page === 'catalog') clearChoice(); else { inputKey = null; inputTicket++; disposeInput(); disposeInput = () => {}; $('played')?.replaceChildren(); }
       if ($('pick')) $('pick').disabled = true;
       if ($('catalog')) $('catalog').hidden = true;
       if ($('detail')) $('detail').hidden = true;

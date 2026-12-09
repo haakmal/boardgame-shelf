@@ -1,10 +1,14 @@
 # Boardgames theme
 
-**01.6 · Knott 04.7 · 2026-12-09**
+**01.9 · Knott 04.10.2 · 2026-12-10**
 
 The website theme for **Boardgame Shelf**: a compact cover shelf and table, a game picker, play logging and light/dark appearance. Knott supplies the collections, browser drafts and reusable weaves.
 
 Use the [walkthrough](docs/WALKTHROUGH.md) to connect your collection and Loom weaves. Use [Knott’s theming guide](../../../docs/fabric.md) to understand or adapt the theme. Changes are recorded in the [theme changelog](docs/CHANGELOG.md).
+
+## Theme performance (01.9)
+
+The shelf renders its essential data before optional picker and Played controls finish. The stable loader retains the original stylesheet while release-specific CSS and JavaScript load together. See [performance testing](docs/PERFORMANCE.md). Keep your existing homepage and settings.
 
 ## Native expansion lists (01.6)
 

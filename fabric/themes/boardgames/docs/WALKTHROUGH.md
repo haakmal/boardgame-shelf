@@ -324,3 +324,8 @@ npm run check
 ```
 
 Hard refresh once to replace a cached boot.js. The existing homepage is intentionally preserved. Its head should contain a render-blocking stylesheet link with id `theme-style` pointing to `fabric/themes/boardgames/style.css` and the stable `fabric/themes/boardgames/boot.js` module should remain in the page. If the link points to the old Index theme, correct that single link. Do not copy the starter over authored content. The new loader keeps the existing stylesheet active while the release-specific CSS loads, then starts the application. This avoids replacing the active link before the new sheet has arrived. With a missing/incorrect initial stylesheet, correct styling still depends on the initial link being fixed. No mandatory migration. Native-browser first-paint timing and icons remain local acceptance checks.
+
+
+## Boardgames 01.9 — Theme performance
+
+Install on Knott 04.10.2 and Boardgames 01.8 using the checked incremental package. Keep your homepage and settings. The shelf may show before the saved picker and Played configuration have finished loading. The prior stylesheet stays applied while the release-specific stylesheet and application load concurrently. See [measuring performance](PERFORMANCE.md) for network and image checks.
