@@ -168,3 +168,121 @@
   slug: star-wars-deckbuilding
   notes: ""
   id: 87576f42-4ad3-4e0c-8470-41a068f741f2
+- available: true
+  expansion: false
+  categories:
+    - CardGame
+    - Exploration
+    - Horror
+    - Storytelling
+  title: "Arkham Horror: The Card Game (Revised Core Set)"
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/RdCWCXPnBGSxoOhk5Hkq_g__itemrep@2x/img/inAAK2KhLmzYyvdslzgKjI_XZfY=/fit-in/492x600/filters:strip_icc()/pic6530423.jpg
+  play_time: 180
+  complexity: 4
+  notes: ""
+  slug: arkham-horror-cardgame
+  id: 3d5602f7-2e37-4dd6-bbcd-e5eb7c9d2fea
+- available: true
+  expansion: false
+  categories:
+    - Ameritrash
+    - Thematic
+    - Deduction
+    - Zombies
+    - Survival
+    - Co-operative
+    - Hidden Role
+  title: "Dead of Winter: A Crossroads Game"
+  min_players: 2
+  max_players: 5
+  image: https://boardgamegeek.com/image/3016500/dead-of-winter-a-crossroads-game
+  play_time: 120
+  complexity: 3
+  notes: ""
+  id: fc5f78d5-ce22-4209-b5a0-6a83f0b7f186
+  slug: dead-of-winter
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Strategy
+  title: Nidavellir
+  min_players: 2
+  max_players: 5
+  image: https://cf.geekdo-images.com/PX7t5xXDLI2XqxoTShLayg__itemrep@2x/img/_6MmVv42mhdf72XmeXaC_GqRJgo=/fit-in/492x600/filters:strip_icc()/pic5039625.jpg
+  play_time: 45
+  complexity: 2
+  slug: nidavellir
+  id: a211db67-46b1-4b71-a786-c78aa6dfeb55
+- available: true
+  expansion: false
+  categories:
+    - Farming
+    - Family
+    - Worker Placement
+    - Economic
+  title: Harvest
+  complexity: 2
+  image: https://cf.geekdo-images.com/GY6u68JwrMHKNDxRkyaZAg__itemrep@2x/img/sBO7YpkRF7r0jyl_p47ALjI7Vso=/fit-in/492x600/filters:strip_icc()/pic7696599.jpg
+  min_players: 1
+  max_players: 4
+  play_time: 60
+  id: 74a590d2-806c-472d-be95-4d9de1082eb2
+  slug: harvest
+- available: true
+  expansion: false
+  categories:
+    - Co-operative
+    - Family
+    - Strategy
+  title: Pandemic
+  min_players: 2
+  max_players: 4
+  image: https://cf.geekdo-images.com/S3ybV1LAp-8SnHIXLLjVqA__itemrep@2x/img/qnS9n-lo85ht2reXk7MsdbgeQfM=/fit-in/492x600/filters:strip_icc()/pic1534148.jpg
+  play_time: 45
+  complexity: 2
+  id: 07463c93-3bcd-4b26-829f-7c97b4dee536
+  slug: pandemic
+- available: true
+  expansion: false
+  categories:
+    - Abstract
+    - Territory Building
+    - Tile Laying
+  title: Akropolis
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/OTb0hIJHE-U3eD0FmpBrzA__itemrep@2x/img/nnJlWz7nWcNTdvcXnH4OT11LKAk=/fit-in/492x600/filters:strip_icc()/pic6705097.jpg
+  play_time: 30
+  complexity: 2
+  id: 980b5333-14d8-4b60-a9c8-3989092ad03b
+  slug: akropolis
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Wargames
+  title: Root
+  image: https://cf.geekdo-images.com/JUAUWaVUzeBgzirhZNmHHw__itemrep@2x/img/ws8Cu10dtH9Dk0bzuc4xHmIKDEc=/fit-in/492x600/filters:strip_icc()/pic4254509.jpg
+  play_time: 90
+  complexity: 4
+  min_players: 2
+  max_players: 4
+  id: 11b6909e-cba0-4ebb-9ff9-f6270d781f26
+  slug: root
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Dice
+    - Territory Building
+  title: The Castles of Burgundy
+  image: https://cf.geekdo-images.com/VrNrk7XVU1hN0j1ZFhjcjw__itemrep@2x/img/w346atyMRydriZyOOgmEJQu1l1Q=/fit-in/492x600/filters:strip_icc()/pic4934938.jpg
+  min_players: 1
+  max_players: 4
+  play_time: 120
+  complexity: 3
+  id: f2370769-14fc-408e-ace3-e8335c73f58e
+  slug: the-castles-of-burgundy
