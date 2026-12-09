@@ -156,3 +156,17 @@ A direct Push commits only the exact saved String data file for a single Input a
 ### Project menu (04.9.2)
 
 Publishing groups the Repository and Publishing sections in one dialog. Settings groups Appearance, Login and Configuration. Switch sections using the tabs; unsaved changes require confirmation before leaving. Sign out appears at the bottom when project login is enabled. The connection indicator still opens Repository directly.
+
+## Compact layout and writing (04.9.3)
+
+On phone and tablet widths (820px or less), Workbench and Loom share a single-line header. The repository dot opens the connection panel; pending Commit/Publish changes are available in the project menu. Workbench uses two rows for String selection, String actions, Columns or Order, view selection, Knots/Fields, Search, New and Help. Search opens a third row on demand; closing it retains the active query, indicated by its highlighted icon. Clear the search input to remove the filter.
+
+On wider screens, use the width icon in the inspector header to switch between the normal width and half the workspace. This preference is local to the project and browser. The mobile inspector occupies the workspace, with a separately scrollable title and Form/Source, actions and Close on the second row. Fades indicate remaining title content, and the title supports the same keyboard and pointer scrolling as table values.
+
+### List item order
+
+In Fields, open a List field and choose **Item order**: As entered (the default) or Alphabetical. Alphabetical uses a case-insensitive natural sort and preserves spelling. The optional schema property is `order: alphabetical`. Workbench tables and standard Fabric detail rendering display sorted items; saving a knot through Workbench normalises its alphabetical lists. Merely changing the schema or sorting a table does not rewrite records. Leave ordered sequences such as recipe steps as entered. List suggestions are unchanged.
+
+### Markdown fields
+
+Set a field's type to Markdown (not Textarea) to enable the formatting toolbar in Workbench. Select text and choose Bold, Italic, Strikethrough, Bulleted list or Numbered list, or use Ctrl/Cmd+B, Ctrl/Cmd+I, Ctrl/Cmd+Shift+X, Ctrl/Cmd+Shift+8 and Ctrl/Cmd+Shift+7. The selection is retained; an empty selection inserts paired markers. Enter continues an existing list, and Enter on an empty item ends it. Preview uses the same escaped Markdown renderer as Fabric; switch back to Edit to continue writing. The help control lists other supported syntax. Raw HTML remains text. The stored value is still ordinary Markdown, not generated HTML. Plain textareas and the YAML source editor are unchanged. Browser-native undo is used where insertText is supported; the selection replacement fallback may not preserve native undo history on every browser.

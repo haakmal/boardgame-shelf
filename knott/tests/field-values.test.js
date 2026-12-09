@@ -65,3 +65,19 @@ test('input text and option labels preserve zero and false with explicit empty-v
   assert.equal(hasFieldValue(0), true);
   assert.equal(hasFieldValue(false), true);
 });
+
+test('alphabetical list ordering is opt-in, case-insensitive and does not mutate stored lists', async () => {
+  const { orderedList } = await import('../core/list-order.js');
+  const { assertSchema } = await import('../core/validation.js');
+  const { renderFieldValue } = await import('../core/content.js');
+  const list = ['Strategy','abstract','Family'];
+  const field = {name:'categories',type:'list',order:'alphabetical'};
+  assert.deepEqual(orderedList(field,list),['abstract','Family','Strategy']);
+  assert.deepEqual(list,['Strategy','abstract','Family']);
+  assert.equal(fieldInputText(field,list),'abstract\nFamily\nStrategy');
+  assert.deepEqual(fieldInputValue(field,{value:list.join('\n')}),['abstract','Family','Strategy']);
+  assert.equal(renderFieldValue(field,list),'<ul class="value-list"><li>abstract</li><li>Family</li><li>Strategy</li></ul>');
+  assert.deepEqual(orderedList({...field,order:'manual'},list),list);
+  assert.doesNotThrow(()=>assertSchema({fields:[field]}));
+  assert.throws(()=>assertSchema({fields:[{...field,order:'random'}]}),/item order/);
+});

@@ -1,4 +1,5 @@
 // Small, shared presentation helpers. Values are escaped; templates stay editable HTML.
+import { orderedList } from './list-order.js';
 import { showRelation } from './relations.js';
 import { fieldVisible } from './visibility.js';
 import { normalizeBasePath } from './routes.js';
@@ -53,6 +54,10 @@ function inlineMarkdown(source, options, depth = 0, links = true) {
           i = end + 1; continue;
         }
       }
+    }
+    if (character === '~' && source[i+1] === '~') {
+      const end = source.indexOf('~~', i+2);
+      if (end > i+2) { result += `<del>${inlineMarkdown(source.slice(i+2,end),options,depth+1,links)}</del>`; i=end+2; continue; }
     }
     if (character === '*' || character === '_') {
       const delimiter = source[i + 1] === character ? character + character : character;
@@ -123,7 +128,7 @@ export function renderFieldValue(field, value, { basePath = '/', referenceLabel,
     const href = typeof referenceHref === 'string' && /^\/(?!\/)/.test(referenceHref) && !/[\x00-\x20\\]/.test(referenceHref) ? referenceHref : null;
     return href ? `<a href="${escapeHTML(href)}">${escapeHTML(label)}</a>` : escapeHTML(label);
   }
-  if (Array.isArray(value)) return `<ul class="value-list">${value.map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul>`;
+  if (Array.isArray(value)) return `<ul class="value-list">${orderedList(field,value).map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul>`;
   if (typeof value === 'object') return `<pre>${escapeHTML(JSON.stringify(value, null, 2))}</pre>`;
   return `<span class="plain-value">${escapeHTML(value)}</span>`;
 }

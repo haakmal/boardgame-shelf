@@ -37,5 +37,5 @@ test('status bar matches the independent installed release metadata',async()=>{
  const version=JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8'));
  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
  assert.equal(html.match(/id="knott-version"[^>]*>Knott ([^<]+)/)?.[1],version.version);
- assert.ok(version.version==='04.9.2');
+ assert.ok(version.version==='04.9.3');
 });

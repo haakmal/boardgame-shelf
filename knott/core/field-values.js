@@ -1,3 +1,5 @@
+import { orderedList } from './list-order.js';
+export { orderedList } from './list-order.js';
 /** Pure field values shared by record editors, Input weaves and validation. */
 export const FIELD_TYPES = Object.freeze([
   'text', 'textarea', 'markdown', 'number', 'boolean', 'date',
@@ -24,7 +26,7 @@ export function fieldInputValue(field, input) {
     return input.value === '' ? null : Number(input.value);
   }
   if (field.type === 'list') {
-    return input.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    return orderedList(field,input.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean));
   }
   return input.value;
 }
@@ -32,7 +34,7 @@ export function fieldInputValue(field, input) {
 /** Text shown in an input or textarea; checkboxes use their checked property. */
 export function fieldInputText(field, value) {
   return field.type === 'list'
-    ? (Array.isArray(value) ? value.join('\n') : '')
+    ? (Array.isArray(value) ? orderedList(field,value).join('\n') : '')
     : String(value ?? '');
 }
 

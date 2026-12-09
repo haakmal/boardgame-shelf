@@ -24,6 +24,7 @@ export function assertSchema(schema) {
     for (const bound of ['min', 'max']) if (field[bound] !== undefined && (typeof field[bound] !== 'number' || !Number.isFinite(field[bound]))) throw new Error(`${field.name}: ${bound} must be a number.`);
     if (field.min !== undefined && field.max !== undefined && field.min > field.max) throw new Error(`${field.name}: minimum cannot exceed maximum.`);
     if (field.type === 'select' && (!Array.isArray(field.options) || !field.options.length || field.options.some(option => typeof option !== 'string'))) throw new Error(`${field.name}: supply at least one text option.`);
+    if (field.type === 'list' && field.order !== undefined && !['manual','alphabetical'].includes(field.order)) throw new Error(`${field.name}: choose manual or alphabetical item order.`);
     if (field.type === 'reference' && !validKey(field.string)) throw new Error(`${field.name}: choose a reference string.`);
     if (field.type === 'relation') {
       if (!validKey(field.string) || !validKey(field.reference)) throw new Error(`${field.name}: choose a source String and reference field.`);

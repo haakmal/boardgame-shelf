@@ -89,10 +89,10 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
-    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), ['knott/workbench/workbench.js','knott/workbench/styles/workbench.css'].includes(file)?'04.9.2':file==='knott/workbench/records.js'?'04.8':file==='fabric/weaves/input-config.js'?'04.7':'04.9', `${file}: maintenance patch is missing`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), ['knott/workbench/workbench.js','knott/workbench/styles/workbench.css'].includes(file)?'04.9.3':file==='knott/workbench/records.js'?'04.8':file==='fabric/weaves/input-config.js'?'04.7':'04.9', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
-  assert.ok(modules.has(new URL('knott/workbench/fields.js?v=04.7.1',base).href),'List field editor uses its new asset URL.');
+  assert.ok(modules.has(new URL('knott/workbench/fields.js?v=04.9.3',base).href),'List field editor uses its new asset URL.');
   assert.ok(modules.has(new URL('knott/workbench/configuration.js?v=04.7', base).href), 'Configuration uses the current editor.');
   const clientURL = new URL(`knott/core/knott.js?v=${version}&patch=04.9`, base);
   const clients = [...modules].filter(value => new URL(value).pathname === clientURL.pathname);

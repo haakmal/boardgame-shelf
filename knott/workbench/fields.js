@@ -1,3 +1,5 @@
+import { orderedList } from '../core/list-order.js';
+import { mountMarkdownEditor } from './markdown-editor.js?v=04.9.3';
 import { el, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js';
 import { fieldVisible } from '../core/visibility.js';
@@ -9,7 +11,7 @@ const fieldHelp = {
   number: 'Enter a number within any defined limits.', boolean: 'Checked is true; unchecked is false.',
   date: 'Choose a calendar date.', list: 'One item per line. Choose a suggestion to reuse an existing value, or enter a new one. Empty lines are ignored.',
   select: 'Choose one of the configured options.', reference: 'Select a knot from the linked string.',
-  markdown: 'Use simple Markdown for headings, emphasis, lists, links and code. HTML is displayed as text.',
+  markdown: 'Use Markdown for headings (#), bold (**), italic (*), strikethrough (~~), lists (- or 1.), links, images, quotes and code. HTML is displayed as text. Ctrl/Cmd+B, I, Shift+X, Shift+8 and Shift+7 format the selection.',
   url: 'Enter an https:// link, an email link, or a path within this site.',
   image: 'Enter an https:// image URL or a repository path such as fabric/media/cover.jpg.'
 };
@@ -123,7 +125,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       if (field.required) label.append(el('span', '*', 'required-mark'));
       if (['textarea','markdown','list'].includes(field.type)) {
         input = el('textarea'); input.rows = field.type === 'list' ? 3 : 4;
-        input.value = fieldInputText(field, data[field.name]);
+        input.value = fieldInputText(field, orderedList(field,data[field.name]));
       } else if (['select','reference'].includes(field.type)) {
         input = el('select'); const empty = el('option','Choose…'); empty.value = ''; input.append(empty);
         let options = [];
@@ -133,10 +135,10 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
           if (existing && !options.some(option => option.value === existing)) options.unshift({value:existing, label:`${existing} — current (unavailable)`});
         } else options = (field.options || []).map(x => typeof x === 'object' ? x : {value:x,label:x});
         for (const option of options) { const node = el('option',String(option.label)); node.value = String(option.value); input.append(node); }
-        input.value = fieldInputText(field, data[field.name]);
+        input.value = fieldInputText(field, orderedList(field,data[field.name]));
       } else {
         input = el('input'); input.type = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
-        input.value = fieldInputText(field, data[field.name]);
+        input.value = fieldInputText(field, orderedList(field,data[field.name]));
         if (['url','image'].includes(field.type)) { input.inputMode = 'url'; input.spellcheck = false; }
         if (field.type === 'number') { input.step = field.integer ? '1' : 'any'; if (field.min !== undefined) input.min = field.min; if (field.max !== undefined) input.max = field.max; }
       }
@@ -146,7 +148,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     input.id = id; input.name = field.name;
     entries.push({field,wrapper,input});
     const commit = () => {
-      data[field.name] = fieldInputValue(field, input);
+      data[field.name] = orderedList(field,fieldInputValue(field, input));
       updateVisibility();
       onChange(field.name);
     };
@@ -159,6 +161,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       input.setAttribute('aria-describedby',description.id);
       label.replaceWith(head);head.append(label,hint);
     }
+    if (field.type === 'markdown') mountMarkdownEditor(wrapper,input,commit);
     if (field.type === 'list') listSuggestions(wrapper,input,field,listRecords,commit);
     if (field.type === 'boolean') {
       if (!checkboxGroup) {

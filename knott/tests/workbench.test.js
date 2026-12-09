@@ -1202,3 +1202,29 @@ await test('grouped project tabs retain the modal and guard unsaved changes',asy
   await $('project-close').fire('click');await $('settings-menu').fire('click');assert.equal($('settings-tabs').hidden,false);assert.equal($('publishing-tabs').hidden,true);
   await $('configuration').fire('click');assert.equal($('configuration').getAttribute('aria-pressed'),'true');assert.equal($('project-title').textContent,'Settings');await $('project-close').fire('click');
 });
+
+await test('mobile search retains the query when closed; inspector width preference is independent of record data',async()=>{
+  await knott.resetDrafts();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  await $('mobile-search').fire('click');assert.equal($('mobile-search').getAttribute('aria-expanded'),'true');assert.equal(document.activeElement,$('search'));
+  $('search').value='Azul';await $('search').fire('input');assert.ok($('records').textContent.includes('Azul'));assert.ok(!$('records').textContent.includes('Wingspan'));
+  await $('mobile-search').fire('click');assert.equal($('mobile-search').getAttribute('aria-expanded'),'false');assert.equal($('search').value,'Azul');assert.ok($('mobile-search').className.includes('has-query'));
+  $('search').value='';await $('search').fire('input');assert.ok(!$('mobile-search').className.includes('has-query'));
+  await record('Azul');const data=await knott.get('games');await $('inspector-width').fire('click');assert.equal($('inspector-width').getAttribute('aria-pressed'),'true');assert.ok($('workspace').className.includes('wide-inspector'));
+  await $('inspector-width').fire('click');assert.equal($('inspector-width').getAttribute('aria-pressed'),'false');assert.deepEqual(await knott.get('games'),data);await $('close').fire('click');
+});
+
+await test('List order can be configured in Fields and Markdown controls preserve the edited record',async()=>{
+  await knott.resetDrafts();await mode('knots');await select('strings','games');
+  const old=await knott.get('games');await mode('strings');await record('Categories');
+  const control=$('detail').querySelectorAll('select').find(node=>node.querySelectorAll('option').some(option=>option.value==='alphabetical'));assert.ok(control);
+  control.value='alphabetical';await control.fire('change');await click($('inspector-actions'),'Save');
+  assert.equal((await knott.schema('games')).fields.find(field=>field.name==='categories').order,'alphabetical');assert.deepEqual(await knott.get('games'),old);
+  await $('close').fire('click');await mode('knots');const next=await knott.schema('games');next.fields.find(field=>field.name==='notes').type='markdown';await knott.setSchema('games',next);
+  await select('strings','plays');await select('strings','games');await record('Azul');
+  const textarea=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');assert.ok(textarea);
+  textarea.value='Played today';textarea.selectionStart=0;textarea.selectionEnd=6;
+  textarea.setSelectionRange=(start,end)=>{textarea.selectionStart=start;textarea.selectionEnd=end;};textarea.setRangeText=(value,start,end)=>{textarea.value=textarea.value.slice(0,start)+value+textarea.value.slice(end);};
+  const bold=$('detail').querySelector('.markdown-bold');assert.ok(bold);await bold.fire('click');assert.equal(textarea.value,'**Played** today');
+  const preview=$('detail').querySelector('.markdown-preview-toggle');await preview.fire('click');assert.equal(textarea.hidden,true);assert.match($('detail').querySelector('.markdown-preview').innerHTML,/<strong>Played<\/strong>/);await preview.fire('click');assert.equal(textarea.hidden,false);
+  await edit('categories','Strategy\nAbstract');await click($('inspector-actions'),'Save');const saved=(await knott.get('games')).find(k=>k.id==='azul');assert.deepEqual(saved.categories,['Abstract','Strategy']);assert.equal(saved.notes,'**Played** today');await $('close').fire('click');
+});
