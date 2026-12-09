@@ -293,3 +293,10 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 #local-lock-status:empty {display:none;}
 #local-lock-status {color:var(--muted);font-size:13px;}
 .login-return {color:var(--muted);font-size:13px;}
+
+/* Grouped project panels: shared modal, guarded section changes. */
+.project-menu-divider { border:0; border-top:1px solid var(--border); margin:var(--space-1) 0; }
+.project-tabs { display:flex; flex:none; gap:var(--space-1); padding:0 var(--space-3); border-bottom:1px solid var(--border); overflow-x:auto; }
+.project-tabs button { background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; white-space:nowrap; font-weight:400; }
+.project-tabs button[aria-pressed="true"] { border-bottom-color:var(--text); font-weight:600; }
+.icon[data-icon="sign-out"] { --icon-url:url('../icons/sign-out.svg'); }

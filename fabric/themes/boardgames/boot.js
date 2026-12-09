@@ -1,11 +1,33 @@
 // Stable HTML entry point. Release numbers belong to the theme, not the homepage.
+// Keep the render-blocking initial stylesheet applied during the refresh.
+export async function refreshStylesheet(stylesheet, href, doc, {timeout=15000}={}) {
+  if (new URL(stylesheet.getAttribute('href'), doc.baseURI).href === href) return;
+  const next = stylesheet.cloneNode(false);
+  next.removeAttribute('id');
+  next.setAttribute('href', href);
+  await new Promise((resolve,reject)=>{
+    let timer;
+    const finish = error => {
+      clearTimeout(timer);
+      next.removeEventListener('load',loaded);next.removeEventListener('error',failed);
+      if(error){next.remove();reject(error);return;}
+      const id=stylesheet.id;stylesheet.remove();if(id)next.id=id;resolve();
+    };
+    const loaded=()=>finish(),failed=()=>finish(new Error('The updated theme stylesheet could not be loaded.'));
+    next.addEventListener('load',loaded);next.addEventListener('error',failed);
+    timer=setTimeout(()=>finish(new Error('The updated theme stylesheet took too long to load.')),timeout);
+    stylesheet.after(next);
+  });
+}
+
 export async function bootBoardgames({
   document: doc = globalThis.document,
   moduleURL = import.meta.url,
   fetcher = (...args) => globalThis.fetch(...args),
   loadModule = url => import(url),
   storage,
-  now = Date.now
+  now = Date.now,
+  loadStyle = refreshStylesheet
 } = {}) {
   const theme = new URL('./', moduleURL), base = new URL('../../../', theme);
   let mode = 'auto';
@@ -33,7 +55,7 @@ export async function bootBoardgames({
       // Keep an authored stylesheet path and any unrelated query parameters.
       styleURL = new URL(stylesheet.getAttribute('href') || 'style.css', doc.baseURI || base.href);
       styleURL.searchParams.set('v', version);
-      stylesheet.setAttribute('href', styleURL.href);
+      await loadStyle(stylesheet, styleURL.href, doc);
     }
     const appURL = new URL('app.js', theme);
     appURL.searchParams.set('v', version);

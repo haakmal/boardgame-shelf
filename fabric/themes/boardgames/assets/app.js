@@ -4,12 +4,12 @@ import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
 import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.9';
-import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.7';
-import {resolveFields} from './fields.js?v=boardgames-01.7';
-import {settings} from '../settings.js?v=boardgames-01.7';
-import {icon} from './icons.js?v=boardgames-01.7';
-import {prepareLayout} from './layout.js?v=boardgames-01.7';
-import {mountAppearance} from './appearance.js?v=boardgames-01.7';
+import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.8';
+import {resolveFields} from './fields.js?v=boardgames-01.8';
+import {settings} from '../settings.js?v=boardgames-01.8';
+import {icon} from './icons.js?v=boardgames-01.8';
+import {prepareLayout} from './layout.js?v=boardgames-01.8';
+import {mountAppearance} from './appearance.js?v=boardgames-01.8';
 
 const siteRoot = new URL('../../../../', import.meta.url);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;

@@ -1,5 +1,6 @@
 // Small original outline symbols for the theme; no icon package or network load.
 const shapes = {
+  wrench: [['path', {d: 'M14.7 6.3a4.5 4.5 0 0 0-5.8 5.8l-5.6 5.6a2.1 2.1 0 0 0 3 3l5.6-5.6a4.5 4.5 0 0 0 5.8-5.8l-2.9 2.9-3-3 2.9-2.9Z'}]],
   players: [
     ['circle', {cx: 9, cy: 7, r: 3}],
     ['path', {d: 'M3 20v-2a6 6 0 0 1 12 0v2M17 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2'}]

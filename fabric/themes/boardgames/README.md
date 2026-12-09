@@ -143,3 +143,7 @@ Replace the example ID if Loom generated a different one. No extra script or sty
 ## Direct Push (01.7)
 
 Requires Knott 04.9. In Workbench, connect your repository and enable **Allow direct Push from this website** under Repository. Return to the site in the same tab, or use a remembered connection on this trusted browser. After Played saves an isolated play, select Push to commit that change. The new default Knott toast follows the shelf’s light/dark appearance. Missing credentials, conflicting drafts or a failed request leave your play in browser drafts. Review in Workbench if Push is unavailable or an outcome is uncertain. No new weave, settings change, homepage edit or data migration is required.
+
+### 01.8 interface refinement
+
+The Workbench link is an icon-only wrench with an accessible name. The Push cloud icon is self-contained in the theme CSS. A render-blocking initial theme stylesheet remains active until the release-specific stylesheet loads; the application starts afterward. Existing root homepages retain their stable paths; refresh once after installing. Check that your root `#theme-style` points at `fabric/themes/boardgames/style.css`, not the Index theme.

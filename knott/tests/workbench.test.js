@@ -232,7 +232,7 @@ await test('Getting started routes between workspaces without losing unfinished 
 await test('Getting started reuses repository and publishing dialogs and respects project draft guards',async()=>{
   const before=knott.changes();
   await $('getting-started').fire('click');await click($('project-detail'),'Repository');
-  assert.equal($('project-title').textContent,'Repository');
+  assert.equal($('project-title').textContent,'Publishing');
   assert.equal($('project-detail').querySelectorAll('input').find(node=>node.name==='repository-token').value,'');
   await $('getting-started').fire('click');await click($('project-detail'),'Publishing');
   assert.equal($('project-title').textContent,'Publishing');
@@ -561,7 +561,7 @@ await test('create a string from its actions menu and keep it in the shared mani
 await test('project menu preserves repository and publish review access and exposes the configured issue destination',async()=>{
   assert.ok($('report-issue'));assert.equal($('report-issue').hidden,!issueUrl());
   if(issueUrl())assert.equal($('report-issue').href,issueUrl());
-  await $('project-settings').fire('click');assert.equal($('project-title').textContent,'Repository');
+  await $('project-settings').fire('click');assert.equal($('project-title').textContent,'Publishing');
   assert.ok($('project-detail').querySelectorAll('button').some(b=>b.textContent==='Export drafts'));
   await $('commit').fire('click');assert.equal($('project-title').textContent,'Publish changes');
   assert.ok($('project-actions').querySelectorAll('button').some(b=>b.textContent==='Connect repository'));
@@ -894,7 +894,7 @@ await test('dirty schema Source and Loom forms survive project dialogs, guarded 
     assert.match($('toast-message').textContent,/unfinished Workbench and Loom edits/);assert.equal(JSON.stringify(knott.changes()),before);assert.equal(confirmations.length,confirmCount);
     await $('toast-close').fire('click');assert.equal($('toast').hidden,true);
     await $('project-close').fire('click');assert.ok($('toast').parentElement===document.body,'Single toast returns to body');assert.ok(document.activeElement===name,'Loom input focus is restored');
-    $('appearance').focus();await $('appearance').fire('click');await $('project-close').fire('click');
+    $('settings-menu').focus();await $('settings-menu').fire('click');await $('project-close').fire('click');
     assert.ok(document.activeElement===$('project-menu').querySelector('summary'),'A closed-menu invoker returns focus to its menu button');
     name.focus();
     assert.equal(name.value,'Unfinished Loom name');assert.ok($('detail').querySelector('textarea')===source,'Schema source stays mounted');
@@ -1117,7 +1117,7 @@ await test('Configuration opens existing theme source, retains unsaved edits, va
   const path='fabric/themes/editorial/settings.js', original='export const settings = {title: "Original"};\n';
   fixtureOverrides.set(path,original);
   await $('configuration').fire('click');
-  assert.equal($('project-title').textContent,'Configuration');
+  assert.equal($('project-title').textContent,'Settings');
   await click($('project-detail'),'editorial/settings.js');
   const source=$('configuration-source'); assert.equal(source.value,original);
   const detail=$('project-detail'), gutter=detail.querySelector('.configuration-gutter'), highlight=detail.querySelector('.configuration-highlight');
@@ -1188,4 +1188,17 @@ await test('Order supports keyboard buttons and drag, retains unsaved changes an
 test('published project login gates both Workbench and Loom, then signs out',()=>{
   const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_ACCESS_UI:'1'},timeout:15000});
   assert.equal(result.status,0,result.stderr||result.stdout);
+});
+
+await test('grouped project tabs retain the modal and guard unsaved changes',async()=>{
+  await $('project-close').fire('click');confirmAnswer=true;
+  await $('publishing-menu').fire('click');
+  assert.equal($('project-title').textContent,'Publishing');assert.equal($('publishing-tabs').hidden,false);assert.equal($('settings-tabs').hidden,true);
+  assert.equal($('project-settings').getAttribute('aria-pressed'),'true');
+  await $('publishing-settings').fire('click');assert.equal($('publishing-settings').getAttribute('aria-pressed'),'true');
+  await edit('publishing-branch','unsaved-tab-test');confirmAnswer=false;
+  await $('project-settings').fire('click');assert.equal($('publishing-settings').getAttribute('aria-pressed'),'true');assert.equal($('project-state').textContent,'Unsaved');
+  confirmAnswer=true;await $('project-settings').fire('click');assert.equal($('project-settings').getAttribute('aria-pressed'),'true');
+  await $('project-close').fire('click');await $('settings-menu').fire('click');assert.equal($('settings-tabs').hidden,false);assert.equal($('publishing-tabs').hidden,true);
+  await $('configuration').fire('click');assert.equal($('configuration').getAttribute('aria-pressed'),'true');assert.equal($('project-title').textContent,'Settings');await $('project-close').fire('click');
 });

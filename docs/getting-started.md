@@ -76,7 +76,7 @@ The connection survives refresh in the same tab. **Remember on this device** opt
 
 **Save**, a Git commit and a deployed website are separate stages. Your first local experiment does not change files on disk or send data anywhere. Publishing requires your repository connection and the configured workflow.
 
-For a local-only trial, use **Repository → Export drafts**. Review the downloaded TAR and extract its YAML into the project root when you want those changes on disk. If you publish from the browser instead, pull that Git commit before editing local files:
+For a local-only trial, use **Publishing → Repository → Export drafts**. Review the downloaded TAR and extract its YAML into the project root when you want those changes on disk. If you publish from the browser instead, pull that Git commit before editing local files:
 
 ```sh
 git pull --ff-only
@@ -94,9 +94,9 @@ On the website, Input saves drafts for its current browser and project URL. Open
 
 ## Make it yours
 
-Keep the example while learning, or create your own String through **String actions → New string**. Add its fields and records, then choose the homepage String in **Publishing**. Choose the website theme in **Appearance → Website**, use **Preview** if needed, then **Save** and **Publish** the choice. Workbench's Mode and Density in the same panel are immediate browser preferences. Edit `project.name` in `knott.yaml` when naming your project.
+Keep the example while learning, or create your own String through **String actions → New string**. Add its fields and records, then choose the homepage String in **Publishing**. Choose the website theme in **Settings → Appearance → Website**, use **Preview** if needed, then **Save** and **Publish** the choice. Workbench's Mode and Density in the same panel are immediate browser preferences. Edit `project.name` in `knott.yaml` when naming your project.
 
-Site-specific HTML, CSS, JavaScript and media belong in `fabric/`; records and schemas belong in `data/`. The root `index.html` is the homepage. [Themes](fabric.md) explains collection and individual page templates. After adding a theme folder through your editor or Git, **Appearance → Website → Add theme** can register it without editing YAML; see [Add a theme](fabric.md#add-a-theme).
+Site-specific HTML, CSS, JavaScript and media belong in `fabric/`; records and schemas belong in `data/`. The root `index.html` is the homepage. [Themes](fabric.md) explains collection and individual page templates. After adding a theme folder through your editor or Git, **Settings → Appearance → Website → Add theme** can register it without editing YAML; see [Add a theme](fabric.md#add-a-theme).
 
 Removing a String retains its YAML files and checks references first. To remove the supplied examples, change or delete their saved weaves and the Play history reference before removing Games. No onboarding action automatically clears sample data. See [Remove a String](workbench.md#remove-a-string).
 

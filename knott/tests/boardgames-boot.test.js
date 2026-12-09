@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bootBoardgames} from '../../fabric/themes/boardgames/boot.js';
+import {bootBoardgames, refreshStylesheet} from '../../fabric/themes/boardgames/boot.js';
 import {boardgameDocument} from './boardgames-dom.js';
 
 function fixture({page = '/boardgames/', href = 'fabric/themes/boardgames/style.css?v=boardgames-01.2'} = {}) {
@@ -13,12 +13,14 @@ function fixture({page = '/boardgames/', href = 'fabric/themes/boardgames/style.
   return {doc, hooks, stylesheet, moduleURL};
 }
 
+const loadStyle = async (link, href) => link.setAttribute('href', href);
+
 const response = version => ({ok: true, json: async () => ({name: 'boardgames', version})});
 
 test('stable boot loads release-specific assets and applies appearance before its first request', async () => {
   const {doc, stylesheet, moduleURL} = fixture(), requests = [], imports = [], keys = [];
   const storage = {getItem(key) { keys.push(key); return 'light'; }};
-  const result = await bootBoardgames({document: doc, moduleURL, storage, now: () => 123,
+  const result = await bootBoardgames({loadStyle, document: doc, moduleURL, storage, now: () => 123,
     fetcher: async (url, options) => {
       assert.equal(doc.documentElement.getAttribute('data-bg-mode'), 'light');
       requests.push({url, options}); return response('01.4');
@@ -34,7 +36,7 @@ test('stable boot loads release-specific assets and applies appearance before it
 test('a later release changes requested assets without changing the authored HTML entry point', async () => {
   const {doc, moduleURL} = fixture(), requested = [], loaded = [];
   for (const [version, time] of [['01.4', 10], ['01.5', 20]]) {
-    await bootBoardgames({document: doc, moduleURL, now: () => time,
+    await bootBoardgames({loadStyle, document: doc, moduleURL, now: () => time,
       fetcher: async (url, options) => { requested.push({url, options}); return response(version); },
       loadModule: async url => loaded.push(url)});
   }
@@ -51,7 +53,7 @@ test('boot resolves nested previews and published clean URLs within each project
       const stylesheetURL = new URL('fabric/themes/boardgames/style.css', site);
       const {doc} = fixture({page: `${prefix}${page}`, href: stylesheetURL.pathname});
       const moduleURL = new URL('fabric/themes/boardgames/boot.js', site).href;
-      const result = await bootBoardgames({document: doc, moduleURL,
+      const result = await bootBoardgames({loadStyle, document: doc, moduleURL,
         fetcher: async url => { assert.equal(new URL(url).pathname, `${prefix}fabric/themes/boardgames/release.json`); return response('01.4'); },
         loadModule: async url => { assert.equal(new URL(url).pathname, `${prefix}fabric/themes/boardgames/app.js`); }});
       assert.equal(result.ok, true);
@@ -62,14 +64,14 @@ test('boot resolves nested previews and published clean URLs within each project
 
 test('boot keeps a custom stylesheet path and query while refreshing its release version', async () => {
   const {doc, stylesheet, moduleURL} = fixture({page: '/boardgames/games/azul/', href: '../../custom/shelf.css?palette=stone#theme'});
-  await bootBoardgames({document: doc, moduleURL, fetcher: async () => response('01.4'), loadModule: async () => {}});
+  await bootBoardgames({loadStyle, document: doc, moduleURL, fetcher: async () => response('01.4'), loadModule: async () => {}});
   assert.equal(stylesheet.getAttribute('href'), 'https://example.test/boardgames/custom/shelf.css?palette=stone&v=boardgames-01.4#theme');
 });
 
 test('invalid or unavailable appearance storage uses automatic mode without blocking loading', async () => {
   for (const storage of [{getItem() { return 'neon'; }}, {getItem() { throw new Error('Blocked'); }}]) {
     const {doc, moduleURL} = fixture();
-    const result = await bootBoardgames({document: doc, moduleURL, storage, fetcher: async () => response('01.4'), loadModule: async () => {}});
+    const result = await bootBoardgames({loadStyle, document: doc, moduleURL, storage, fetcher: async () => response('01.4'), loadModule: async () => {}});
     assert.equal(result.ok, true);
     assert.equal(doc.documentElement.getAttribute('data-bg-mode'), 'auto');
   }
@@ -81,7 +83,7 @@ test('failed metadata or module loading reports an error and retains published f
     const loading = doc.createElement('p'); loading.className = 'bg-note'; loading.textContent = 'Loading games…'; hooks.static.append(loading);
     hooks.static.hidden = true;
     let imports = 0;
-    const result = await bootBoardgames({document: doc, moduleURL,
+    const result = await bootBoardgames({loadStyle, document: doc, moduleURL,
       fetcher: async () => {
         if (failure === 'network') throw new Error('Network unavailable.');
         if (failure === 'http') return {ok: false, status: 404};
@@ -96,4 +98,16 @@ test('failed metadata or module loading reports an error and retains published f
     assert.equal(hooks.static.hidden, false);
     assert.equal(hooks.static.textContent, 'Published fallback content');
   }
+});
+
+test('stylesheet replacement keeps the original active until load, and preserves it on error', async()=>{
+ const {doc, stylesheet}=fixture();
+ const makeReplacement=()=>{const link=doc.createElement('link');link.setAttribute('rel','stylesheet');return link;};
+ stylesheet.cloneNode=makeReplacement;
+ const nextURL='https://example.test/boardgames/fabric/themes/boardgames/style.css?v=boardgames-01.8';
+ const pending=refreshStylesheet(stylesheet,nextURL,doc);
+ const next=doc.head.children.at(-1);assert.notEqual(next,stylesheet);assert.equal(doc.head.children.includes(stylesheet),true);assert.equal(next.getAttribute('href'),nextURL);
+ await next.fire('load');await pending;assert.equal(doc.head.children.includes(stylesheet),false);assert.equal(next.id,'theme-style');
+ next.cloneNode=makeReplacement;const failed=refreshStylesheet(next,nextURL+'-bad',doc);const rejected=assert.rejects(failed,/could not be loaded/);
+ const bad=doc.head.children.at(-1);await bad.fire('error');await rejected;assert.equal(doc.head.children.includes(next),true);assert.equal(doc.head.children.includes(bad),false);
 });

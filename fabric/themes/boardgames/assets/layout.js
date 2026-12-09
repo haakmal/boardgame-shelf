@@ -1,4 +1,4 @@
-import {icon} from './icons.js?v=boardgames-01.7';
+import {icon} from './icons.js?v=boardgames-01.8';
 
 const addClass = (node, name) => {
   if (node) node.setAttribute('class', [...new Set(`${node.getAttribute('class') || ''} ${name}`.trim().split(/\s+/))].join(' '));
@@ -20,6 +20,8 @@ export function prepareLayout(doc) {
   if (heading && workbench) {
     addClass(heading, 'bg-masthead'); addClass(workbench, 'bg-workbench');
     workbench.setAttribute('data-bg-workbench', '');
+    workbench.setAttribute('aria-label', 'Workbench'); workbench.setAttribute('title', 'Workbench');
+    workbench.replaceChildren(icon(doc, 'wrench'));
     (heading.querySelector('.bg-masthead-actions') || heading).append(workbench);
     if (main.dataset.bgPage === 'catalog') nav?.querySelector('[data-bg-home]')?.remove();
     if (nav && !nav.children.length) nav.remove();

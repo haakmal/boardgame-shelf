@@ -192,10 +192,15 @@ function projectPanel(title,kind) {
   if(!dialog.open)projectReturnFocus=document.activeElement;
   projectEditor={kind,dirty:false};
   dialog.classList.toggle('configuration-dialog',kind==='configuration');
-  $('project-title').textContent=title;$('project-state').textContent='';
+  const publishingTabs={repository:'project-settings',publishing:'publishing-settings'};
+  const settingsTabs={appearance:'appearance','local-lock':'local-lock-settings',configuration:'configuration'};
+  $('publishing-tabs').hidden=!publishingTabs[kind];$('settings-tabs').hidden=!settingsTabs[kind];
+  for(const [section,id] of Object.entries({...publishingTabs,...settingsTabs}))$(id).setAttribute('aria-pressed',String(section===kind));
+  $('project-title').textContent=publishingTabs[kind]?'Publishing':settingsTabs[kind]?'Settings':title;$('project-state').textContent='';
   $('project-detail').replaceChildren();$('project-actions').replaceChildren();
   if(!dialog.open){dialog.append($('toast'));dialog.showModal();}
-  $('project-title').focus();
+  const activeTab=publishingTabs[kind]||settingsTabs[kind];
+  if(activeTab)$(activeTab).focus();else $('project-title').focus();
   return projectEditor;
 }
 function modifiedProject() { if(projectEditor){projectEditor.dirty=true;$('project-state').textContent='Unsaved';} }
@@ -1045,6 +1050,7 @@ $('strings').onchange=safe(async()=>{const next=$('strings').value;if(canLeave()
 $('search').oninput=renderRecords;$('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
 function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
+$('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(appearance);
 $('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
@@ -1086,7 +1092,7 @@ try {
 }catch{}
 async function startWorkspace(){
   if(workspaceStarted)return;
-  workspaceStarted=true;document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;
+  workspaceStarted=true;document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;$('project-sign-out-group').hidden=!projectAccess?.enabled;
 knott.subscribe('*',safe(async()=>{await renderNav();if(manifest.strings[stringName]){const name=stringName,records=await knott.get(name),related=await resolveRelations(knott,name,schema,{records});if(stringName===name){knots=records;relationLabels=related;renderRecords();}}updateStatus();}));
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];

@@ -99,6 +99,7 @@ test('appearance mounts on catalogue and game pages without writing content or r
     await until(() => !!button(hooks.played, 'Played'));
     const input = button(hooks.played, 'Played'), menu = doc.querySelector('[data-bg-appearance]');
     const total = page === 'catalog' ? shelfNames(hooks) : hooks.stats.textContent;
+    const workbench=doc.querySelector('[data-bg-workbench]');assert.equal(workbench.getAttribute('aria-label'),'Workbench');assert.equal(workbench.textContent,'');assert.ok(workbench.querySelector('svg'));assert.equal(workbench.getAttribute('href'),'knott/');
     assert.ok(menu); menu.open = true;
     await menu.querySelector('[data-bg-mode="light"]').fire('click');
     assert.equal(doc.documentElement.getAttribute('data-bg-mode'), 'light');

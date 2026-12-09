@@ -1,53 +1,40 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <title data-knott-title>Game</title>
-    <!--knott:head-->
-    <!--/knott:head-->
-    <link rel="stylesheet" href="../../../fabric/weaves/style.css" />
-    <link id="theme-style" rel="stylesheet" href="../../../fabric/themes/boardgames/style.css" />
-  </head>
-  <body class="bg-site bg-knot-page">
-    <a class="bg-skip" href="#game">Skip to game</a>
-    <main id="game" data-bg-page="detail" tabindex="-1">
-      <nav class="bg-back" aria-label="Collection">
-        <a data-bg-back href="{{backHref}}"><span aria-hidden="true">←</span> Collection</a>
-      </nav>
-      <header class="bg-heading bg-masthead">
-        <h1 data-bg-title><!--knott:title-->Game<!--/knott:title--></h1>
-        <a class="bg-workbench" data-bg-workbench href="../../../knott/"
-          >Workbench
-          <svg class="bg-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 4h6v6M20 4l-9 9M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"></path></svg
-        ></a>
-      </header>
-      <p class="bg-status" data-bg-status role="status"></p>
-      <section class="bg-detail" data-bg-detail hidden aria-label="Game summary">
-        <div class="bg-detail-cover" data-bg-cover></div>
-        <div class="bg-detail-summary">
-          <div class="bg-stats" data-bg-stats></div>
-          <section class="bg-played" data-bg-played aria-label="Log a play"></section>
-        </div>
-      </section>
-      <section class="bg-static bg-detail-fields" data-bg-static aria-label="Game details">
-        <!--knott:content-->
-        <p class="bg-note">Loading game…</p>
-        <!--/knott:content-->
-      </section>
-      <!-- Optional Loom embeds go inside this section, outside the generated content slot. -->
-      <section class="bg-extra-weaves" data-bg-extra-weaves aria-label="More about this game"></section>
-
-      <section class="knott-weave bg-related-list" data-knott-weave="owned-expansions"></section>
-
-      <noscript><p class="bg-note">Logging plays needs JavaScript. Published game details remain available.</p></noscript>
-    </main>
-    <footer class="bg-footer">
-      <p data-bg-drafts role="status"></p>
-      <a data-bg-home href="../../../">Collection <span aria-hidden="true">↗</span></a>
-    </footer>
-    <script type="module" src="../../../fabric/themes/boardgames/boot.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title data-knott-title>Game</title>
+  <!--knott:head--><!--/knott:head-->
+  <link rel="stylesheet" href="../../../fabric/weaves/style.css">
+  <link id="theme-style" rel="stylesheet" href="../../../fabric/themes/boardgames/style.css?v=boardgames-01.8">
+</head>
+<body class="bg-site bg-knot-page">
+  <a class="bg-skip" href="#game">Skip to game</a>
+  <main id="game" data-bg-page="detail" tabindex="-1">
+    <nav class="bg-back" aria-label="Collection"><a data-bg-back href="{{backHref}}"><span aria-hidden="true">←</span> Collection</a></nav>
+    <header class="bg-heading bg-masthead">
+      <h1 data-bg-title><!--knott:title-->Game<!--/knott:title--></h1>
+      <a class="bg-workbench" data-bg-workbench href="../../../knott/" aria-label="Workbench" title="Workbench"><svg class="bg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4.5 4.5 0 0 0-5.8 5.8l-5.6 5.6a2.1 2.1 0 0 0 3 3l5.6-5.6a4.5 4.5 0 0 0 5.8-5.8l-2.9 2.9-3-3 2.9-2.9Z"></path></svg></a>
+    </header>
+    <p class="bg-status" data-bg-status role="status"></p>
+    <section class="bg-detail" data-bg-detail hidden aria-label="Game summary">
+      <div class="bg-detail-cover" data-bg-cover></div>
+      <div class="bg-detail-summary">
+        <div class="bg-stats" data-bg-stats></div>
+        <section class="bg-played" data-bg-played aria-label="Log a play"></section>
+      </div>
+    </section>
+    <section class="bg-static bg-detail-fields" data-bg-static aria-label="Game details">
+      <!--knott:content-->
+      <p class="bg-note">Loading game…</p>
+      <!--/knott:content-->
+    </section>
+    <!-- Optional Loom embeds go inside this section, outside the generated content slot. -->
+    <section class="bg-extra-weaves" data-bg-extra-weaves aria-label="More about this game"></section>
+    <noscript><p class="bg-note">Logging plays needs JavaScript. Published game details remain available.</p></noscript>
+  </main>
+  <footer class="bg-footer"><p data-bg-drafts role="status"></p><a data-bg-home href="../../../">Collection <span aria-hidden="true">↗</span></a></footer>
+  <script type="module" src="../../../fabric/themes/boardgames/boot.js"></script>
+</body>
 </html>

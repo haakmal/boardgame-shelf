@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "01.8",
+  "description": "Interface refinement",
+  "date": "2026-12-09",
+  "baseCore": "0.6.0-rc.5",
+  "dataMigration": null,
+  "files": [
+    {
+      "path": "fabric/themes/boardgames/README.md",
+      "before": "fb01dbdb0455e2d30b85451188d0752fa2745b00b0f81e6bf9753dc24e94e28b",
+      "after": "0d2183c819db5900c4aecff01df21e8f5a91b806b1e118ff43ab464af04bece2"
+    },
+    {
+      "path": "fabric/themes/boardgames/app.js",
+      "before": "92e8ddaed3381c2b2dd0d9fdf73ab66353abb86ba1dada376355c8339382f6ec",
+      "after": "5c1f6094ad9680621b8c53f497a6a3390e6213c3fa1167fc98ca0d995a4227e9"
+    },
+    {
+      "path": "fabric/themes/boardgames/assets/app.js",
+      "before": "90f4ea29d606197a60d85954de123a08b3ccfd0df35fba0a2a5bb1e6a675ad6d",
+      "after": "241da0a6714d883ab211145af1a5b22746b5f882cc6c59d77cffc527347126ef"
+    },
+    {
+      "path": "fabric/themes/boardgames/assets/appearance.js",
+      "before": "11ff99dec31767d2cbff69c3e12d7bf0823bd697c661cd17fcc119ecf6f4726f",
+      "after": "1fd403e5f8f3e00ca37db7ae9d8566964bda16bc2236d8c3498e0284cd02158e"
+    },
+    {
+      "path": "fabric/themes/boardgames/assets/icons.js",
+      "before": "8bfffd457ac3a2fb42a45bfbb31e5efd44d90107aa6422f43960a7910d8dd284",
+      "after": "167bc211f2f89bb23e30cea77db33ca89f72d96de751948cc259d1cefbbea15e"
+    },
+    {
+      "path": "fabric/themes/boardgames/assets/layout.js",
+      "before": "5bd403a7425b130fa38c0e8a5debe9cafb5741e7fb4d78f0e3422af5cb66c8ed",
+      "after": "f8645ea8ea1a7faf37173374806fd67b052f86a143bb2c88d1903c8f49e46cbb"
+    },
+    {
+      "path": "fabric/themes/boardgames/assets/model.js",
+      "before": "dd8ba1015923d8a4406ffd8c8f896aff630d4750e06b92987a53093b940c02cd",
+      "after": "b268d52ebf769005c44b7e623d03006de284e615dfc24cf423aac3c737378182"
+    },
+    {
+      "path": "fabric/themes/boardgames/boot.js",
+      "before": "ab9ea3879ead5a15d1ef36054a44eb5493568b6784379ac8080fcb919875b903",
+      "after": "38216da16fac03266db5ad2b1fff4e7d9d4b0830a0192a36502fbd8352ceb2a0"
+    },
+    {
+      "path": "fabric/themes/boardgames/docs/CHANGELOG.md",
+      "before": "d008a338be4bd8892219b07bb8347471c71f715d60cb7171b8469d57f3b7bf0d",
+      "after": "808b6a1d419e5afe6437d09755b6e3b4a6964e931b147f418a79914453a4b208"
+    },
+    {
+      "path": "fabric/themes/boardgames/docs/WALKTHROUGH.md",
+      "before": "428bd4ddf4ad49045209b8487bb8d5f40013ddacd46b6d9ee5acfd7f4632faf2",
+      "after": "f0beb2d679ad4e6f8fb64e09ed4473ec18c7bb7bb65dea4042a154e36150fcda"
+    },
+    {
+      "path": "fabric/themes/boardgames/examples/home.html",
+      "before": "58cbde58e9a332a81361b1a0f5bb00629154315f2c0a28599e0458e5c5cdb8c3",
+      "after": "5bca6a744c46cd0bf82b17dcc60d8ad46cf639d29222372d36540143c8137f9a"
+    },
+    {
+      "path": "fabric/themes/boardgames/examples/project/CHANGELOG.md",
+      "before": "ae355a8a72ef0fd0a50b630d3c9ec850881a31fb7e85725bfb9b5a1fa1c61699",
+      "after": "fdf7f49db431b4c45a0d3dfffe4186ec9b8bd339a7c97c6dace6b072f6424954"
+    },
+    {
+      "path": "fabric/themes/boardgames/index.html",
+      "before": "52355de731019ddc3a56cf16471e4d50f772f0c7ba023e7fa1c0703e499c686a",
+      "after": "9014a97a9b03640e80411036c0fc56ce2d491e9deb861b451fae7609604b980d"
+    },
+    {
+      "path": "fabric/themes/boardgames/knot.html",
+      "before": "8beb53d9be35be1ce05967cf0e72dd35c52e7bc7e30b5921a1029bcffbcb45cb",
+      "after": "c1c9cdac2b812443ebd71a23961c78f7307a29dc8ea815a8ef5c42859be0da27"
+    },
+    {
+      "path": "fabric/themes/boardgames/release.json",
+      "before": "6ea870b168e5e4d23bc959c0c0d2c6278c2c3a17ba83f2e9166fa5a9de764774",
+      "after": "c9c159b489a55e625ede58aae5063d8496ca15e2e4a18e521b4a3f59b00c6310"
+    },
+    {
+      "path": "fabric/themes/boardgames/style.css",
+      "before": "6ae77221a896aaa8ee109f59ec793dcbce3ed037bcf524878d94569e6a7f808b",
+      "after": "e45bea267f17c55a0ee07a8bfdbb2da599964b093fdfebe351b28efbdd9d87c5"
+    },
+    {
+      "path": "knott/tests/boardgames-app.test.js",
+      "before": "23a90fe7ebd6296424672650a2352429d9ae2d4da932f7eeeb17711be15f3b26",
+      "after": "fa2701702eb0b75ee7f13264d97f6c0ab93830a611680c242a2921add35fdecc"
+    },
+    {
+      "path": "knott/tests/boardgames-boot.test.js",
+      "before": "516bb664eea655f3054899c30e6a7d6a655c80083bbd156ec0a4e3af2dbdaaf3",
+      "after": "7327b8568ef9229c84a165be365cf0deda690ceece5c1b38e9874bb9dbb9f768"
+    },
+    {
+      "path": "knott/tests/boardgames-publish.test.js",
+      "before": "22d1b65b2de16ac0817d2138dd7f684052ca20ecab1c2b184bcb65cd809f2aae",
+      "after": "15bd80a4bbc6f2983c7aeaaa36211c65894b38eed1c93a3c3ecbc06e26b7768a"
+    }
+  ],
+  "requiresKnottRelease": "04.9.2"
+}
