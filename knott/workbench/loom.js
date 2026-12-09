@@ -6,7 +6,7 @@ import { assertField } from '../core/validation.js?v=04.7';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.9';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.11';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 const copy = value => structuredClone(value);

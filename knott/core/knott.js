@@ -7,6 +7,7 @@ import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { fieldDefaults } from './field-values.js';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
+import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 
 const copy = value => structuredClone(value);
 const newId = () => globalThis.crypto?.randomUUID?.() || `knot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -15,13 +16,16 @@ export function safePath(path) {
   return path;
 }
 
-export function createKnott({ base = new URL('../../', import.meta.url), fetcher = globalThis.fetch, storage, storageKey, diagnostics = false } = {}) {
+export function createKnott({ base = new URL('../../', import.meta.url), fetcher = globalThis.fetch, storage, storageKey, diagnostics = false, compiled } = {}) {
   base = new URL(base, import.meta.url);
+  const compiledIndex = compiled === undefined ? pageCompiledIndex(base) : compiled;
+  // Explicit refreshes and publication receipts always consult YAML.
+  const bypassCompiled = new Set();
   const key = storageKey || `knott:drafts:v2:${base.href}`;
   const cache = new Map(), pending = new Map(), parsed = new Map(), listeners = new Map();
   // A bounded, per-client cache of validated YAML values. Never expose its objects.
   const parsedLimit = 64;
-  const metrics = diagnostics ? {requests:0, sourceHits:0, joinedRequests:0, parseCalls:0, parsedHits:0, parseMs:0, copyMs:0} : null;
+  const metrics = diagnostics ? {requests:0, sourceHits:0, joinedRequests:0, parseCalls:0, parsedHits:0, parseMs:0, copyMs:0, compiledHits:0, compiledFallbacks:0} : null;
   const tick = () => globalThis.performance.now();
   function count(name, amount = 1) { if (metrics) metrics[name] += amount; }
   function clone(value) {
@@ -115,6 +119,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (source === null && !optional) throw new Error(`${path}: HTTP 404`);
       return source;
     };
+    if (fresh) bypassCompiled.add(path);
     // A refresh must not join an older ordinary request. Concurrent refreshes
     // may share work; the newest request alone may update the source cache.
     let entry = pending.get(path);
@@ -128,6 +133,19 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     entry = {fresh, optional, promise:null};
     pending.set(path, entry);
     entry.promise = (async () => {
+      const digest = !fresh && !bypassCompiled.has(path) && !snapshots.has(path) && globalThis.crypto?.subtle ? compiledDigest(compiledIndex, path) : null;
+      if (digest) {
+        try {
+          count('requests');
+          const artifact = await readCompiled({base, fetcher, path, digest});
+          if (pending.get(path) === entry) {
+            cache.set(path, artifact.source);
+            parsed.delete(path); parsed.set(path, {source:artifact.source, value:artifact.value});
+            if (parsed.size > parsedLimit) parsed.delete(parsed.keys().next().value);
+          }
+          count('compiledHits'); return artifact.source;
+        } catch { count('compiledFallbacks'); bypassCompiled.add(path); }
+      }
       count('requests');
       const response = await fetcher(new URL(path, base), { cache: 'no-cache' });
       if (!response.ok && response.status !== 404) throw new Error(`${path}: HTTP ${response.status}`);
@@ -435,6 +453,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   function assertPublishing(value) {
     if (!isObject(value)) throw new Error('Publishing settings must be an object.');
+    if (value.compiledData !== undefined && typeof value.compiledData !== 'boolean') throw new Error('Publishing compiledData must be true or false.');
     if (value.enabled !== undefined && typeof value.enabled !== 'boolean') throw new Error('Publishing enabled must be true or false.');
     if (value.branch !== undefined && (typeof value.branch !== 'string' || !value.branch || /[\x00-\x20~^:?*\[\\]/.test(value.branch) || value.branch.includes('..') || value.branch.includes('@{') || value.branch.startsWith('/') || value.branch.endsWith('/') || value.branch.endsWith('.') || value.branch.split('/').some(part => !part || part.startsWith('.') || part.endsWith('.lock')))) throw new Error('Enter a valid publishing branch.');
     if (value.workflow !== undefined && (typeof value.workflow !== 'string' || !/^[a-zA-Z0-9_-]+\.ya?ml$/.test(value.workflow))) throw new Error('Use a workflow filename such as knott-publish.yml.');
@@ -445,7 +464,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function setPublishing(patch) {
     return locked(async () => {
-      if (!isObject(patch) || Object.keys(patch).some(key => !['enabled', 'branch', 'workflow', 'siteUrl'].includes(key))) throw new Error('Unknown publishing setting.');
+      if (!isObject(patch) || Object.keys(patch).some(key => !['enabled', 'branch', 'workflow', 'siteUrl', 'compiledData'].includes(key))) throw new Error('Unknown publishing setting.');
       const manifest = await config();
       manifest.publishing = { ...manifest.publishing, ...copy(patch) }; assertPublishing(manifest.publishing);
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(manifest.publishing);

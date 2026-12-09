@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Optional static publishing. Browser editing does not depend on Node.
 import { promises as fs } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
@@ -42,12 +43,14 @@ async function loadProject(root) {
   const config = parse(manifestSource);
   if (!isObject(config) || !isObject(config.strings)) throw new Error('knott.yaml must define a strings mapping.');
   if (config.publishing?.enabled !== true) throw new Error('Publishing is disabled in knott.yaml.');
-  const schemas = {}, records = {}, files = new Set(['knott.yaml']), sources = new Map([['knott.yaml', manifestSource]]);
+  if (config.publishing.compiledData !== undefined && typeof config.publishing.compiledData !== 'boolean') throw new Error('Publishing compiledData must be true or false.');
+  const schemas = {}, records = {}, files = new Set(['knott.yaml']), sources = new Map([['knott.yaml', manifestSource]]), values = new Map([['knott.yaml', config]]);
   for (const [name, definition] of Object.entries(config.strings)) {
     if (!validKey(name) || !isObject(definition)) throw new Error(`Invalid string definition: ${name}.`);
     const schemaSource = await readSource(root, definition.schema), recordSource = await readSource(root, definition.data);
     schemas[name] = parse(schemaSource); records[name] = parse(recordSource);
     sources.set(definition.schema, schemaSource); sources.set(definition.data, recordSource);
+    values.set(definition.schema, schemas[name]); values.set(definition.data, records[name]);
     files.add(definition.schema); files.add(definition.data);
     stringPath(config, name);
   }
@@ -66,7 +69,7 @@ async function loadProject(root) {
     files.add(config.weaves); sources.set(config.weaves, source);
   }
   return {
-    config, schemas, records, files, sources,
+    config, schemas, records, files, sources, values,
     store: {
       config: async () => config,
       get: async (name, id) => id === undefined ? records[name] : records[name]?.find(record => record.id === id) ?? null,
@@ -89,8 +92,9 @@ function siteLocation(config, { baseURL, basePath } = {}) {
   return { basePath: normalizeBasePath(basePath ?? '/'), canonicalBase };
 }
 
-function pageHead({ title, description, canonical, image }) {
+function pageHead({ title, description, canonical, image, compiled }) {
   const tags = [`<meta name="knott-built" content="${VERSION}">`];
+  if (compiled) tags.push(`<meta name="knott-compiled" content="${escapeHTML(JSON.stringify(compiled))}">`);
   if (description) tags.push(`<meta name="description" content="${escapeHTML(description)}">`);
   tags.push(`<meta property="og:title" content="${escapeHTML(title)}">`);
   if (canonical) {
@@ -218,6 +222,22 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       if (await exists(path.join(root, optional))) files.add(optional);
     }
     for (const file of files) { await sourceFile(root, file); reserve(outputs, file, 'source'); }
+    // Index is embedded only in generated public pages: no discovery request in
+    // source preview or Workbench. Each file is tied to its exact build bytes.
+    let compiled = null;
+    if (config.publishing.compiledData !== false) {
+      const entries = Object.create(null);
+      const containsNegativeZero = value => Object.is(value, -0) || (value !== null && typeof value === 'object' && Object.values(value).some(containsNegativeZero));
+      for (const [relative, value] of project.values) {
+        if (containsNegativeZero(value)) continue; // JSON would lose this YAML value.
+        const body = JSON.stringify({format:1, path:relative, source:sources.get(relative), value});
+        const hash = createHash('sha256').update(body).digest('hex');
+        const target = `knott/compiled/${hash}.json`;
+        reserve(outputs, target, 'compiled data'); generated.set(target, body);
+        entries[relative] = hash;
+      }
+      compiled = {format:1, basePath, files:entries};
+    }
     const canonical = relative => location.canonicalBase ? new URL(relative, location.canonicalBase).href : null;
     function addPage(relative, html) {
       reserve(outputs, relative, 'generated page'); generated.set(relative, html);
@@ -233,7 +253,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     function values(title, content, relative, string = '', backHref = basePath, record = null) {
       return {
         title: escapeHTML(title), content, string: escapeHTML(string), backHref: escapeHTML(backHref),
-        head: pageHead({ title, description: description(record), canonical: canonical(relative), image: imageURL(record) })
+        head: pageHead({ title, description: description(record), canonical: canonical(relative), image: imageURL(record), compiled })
       };
     }
     const home = await loadString(store, selected, { basePath });

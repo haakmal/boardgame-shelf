@@ -1,5 +1,5 @@
 // Small GitHub Git Data API adapter. Tokens stay private here; the workbench owns persistence.
-import { safePath } from './knott.js?v=0.6.0-rc.5&patch=04.10';
+import { safePath } from './knott.js?v=0.6.0-rc.5&patch=04.11';
 
 export class GitConflictError extends Error {
   constructor(message, review) { super(message); this.name = 'GitConflictError'; this.code = 'CONFLICT'; if (review) this.review = review; }

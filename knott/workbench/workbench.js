@@ -1,8 +1,8 @@
-import {directPublishingPreference} from '../core/site-publisher.js?v=04.10';
+import {directPublishingPreference} from '../core/site-publisher.js?v=04.11';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.10';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.11';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.10';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.11';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
@@ -171,7 +171,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.10.2').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.11').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
