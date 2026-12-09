@@ -926,7 +926,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   await edit('notes','Record text not included in this commit');const note=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
   await $('loom-view').fire('click');const name=$('loom-workspace').querySelectorAll('input').find(node=>node.name==='name');
   name.value='Weave text not included in this commit';await name.fire('input');
-  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.9');
+  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.10');
   const originalCommit=GitHubRepository.prototype.commit,originalFetch=globalThis.fetch;let committed;
   GitHubRepository.prototype.commit=async files=>{committed=structuredClone(files);return {sha:'d'.repeat(40)};};
   globalThis.fetch=async(url,options)=>String(url).startsWith('https://api.github.com/')?{ok:true,status:200,json:async()=>({object:{sha:'c'.repeat(40)}})}:originalFetch(url,options);
@@ -951,7 +951,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   restored.checked=true;await restored.fire('change');await click($('project-actions'),'Save');
 });
 const {parse:parseYAML,stringify:stringifyYAML}=await import('../core/yaml.js');
-const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.9');
+const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.10');
 const settleUI=async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>setImmediate(resolve));};
 async function withRepositoryUI(overrides,action){
   const originals=Object.fromEntries(['connect','review','commit','publication'].map(name=>[name,GitHubRepository.prototype[name]]));

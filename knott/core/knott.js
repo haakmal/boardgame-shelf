@@ -15,10 +15,20 @@ export function safePath(path) {
   return path;
 }
 
-export function createKnott({ base = new URL('../../', import.meta.url), fetcher = globalThis.fetch, storage, storageKey } = {}) {
+export function createKnott({ base = new URL('../../', import.meta.url), fetcher = globalThis.fetch, storage, storageKey, diagnostics = false } = {}) {
   base = new URL(base, import.meta.url);
   const key = storageKey || `knott:drafts:v2:${base.href}`;
-  const cache = new Map(), listeners = new Map();
+  const cache = new Map(), pending = new Map(), parsed = new Map(), listeners = new Map();
+  // A bounded, per-client cache of validated YAML values. Never expose its objects.
+  const parsedLimit = 64;
+  const metrics = diagnostics ? {requests:0, sourceHits:0, joinedRequests:0, parseCalls:0, parsedHits:0, parseMs:0, copyMs:0} : null;
+  const tick = () => globalThis.performance.now();
+  function count(name, amount = 1) { if (metrics) metrics[name] += amount; }
+  function clone(value) {
+    if (!metrics) return copy(value);
+    const start = tick(); try { return copy(value); } finally { count('copyMs', tick()-start); }
+  }
+  function performanceStats() { return metrics ? {...metrics, parsedEntries:parsed.size, cachedSources:cache.size, pendingRequests:pending.size} : null; }
   let snapshots = new Map(), storageAvailable = false, storageWarning = '', storageCorrupt = false;
   let writeQueue = Promise.resolve(), lastStoredRaw = null, externalRevision = 0, activeRevision = null, migration;
   function decodeSnapshots(raw) {
@@ -101,17 +111,39 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function published(path, fresh = false, optional = false) {
     safePath(path);
-    if (!fresh && cache.has(path)) return cache.get(path);
-    const response = await fetcher(new URL(path, base), { cache: 'no-cache' });
-    if (response.status === 404 && optional) { cache.set(path, null); return null; }
-    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-    const source = await response.text(); cache.set(path, source); return source;
+    const required = source => {
+      if (source === null && !optional) throw new Error(`${path}: HTTP 404`);
+      return source;
+    };
+    // A refresh must not join an older ordinary request. Concurrent refreshes
+    // may share work; the newest request alone may update the source cache.
+    let entry = pending.get(path);
+    if (!fresh && cache.has(path) && !entry?.fresh) {
+      count('sourceHits'); return required(cache.get(path));
+    }
+    if (entry && (!fresh || entry.fresh)) {
+      entry.optional ||= optional;
+      count('joinedRequests'); return required(await entry.promise);
+    }
+    entry = {fresh, optional, promise:null};
+    pending.set(path, entry);
+    entry.promise = (async () => {
+      count('requests');
+      const response = await fetcher(new URL(path, base), { cache: 'no-cache' });
+      if (!response.ok && response.status !== 404) throw new Error(`${path}: HTTP ${response.status}`);
+      const source = response.status === 404 ? null : await response.text();
+      if (pending.get(path) === entry && (source !== null || entry.optional)) cache.set(path, source);
+      return source;
+    })();
+    try { return required(await entry.promise); }
+    finally { if (pending.get(path) === entry) pending.delete(path); }
   }
   async function readFile(path, { fresh = false, optional = false } = {}) {
     safePath(path);
     const snapshot = snapshots.get(path);
     if (snapshot && snapshot.source !== snapshot.base && !fresh) return snapshot.source;
     const source = await published(path, fresh, optional || snapshot?.base === null || snapshot?.origin === null || snapshot?.previous?.includes(null));
+    if (snapshots.get(path) !== snapshot) return readFile(path, {optional});
     if (!snapshot) return source;
     if (snapshot.source !== snapshot.base) return snapshot.source;
     // A committed snapshot bridges the Pages deployment delay, then yields
@@ -125,8 +157,24 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function load(path, options) {
     const source = await readFile(path, options);
-    if (source === null) return null;
-    try { return parse(source); } catch (error) { throw new Error(`${path}: ${error.message}`); }
+    if (source === null) { parsed.delete(path); return null; }
+    const entry = parsed.get(path);
+    if (entry?.source === source) {
+      count('parsedHits'); parsed.delete(path); parsed.set(path, entry);
+      return clone(entry.value);
+    }
+    // Compare exact effective bytes, including drafts and acknowledged receipts.
+    // Invalid YAML is never cached; a failed parse cannot poison a later read.
+    parsed.delete(path);
+    let value;
+    const start = metrics ? tick() : 0;
+    count('parseCalls');
+    try { value = parse(source); }
+    catch (error) { throw new Error(`${path}: ${error.message}`); }
+    finally { if (metrics) count('parseMs', tick()-start); }
+    parsed.set(path, {source, value});
+    if (parsed.size > parsedLimit) parsed.delete(parsed.keys().next().value);
+    return clone(value);
   }
   async function migrateDraftPaths() {
     if (!snapshots.size) return;
@@ -539,7 +587,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
   async function relations(name, {basePath='/'}={}) { return resolveRelations({config,get,schema},name,await schema(name),{basePath}); }
-  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, syncDrafts, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
+  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, syncDrafts, status, subscribe, resetDrafts, reconcileChanges, acceptChanges, performanceStats });
 }
 
-export const knott = createKnott();
+export const knott = createKnott({diagnostics: new URLSearchParams(globalThis.location?.search || '').get('knott-perf') === '1'});

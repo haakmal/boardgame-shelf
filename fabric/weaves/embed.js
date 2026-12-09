@@ -1,5 +1,5 @@
 // The publisher rebases this module's script src; its own imports stay stable.
-import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.9';
+import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.10';
 import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=04.9';
 import { pageKnotContext } from '../../knott/core/routes.js?v=04.5';
 

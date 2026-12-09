@@ -1,6 +1,6 @@
 // Direct publishing is an explicit, opt-in, single-input receipt. No credential is returned.
 import { createRepositorySession } from './repository-session.js';
-import { GitHubRepository } from './github.js?v=0.6.0-rc.5&patch=04.9';
+import { GitHubRepository } from './github.js?v=0.6.0-rc.5&patch=04.10';
 import { parse } from './yaml.js';
 import { sameData } from './layout.js';
 import { monitorPublication } from './publishing.js';

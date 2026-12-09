@@ -1,12 +1,13 @@
-import {directPublishingPreference} from '../core/site-publisher.js?v=04.9';
+import {directPublishingPreference} from '../core/site-publisher.js?v=04.10';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.9';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.10';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.9';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.10';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
 import { resolveRelations } from '../core/relations.js';
+import { referenceLabels as buildReferenceLabels } from '../core/references.js?v=04.10';
 import { validateConditions } from '../core/conditions.js';
 import { assertSchema } from '../core/validation.js?v=04.9.3';
 import { el, button, display, download, icon, helpHint } from './dom.js';
@@ -290,14 +291,8 @@ async function renderNav() {
   const blank = el('option', items.length ? 'Select string' : 'No strings'); blank.value = ''; blank.disabled = true; blank.hidden = !!items.length;
   $('strings').replaceChildren(blank, ...items); $('strings').disabled = !items.length; markNav();
 }
-async function referenceMap(structure) {
-  const labels = {};
-  for (const field of structure?.fields || []) {
-    if (field.type !== 'reference' || !field.string) continue;
-    const related = await knott.get(field.string), structure = await knott.schema(field.string);
-    labels[field.name] = Object.fromEntries(related.map(k => [k.id, display(k[field.display || structure.presentation?.primary || structure.fields?.[0]?.name || 'id'] ?? k.id)]));
-  }
-  return labels;
+async function referenceMap(name, structure, records) {
+  return buildReferenceLabels(knott, name, structure, records, display);
 }
 function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(schema?.fields.find(field=>field.name===name),record[name])); }
 function emptyWorkspace() {
@@ -310,7 +305,7 @@ async function selectString(name, {initial = false} = {}) {
   const ticket = ++request;
   const [structure, records] = await Promise.all([knott.schema(name), knott.get(name)]);
   if (ticket !== request) return;
-  const [labels,relations]=await Promise.all([referenceMap(structure),resolveRelations(knott,name,structure,{records})]);
+  const [labels,relations]=await Promise.all([referenceMap(name,structure,records),resolveRelations(knott,name,structure,{records})]);
   if(ticket!==request)return;
   editor = null; selected = null; $('inspector').hidden = true;
   stringName = name; schema = structure; knots = records; referenceLabels=labels;relationLabels=relations;
@@ -483,7 +478,7 @@ async function saveEditor() {
 async function reloadCollection() {
   await renderNav();
   if (stringName && manifest.strings[stringName]) {
-    [schema,knots]=await Promise.all([knott.schema(stringName),knott.get(stringName)]); referenceLabels=await referenceMap(schema);relationLabels=await resolveRelations(knott,stringName,schema,{records:knots}); renderRecords();
+    [schema,knots]=await Promise.all([knott.schema(stringName),knott.get(stringName)]); [referenceLabels,relationLabels]=await Promise.all([referenceMap(stringName,schema,knots),resolveRelations(knott,stringName,schema,{records:knots})]); renderRecords();
   }
   updateStatus();
 }
