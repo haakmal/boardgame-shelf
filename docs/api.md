@@ -221,3 +221,34 @@ The `expansion` checkbox must exist in the same schema. `knott/core/visibility.j
 ### Native relations (04.7)
 
 A computed schema field has `type: relation`, `string` (source String), `reference` (the source field pointing to the owner String), optional `display`, `filters`, `order: alphabetical|source`, `hideEmpty` (default true), `perKnot` (default false), and `visibleWhen`. `await knott.relations(string, {basePath})` returns a Map of relation field keys to Maps keyed by owner knot IDs, with arrays of `{id,label,href}`. An entry-only or unpublished source knot has `href: null`. Membership is computed from current draft-aware records, not written into the knot. `relationVisibility: {relation_key: false}` hides the result in standard details only when the field permits per-knot visibility. For custom detail renderers, supply the relation map to `renderKnotDetails(schema, record, {relations, ...otherOptions})`, or use the shared `resolveRelations(store, owner, schema, {basePath, config, records})` helper. The publisher and Fabric source preview use the same resolver. Changing or removing the referenced schema field or String is blocked while a relation depends on it. Conditions operate on stored fields only. Existing schemas need no conversion.
+
+### Optional direct publishing and notifications (04.9)
+
+Standard Input weaves offer direct Push after a draft is saved, when a browser-local opt-in is configured in Repository. Custom trusted themes can use the same API:
+
+```js
+import { createSitePublisher } from './knott/core/site-publisher.js?v=04.9';
+import { toast } from './knott/core/toast.js?v=04.9';
+
+// Use your existing draft-aware Knott client and project-relative import paths.
+const publisher = createSitePublisher({ client });
+const connection = publisher.connection(); // destination and availability, no access key
+// In an explicit Input/save handler, before the mutation:
+const start = await publisher.begin('plays');
+const record = await client.add('plays', { game_id: 'azul', date: '2026-12-09' });
+const receipt = publisher.finish(start, record, 'create');
+// Keep the receipt in memory. On a separate explicit Push click:
+if (receipt && publisher.preview(receipt).ready) {
+  try {
+    const result = await publisher.push(receipt, {
+      message: 'Record a play',
+      onPublication: status => { if (status.state === 'published') toast.show('Published.', {kind:'success'}); }
+    });
+    toast.show(`Committed to ${result.destination.branch}.`, {kind:'success'});
+  } catch (error) { toast.show(error.message, {kind:'error'}); }
+}
+```
+
+For an update use `finish(start, record, 'update')` with the returned record from `client.update`. `begin` or `finish` can return null when the draft cannot safely be isolated. `preview` performs local checks, not remote verification. `push` checks remote file bases and dependencies at the reviewed head and uses a non-forced branch update. Never automatically retry uncertain outcomes; use Workbench to review them. The receipt is for the current mount and is not persisted. It is not an authentication token. If the page reloads or the control is remounted, use Workbench to publish existing drafts. Themes must never expose repository tokens or execute code from untrusted sources. JavaScript on the same origin can access browser storage; the API is not a security sandbox.
+
+`toast.show(message, {kind: 'info' | 'success' | 'error'})` provides a single bottom-centred notification with a ten-second timer, pause on hover/focus, dismiss control, accessible announcement and reduced-motion support. It lazily installs its default stylesheet. The `.knott-toast` class exposes `--knott-toast-background`, `--knott-toast-color`, `--knott-toast-border`, `--knott-toast-radius`, `--knott-toast-bottom`, `--knott-toast-max-width`, `--knott-toast-font`, `--knott-toast-progress` and `--knott-toast-error`. Use theme custom properties or more specific selectors to override it. `toast.dismiss()` dismisses the current notification.

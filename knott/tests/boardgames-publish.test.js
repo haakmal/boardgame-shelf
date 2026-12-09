@@ -137,12 +137,12 @@ async function assertAssetGraph(root, site, html, output) {
   await localFile(new URL(started.styleURL));
   const app = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/app.js`);
   assert.ok(app, `${output}: theme application is included`);
-  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.6');
-  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.6');
+  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.7');
+  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.7');
   for (const file of ['assets/app.js', 'assets/model.js', 'settings.js', 'assets/fields.js', 'assets/layout.js', 'assets/icons.js', 'assets/appearance.js']) {
     const url = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/${file}`);
     assert.ok(url, `${output}: ${file} resolves`);
-    assert.equal(new URL(url).searchParams.get('v'), 'boardgames-01.6', `${output}: ${file} uses this release`);
+    assert.equal(new URL(url).searchParams.get('v'), 'boardgames-01.7', `${output}: ${file} uses this release`);
   }
   assert.ok([...modules].some(value => new URL(value).pathname === `${site.pathname}fabric/weaves/runtime.js`));
   for (const moved of ['model.js', 'fields.js', 'layout.js', 'icons.js', 'appearance.js']) {

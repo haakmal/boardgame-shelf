@@ -1,0 +1,8 @@
+.knott-toast { position:fixed; z-index:1000; bottom:calc(var(--knott-toast-bottom,24px) + env(safe-area-inset-bottom,0px)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:min(var(--knott-toast-max-width,520px),calc(100vw - 32px)); box-sizing:border-box; padding:12px; color:var(--knott-toast-color, CanvasText); background:var(--knott-toast-background, Canvas); border:1px solid var(--knott-toast-border,#888); border-radius:var(--knott-toast-radius,4px); font:var(--knott-toast-font,13px/1.4 system-ui,sans-serif); color-scheme:light dark; }
+.knott-toast[hidden] {display:none;}
+.knott-toast-timer {position:absolute; inset:-1px; width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none;overflow:visible;}
+.knott-toast-timer rect {fill:none;stroke:var(--knott-toast-progress,currentColor);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:0;vector-effect:non-scaling-stroke;}
+.knott-toast[data-kind=error] {--knott-toast-progress:var(--knott-toast-error,#b64747);}
+.knott-toast-message {overflow-wrap:anywhere;white-space:pre-wrap;min-width:0;max-height:60dvh;overflow:auto;}
+.knott-toast-close {flex:none; border:0;background:transparent;color:inherit;font:inherit;font-size:20px;cursor:pointer;line-height:1;padding:4px;}
+.knott-toast-close:focus-visible {outline:1px solid currentColor;}

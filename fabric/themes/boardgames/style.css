@@ -266,3 +266,7 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bg-related-list.knott-weave { border:0; border-top:1px solid var(--line); border-radius:0; background:transparent; padding:.8rem 0 0; gap:.4rem; }
 .bg-related-list .knott-weave-status { font-size:.72rem; }
 .bg-related-list .knott-weave-list { margin:0; padding-inline-start:1.1rem; }
+
+/* Shared Knott notifications follow the selected Boardgames appearance. */
+:root { --knott-toast-background:var(--background);--knott-toast-color:var(--text);--knott-toast-border:var(--line);--knott-toast-radius:var(--radius);--knott-toast-error:var(--error); }
+.bg-played .knott-weave-icon[data-icon="cloud-arrow-up"] { --weave-icon:url('../../../knott/workbench/icons/cloud-arrow-up.svg'); }

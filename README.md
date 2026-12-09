@@ -1,10 +1,14 @@
 # Boardgames theme
 
-**01.4 · Knott 04.3 · 2026-12-09**
+**01.6 · Knott 04.7 · 2026-12-09**
 
 The website theme for **Boardgame Shelf**: a compact cover shelf and table, a game picker, play logging and light/dark appearance. Knott supplies the collections, browser drafts and reusable weaves.
 
 Use the [walkthrough](docs/WALKTHROUGH.md) to connect your collection and Loom weaves. Use [Knott’s theming guide](../../../docs/fabric.md) to understand or adapt the theme. Changes are recorded in the [theme changelog](docs/CHANGELOG.md).
+
+## Native expansion lists (01.6)
+
+After installing Knott 04.7 and Boardgames 01.6, add a Relation field in Games, using Games as the source and your Base game Reference as the incoming field. Choose Title, filter Expansion is Yes, and optionally set Visibility to Expansion is not Yes. If using explicit Page fields, include the Relation. The detail renderer reads this relation automatically, including entry-only knots, without changing the theme settings or adding an embed. Remove any duplicate manually placed list weave. The optional per-knot presentation checkbox only hides the list; it does not break the relationship.
 
 ## Folder map
 
@@ -134,3 +138,8 @@ Make a **Filtered list** named Owned expansions, String Games, result label Titl
 ```
 
 Replace the example ID if Loom generated a different one. No extra script or stylesheet is needed. Boardgames supplies `knotId` and `stringId` for the resolved game, including previews with `?game=...` and published custom slugs. The list uses the same draft-aware client as the shelf. No inverse list is stored, and entry-only expansions render as plain labels. A game without expansions hides the list. If the reference fields or String names differ, select your actual fields in Loom rather than changing theme code. No schema or saved weave is automatically installed.
+
+
+## Direct Push (01.7)
+
+Requires Knott 04.9. In Workbench, connect your repository and enable **Allow direct Push from this website** under Repository. Return to the site in the same tab, or use a remembered connection on this trusted browser. After Played saves an isolated play, select Push to commit that change. The new default Knott toast follows the shelf’s light/dark appearance. Missing credentials, conflicting drafts or a failed request leave your play in browser drafts. Review in Workbench if Push is unavailable or an outcome is uncertain. No new weave, settings change, homepage edit or data migration is required.

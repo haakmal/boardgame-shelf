@@ -1,3 +1,8 @@
+## 01.7 — Direct Push — 2026-12-09
+
+- Uses Knott 04.9 Input Push and the shared notification controller. Toasts inherit the shelf’s palette.
+- Refreshes the theme asset graph; no settings, content or homepage changes.
+
 # Boardgames 01.5 — Relational lists
 
 ## 01.6 — Native relations — 2026-12-09

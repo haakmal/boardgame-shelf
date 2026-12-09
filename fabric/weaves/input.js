@@ -1,4 +1,6 @@
-/** Schema-driven Input controls. Writes are browser drafts, never Git requests. */
+/** Schema-driven Input controls. Save drafts first; optional explicit direct push. */
+import {createSitePublisher} from "../../knott/core/site-publisher.js?v=04.9";
+import {siteToast} from "../../knott/core/toast.js?v=04.9";
 import { fieldVisible } from '../../knott/core/visibility.js';
 import { assertRecords } from '../../knott/core/validation.js?v=04.7';
 import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js';
@@ -22,7 +24,8 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   };
   const control = inputControl(config), mode = inputMode(config), compact = control !== 'form';
   let alive = true, busy = false, completed = false, client, schema, baseline, activeId = '', loadTicket = 0, storageReady = false;
-  let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe;
+  let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe, publisher, receipt;
+  const notifications = preview ? null : siteToast(doc);
   let controls = new Map(), touched = new Set(), fieldListeners = [], groups = [];
   const listeners = [];
   const current = () => alive && isCurrent();
@@ -32,7 +35,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     (field ? fieldListeners : listeners).push(() => node.removeEventListener(type, handler));
   }
   const title = make('h3', config.name || 'Untitled weave', 'knott-weave-title');
-  const note = make('p', preview ? 'Preview only. Checking input does not save a draft.' : 'Saves a draft in this browser. Publish from Workbench.', 'knott-weave-note');
+  const note = make('p', preview ? 'Preview only. Checking input does not save a draft.' : 'Saves a draft in this browser. Push if enabled, or publish from Workbench.', 'knott-weave-note');
   note.hidden = compact;
   const form = make('form', undefined, `knott-weave-form knott-weave-input knott-weave-input-${control}`); form.noValidate = true;
   const targetArea = make('div', undefined, 'knott-weave-target');
@@ -51,7 +54,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   const submit = action(compact && config.buttonLabel ? config.buttonLabel : defaultLabel, preview ? 'check' : actionIcon);
   submit.type = control === 'button' ? 'button' : 'submit'; submit.disabled = true;
   submit.hidden = control === 'toggle';
-  if (compact) submit.title = preview ? 'Preview only; no draft is saved.' : 'Saves a draft in this browser. Publish from Workbench.';
+  if (compact) submit.title = preview ? 'Preview only; no draft is saved.' : 'Saves a draft in this browser. Push if enabled, or publish from Workbench.';
   const fresh = action('New entry', 'plus', true); fresh.type = 'button'; fresh.hidden = true;
   const reload = action(mode === 'update' ? 'Reload entry' : 'Reload form', 'arrow-down', true); reload.type = 'button'; reload.hidden = true;
   reload.title = 'Discard this form’s input and load the latest data.';
@@ -60,7 +63,35 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   const workbench = make('a', 'Open Workbench', 'knott-weave-workbench');
   workbench.href = `${basePath.endsWith('/') ? basePath : `${basePath}/`}knott/`;
   workbench.hidden = compact;
-  actions.append(submit, fresh, reload, refreshChoices);
+  const push = action('Push', 'cloud-arrow-up', true); push.type='button'; push.hidden=true;
+  actions.append(submit, push, fresh, reload, refreshChoices);
+  function clearPush(){receipt=null;push.hidden=true;}
+  function draftSaved(start, record, mode){
+    receipt=publisher?.finish(start,record,mode);
+    const conn=publisher?.connection();
+    push.hidden=!conn?.enabled || (!receipt && conn.available);
+    push.title=conn?.destination?`Push to ${conn.destination.owner}/${conn.destination.repo} · ${conn.destination.branch}`:'';
+    status.textContent=conn?.enabled ? !conn.available?'Draft saved. Push unavailable: no access key.':receipt?`Draft saved · ${conn.destination.owner}/${conn.destination.repo} · ${conn.destination.branch}`:'Draft saved. Review this file in Workbench before pushing.':'Draft saved in this browser. Publish from Workbench.';
+    notifications?.show('Draft saved in this browser.',{kind:'success'});
+  }
+  listen(push,'click',async()=>{
+    if(busy||!current())return;
+    setBusy(true);push.setAttribute('aria-busy','true');const pushLabel=Array.from(push.children).at(-1);pushLabel.textContent='Pushing…';
+    try{
+      const result=await publisher.push(receipt,{message:`Update ${config.source} via ${config.name||'Knott Input'}`,onPublication:state=>{
+        if(state.state==='published')notifications?.show('Published. The deployment completed.',{kind:'success'});
+        else if(state.state==='failed')notifications?.show('Publishing failed. The Git commit is saved.',{kind:'error'});
+        else if(state.state==='check'||state.state==='complete')notifications?.show('Commit saved. Check deployment in GitHub.');
+      }});
+      const message=result.acknowledged?`Committed to ${result.destination.branch}.`:'Committed to GitHub. Review local draft acknowledgement in Workbench.';
+      notifications?.show(message,{kind:'success'});
+      if(!current())return;clearPush();status.textContent=message;
+    }catch(error){
+      const message=`Failed: ${error.message}`;notifications?.show(message,{kind:'error'});
+      if(!current())return;status.textContent=message;
+      if(['UNCERTAIN','CONFLICT','REVIEW_REQUIRED','DISABLED'].includes(error.code))clearPush();
+    }finally{if(current()){pushLabel.textContent='Push';push.setAttribute('aria-busy','false');setBusy(false);}}
+  });
   if (!preview) actions.append(workbench);
   form.append(targetArea, fieldsArea, actions);
   root.replaceChildren(title, note, form, status);
@@ -87,7 +118,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     for (const {node,row} of controls.values()) node.disabled = !!row.hidden || busy || completed || !schema || !baseline;
     for (const node of targetArea.querySelectorAll('select')) node.disabled = busy;
     submit.disabled = busy || completed || !schema || !baseline;
-    fresh.disabled = busy; reload.disabled = busy; refreshChoices.disabled = busy || completed;
+    push.disabled=busy; fresh.disabled = busy; reload.disabled = busy; refreshChoices.disabled = busy || completed;
   }
   function storageCheck() {
     if (preview) return;
@@ -221,7 +252,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       if (!current() || ticket !== loadTicket) return;
       baseline = nextBaseline; activeId = mode === 'update' ? id : '';
       simulated = null;
-      completed = false; fresh.hidden = true;
+      completed = false; fresh.hidden = true; clearPush();
       updateVisibility();
       showChoicesAction();
       reload.hidden = compact || mode !== 'update';
@@ -287,13 +318,15 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         status.textContent = 'Input is valid. Preview only; no draft was saved.';
         onResult({mode, preview: true, result: copy(candidate)});
       } else if (mode === 'create') {
+        const start=await publisher?.begin(config.source);
         const record = await client.add(config.source, values);
         if (!current()) return;
         completed = true; fresh.hidden = false;
         workbench.hidden = false;
-        status.textContent = 'Draft saved in this browser. Publish from Workbench.';
+        draftSaved(start,record,'create');
         onResult({mode: 'create', preview: false, result: record});
       } else if (Object.keys(values).length) {
+        const start=await publisher?.begin(config.source);
         const record = await client.update(config.source, activeId, values, {expected});
         if (!current()) return;
         baseline = copy(record); touched.clear(); schema = nextSchema;
@@ -301,7 +334,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         // Match visible values to the returned record before resetting its baseline.
         syncFields(record); workbench.hidden = false;
         reload.hidden = compact;
-        status.textContent = 'Draft saved in this browser. Publish from Workbench.';
+        draftSaved(start,record,'update');
         onResult({mode: 'update', preview: false, result: record});
       } else {
         baseline = copy(candidate); touched.clear(); syncFields(candidate);
@@ -363,6 +396,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     client = preview ? knott : typeof writer === 'function' ? await writer() : writer;
     if (!client?.get || !client?.schema || (!preview && (!client.add || !client.update))) throw new Error('This input form needs a draft writer. Use Knott’s embed loader or pass a writer explicitly.');
     storageReady = client.status?.().storageAvailable === true;
+    if(!preview)publisher=createSitePublisher({client});
     schema = await client.schema(config.source); validate(config, schema);
     if (!current()) return cleanup;
     showChoicesAction();

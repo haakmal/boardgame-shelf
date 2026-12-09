@@ -138,3 +138,8 @@ Make a **Filtered list** named Owned expansions, String Games, result label Titl
 ```
 
 Replace the example ID if Loom generated a different one. No extra script or stylesheet is needed. Boardgames supplies `knotId` and `stringId` for the resolved game, including previews with `?game=...` and published custom slugs. The list uses the same draft-aware client as the shelf. No inverse list is stored, and entry-only expansions render as plain labels. A game without expansions hides the list. If the reference fields or String names differ, select your actual fields in Loom rather than changing theme code. No schema or saved weave is automatically installed.
+
+
+## Direct Push (01.7)
+
+Requires Knott 04.9. In Workbench, connect your repository and enable **Allow direct Push from this website** under Repository. Return to the site in the same tab, or use a remembered connection on this trusted browser. After Played saves an isolated play, select Push to commit that change. The new default Knott toast follows the shelf’s light/dark appearance. Missing credentials, conflicting drafts or a failed request leave your play in browser drafts. Review in Workbench if Push is unavailable or an outcome is uncertain. No new weave, settings change, homepage edit or data migration is required.

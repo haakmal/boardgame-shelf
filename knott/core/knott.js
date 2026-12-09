@@ -426,6 +426,10 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);
     });
   }
+  function syncDrafts() {
+    if (!storage || storageCorrupt) throw new Error("Browser draft storage is unavailable.");
+    adoptExternal(storage.getItem(key));
+  }
   function changes() { return [...snapshots.values()].filter(file => file.source !== file.base).map(({ path, source, base }) => ({ path, source, base })); }
   function status() { return { dirtyCount: changes().length, storageAvailable, storageWarning }; }
   function subscribe(name, callback) {
@@ -535,7 +539,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
   async function relations(name, {basePath='/'}={}) { return resolveRelations({config,get,schema},name,await schema(name),{basePath}); }
-  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
+  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, syncDrafts, status, subscribe, resetDrafts, reconcileChanges, acceptChanges });
 }
 
 export const knott = createKnott();

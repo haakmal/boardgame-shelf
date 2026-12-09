@@ -525,3 +525,15 @@ test('native relations render entry-only expansions and follow browser drafts wi
  await state.client.update('games','azul',{relationVisibility:{expansions:false}});await until(()=>!content().includes('data-field="expansions"'));
  assert.equal((await state.client.get('games','azul')).expansions,undefined);
 });
+
+test('Played keeps the isolated draft and shows Push failure if the opt-in destination has no access key',async t=>{
+  const {directPublishingPreference}=await import('../core/site-publisher.js');
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage'), data=new Map();
+  const browser={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  Object.defineProperty(globalThis,'localStorage',{value:browser,configurable:true});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;});
+  directPublishingPreference(new URL('../../',import.meta.url).href,browser).set({owner:'owner',repo:'shelf',branch:'main'});
+  const {hooks,client}=await mount(t);await logButton(hooks,'Azul').fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);
+  await button(hooks.played,'Played').fire('click');await until(()=>button(hooks.played,'Push')?.hidden===false);
+  await button(hooks.played,'Push').fire('click');assert.match(hooks.played.textContent,/Failed: No access key/);assert.equal(client.changes().length,1);
+});

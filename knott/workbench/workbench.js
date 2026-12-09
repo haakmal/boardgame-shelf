@@ -1,6 +1,8 @@
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.7';
+import {directPublishingPreference} from '../core/site-publisher.js?v=04.9';
+import {createLocalLock} from './local-lock.js?v=04.9';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.9';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.7';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.9';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
@@ -17,7 +19,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
 import { recordFields, fieldTypes } from './fields.js?v=04.7.1';
-import { createToast } from './toasts.js';
+import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
 
@@ -55,6 +57,35 @@ function changeSort(key) {
 const publicationKey = `knott:publication:${projectRoot}`;
 const repositorySettingsKey = `knott:repository:${projectRoot}`;
 const repositorySession = createRepositorySession({ project: projectRoot });
+const directPreference=directPublishingPreference(projectRoot);
+let localLock;
+try{localLock=createLocalLock({project:projectRoot,local:globalThis.localStorage,session:globalThis.sessionStorage});}catch{}
+function lockScreen(){
+  if(!localLock?.locked())return;
+  const dialog=$('local-lock-dialog');$('local-lock-password').value='';$('local-lock-status').textContent='';
+  if(!dialog.open)dialog.showModal();$('local-lock-password').focus();
+}
+function openLocalLock(){
+  const current=projectPanel('Workbench login','local-lock');if(!current)return;
+  const enabled=localLock?.enabled();const detail=$('project-detail');
+  detail.append(el('p','Optional local interface lock for this browser. It does not protect public files, isolate repository credentials, or prevent a visitor from bypassing the interface. GitHub still authorizes remote writes.','hint'));
+  if(!localLock){detail.append(el('p','Browser storage is unavailable.','hint'));return;}
+  const password=formField(enabled?'Current password':'New password','',()=>{},{type:'password',hint:enabled?'Enter the current password to disable the lock.':'At least eight characters. This password is local to this browser.'});password.input.autocomplete=enabled?'current-password':'new-password';detail.append(password.wrapper);
+  const confirmation=enabled?null:formField('Confirm password','',()=>{},{type:'password'});if(confirmation){confirmation.input.autocomplete='new-password';detail.append(confirmation.wrapper);}
+  $('project-actions').append(button(enabled?'Disable login':'Enable login',safe(async()=>{
+    if(enabled){if(!await localLock.disable(password.input.value))throw new Error('Incorrect password.');}
+    else {if(password.input.value!==confirmation.input.value)throw new Error('Passwords do not match.');await localLock.enable(password.input.value);}
+    password.input.value='';closeProject(true);notify(enabled?'Workbench login disabled.':'Workbench login enabled.','success');
+  }),'primary'));
+  if(enabled)$('project-actions').append(button('Lock now',()=>{if(workspacesDirty()){notify('Save or discard unfinished edits before locking.','error');return;}closeProject(true);localLock.lock();lockScreen();}));
+}
+$('local-lock-settings').onclick=()=>safe(openLocalLock)();
+$('local-lock-dialog').addEventListener('cancel',event=>event.preventDefault());
+$('local-lock-form').addEventListener('submit',async event=>{
+  event.preventDefault();const field=$('local-lock-password'), submit=$('local-lock-submit');if(submit.disabled)return;submit.disabled=true;
+  try{if(!await localLock.unlock(field.value))throw new Error('Incorrect password.');field.value='';$('local-lock-dialog').close();}
+  catch(error){$('local-lock-status').textContent=error.message;field.value='';field.focus();}finally{submit.disabled=false;}
+});
 const publishingEnabled = () => manifest?.publishing?.enabled === true;
 const safe = action => (...args) => Promise.resolve().then(() => action(...args)).catch(showError);
 const titleOf = record => display(record[schema?.presentation?.primary || schema?.fields?.find(field=>field.type!=='relation')?.name || 'id'] ?? record.id);
@@ -122,7 +153,7 @@ async function switchWorkspace(next) {
   if(next==='loom'&&!loom) {
     $('loom-view').disabled=true;
     try {
-      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.7').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
+      loomMount ||= import('./loom.js?v=0.6.0-rc.5&patch=04.9').then(({mountLoom})=>mountLoom({host:$('loom-workspace'),knott,notify,onDirty:updateStatus}));
       loom=await loomMount;
     } catch(error) { loomMount=null;throw error; }
     finally { $('loom-view').disabled=false; }
@@ -806,6 +837,12 @@ async function openRepository() {
   const rememberField=el('div',null,'field'),rememberHead=el('div',null,'field-head');
   rememberHead.append(remember,helpHint('The default connection lasts for this tab’s session and survives refresh. Remembering keeps it in this browser until Disconnect. Local and hosted sites have separate browser storage.','Help: Remember on this device'));rememberField.append(rememberHead);
   $('project-detail').append(repo.wrapper,branch.wrapper,token.wrapper,rememberField);
+  const allowedDestination=directPreference.get();
+  const direct=toggle('Allow direct Push from this website',sameRepository(allowedDestination,repoSettings),value=>{
+    try{if(value&&!repository)throw new Error('Connect the repository first.');directPreference.set(value?repoSettings:null);notify(value?'Direct Push enabled for this repository.':'Direct Push disabled.','success');}
+    catch(error){direct.querySelector('input').checked=!!directPreference.get();showError(error);}
+  });direct.querySelector('input').disabled=!repository&&!allowedDestination;direct.querySelector('input').name='direct-publishing';
+  $('project-detail').append(direct,el('p','Allows a single Input action to be committed from the website using this browser’s connected access key. Review other drafts in Workbench. Only enable on trusted themes.','hint'));
   const connect=button(repository?'Reconnect':'Connect repository',safe(async()=>{
     const parts=repo.input.value.trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,'').split('/');
     if(parts.length!==2||!parts.every(Boolean))throw new Error('Enter a repository as owner/repository.');
@@ -1039,7 +1076,8 @@ try{
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
   const parameters = new URLSearchParams(globalThis.location?.search || '');
   if (parameters.get('view') === 'loom') await switchWorkspace('loom');
-  if (parameters.get('setup') === '1') openGettingStarted();
+  if (parameters.get('setup') === '1' && !localLock?.locked()) openGettingStarted();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
 
+lockScreen();
 void reconnectSavedRepository();

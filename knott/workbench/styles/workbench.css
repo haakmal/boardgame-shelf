@@ -273,3 +273,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:v
 .field-order-label { flex:1; min-width:0; overflow-wrap:anywhere; }
 .field-order-row.drop-target { background:var(--selected); }
 .field-order-row .icon-button { font-size:14px; }
+
+.knott-lock-dialog {max-width:min(400px,calc(100vw - 32px));}
+.knott-lock-dialog::backdrop {background:var(--surface);}
+.knott-lock-dialog .detail {display:grid;gap:12px;}

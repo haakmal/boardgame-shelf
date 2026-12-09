@@ -1,5 +1,5 @@
 // Small GitHub Git Data API adapter. Tokens stay private here; the workbench owns persistence.
-import { safePath } from './knott.js?v=0.6.0-rc.5&patch=04.7';
+import { safePath } from './knott.js?v=0.6.0-rc.5&patch=04.9';
 
 export class GitConflictError extends Error {
   constructor(message, review) { super(message); this.name = 'GitConflictError'; this.code = 'CONFLICT'; if (review) this.review = review; }
@@ -104,7 +104,7 @@ export class GitHubRepository {
     }
     return { head, files };
   }
-  async commit(changes, message = 'Update Knott data') {
+  async commit(changes, message = 'Update Knott data', {beforeWrite} = {}) {
     if (this.#busy) throw new Error('A commit is already in progress.');
     const submitted = submittedChanges(changes);
     if (typeof message !== 'string' || !message.trim()) throw new Error('Enter a commit message.');
@@ -115,6 +115,7 @@ export class GitHubRepository {
       const review = await this.review(submitted), { head } = review;
       const conflict = review.files.find(file => file.status === 'conflict');
       if (conflict) throw new GitConflictError(`${conflict.path} changed in GitHub. Your drafts are kept. Review the GitHub version and resolve this file before trying again.`, review);
+      if (beforeWrite) await beforeWrite(head);
       const pending = review.files.filter(file => file.status === 'ready');
       const alreadyApplied = review.files.length - pending.length;
       if (!pending.length) return { sha: head, url: `https://github.com/${this.repository}/commit/${head}`, files: 0, alreadyApplied };
@@ -128,6 +129,7 @@ export class GitHubRepository {
       try {
         await this.request(`git/refs/heads/${pathSegments(this.branch)}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
       } catch (error) {
+        if (error.status === 401 || error.status === 403 || error.status === 404) throw error;
         if (error.status === 409 || error.status === 422) throw new GitConflictError('The branch moved or rejected this commit. Your drafts are kept; refresh and reconcile before retrying.');
         // A timeout can happen after GitHub accepted the write. Inspect the
         // branch once, without sending the commit again.

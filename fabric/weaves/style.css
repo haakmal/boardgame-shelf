@@ -112,3 +112,4 @@
 
 /* Conditional Input fields, including empty checkbox groups. */
 .knott-weave-field[hidden], .knott-weave-checkboxes[hidden] { display: none !important; }
+.knott-weave-icon[data-icon="cloud-arrow-up"] { --weave-icon:url('../../knott/workbench/icons/cloud-arrow-up.svg'); }

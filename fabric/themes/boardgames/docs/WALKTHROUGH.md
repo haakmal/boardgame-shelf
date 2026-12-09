@@ -307,3 +307,8 @@ Replace the example ID if Loom generated a different one. No extra script or sty
 ## Native Relations (01.6)
 
 For an intrinsic inverse list such as owned expansions, use the Relation field in Knott 04.7 instead of placing a Filtered list weave. Set Source String to Games, Reference field to Base game, Display field to Title, and optional source condition Expansion is Yes. Use the separate Visibility condition Expansion is not Yes for the current knot. Include the new field in explicitly selected Page fields. Related entry-only knots render as plain text. Remove a duplicate placed weave if you no longer need it. No edits to `settings.js` or `knot.html` are required.
+
+
+## Direct Push (01.7)
+
+Requires Knott 04.9. In Workbench, connect your repository and enable **Allow direct Push from this website** under Repository. Return to the site in the same tab, or use a remembered connection on this trusted browser. After Played saves an isolated play, select Push to commit that change. The new default Knott toast follows the shelf’s light/dark appearance. Missing credentials, conflicting drafts or a failed request leave your play in browser drafts. Review in Workbench if Push is unavailable or an outcome is uncertain. No new weave, settings change, homepage edit or data migration is required.

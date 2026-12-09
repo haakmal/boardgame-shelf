@@ -450,3 +450,22 @@ test('create Input skips untouched hidden fields rather than writing an empty va
   await mountWeave(node,{knott:store,writer:store,config:{type:'form',source:'games',fields:['title','expansion','base_game'],values:{min_players:1,max_players:2,available:true}}});
   await enter(node,'title','New base'); await submit(node); assert.match(message(node),/Draft saved/); assert.equal(Object.hasOwn((await store.get('games')).at(-1),'base_game'),false);
 });
+
+test('enabled direct publishing displays Push and a missing access key leaves the new draft intact',async()=>{
+  const {directPublishingPreference}=await import('../core/site-publisher.js');
+  const project=new URL('../../',import.meta.url).href;
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage'), data=new Map();
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  Object.defineProperty(globalThis,'localStorage',{value:storage,configurable:true});
+  try{
+    directPublishingPreference(project,storage).set({owner:'owner',repo:'shelf',branch:'main'});
+    const {store}=await inputProject(),node=root();
+    await mountWeave(node,{knott:store,writer:store,config:createConfig});
+    assert.equal(button(node,'Push').hidden,true);
+    await enter(node,'game_id','azul');await enter(node,'date','2026-12-09');await submit(node);
+    assert.equal(button(node,'Push').hidden,false);assert.match(message(node),/no access key/);
+    await button(node,'Push').fire('click');assert.match(message(node),/Failed: No access key/);assert.equal(store.changes().length,1);
+    const preview=root();await mountWeave(preview,{knott:store,config:createConfig,preview:true});
+    await enter(preview,'game_id','azul');await enter(preview,'date','2026-12-09');await submit(preview);assert.equal(button(preview,'Push').hidden,true);
+  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage;}
+});

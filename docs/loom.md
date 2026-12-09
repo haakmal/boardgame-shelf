@@ -163,3 +163,7 @@ hideEmpty: true
 ```
 
 Use either `value` or `context` on a condition, never both. Existing fixed conditions require no changes. Standard read-only embeds continue to use published data; draft-aware custom mounts such as Boardgame Shelf can share the draft client.
+
+### Direct Push for live Input weaves
+
+Input still saves a browser draft first. A connected editor can opt into direct Push in **Knott → Repository**. When one saved action can safely be isolated, Push commits its String data file to the displayed repository and branch. It does not publish unrelated drafts. A missing or rejected token, changed remote data or uncertain outcome retains the draft and shows feedback; review complex changes in Workbench. Loom preview never writes or shows an active Push action. The local Workbench login is independent of this GitHub authorization.
