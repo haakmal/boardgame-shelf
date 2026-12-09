@@ -1,6 +1,7 @@
 // Field semantics and accessibility associations, without a browser layout engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import { recordFields } from '../workbench/fields.js';
 
 class Element {
@@ -27,9 +28,12 @@ class Element {
   }
   setAttribute(name, value) { this.attributes[name] = String(value); if (name === 'id') this.id = String(value); }
   getAttribute(name) { return name === 'id' ? this.id ?? null : this.attributes[name] ?? null; }
+  replaceChildren(...nodes) { for (const child of this.children) child.parentElement=null; this.children=[]; this._text=''; this.append(...nodes); }
+  setSelectionRange(start,end) { this.selectionStart=start; this.selectionEnd=end; }
+  focus() { this.focused=true; }
   addEventListener(name, listener) { (this.events[name] ??= []).push(listener); }
-  async fire(name) {
-    const event = { target: this, preventDefault() { this.defaultPrevented = true; } };
+  async fire(name, props = {}) {
+    const event = { target: this, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.propagationStopped=true; }, ...props };
     for (const listener of this.events[name] || []) await listener(event);
     return event;
   }
@@ -206,4 +210,51 @@ test('relation editor lists computed entries and only stores the optional websit
  assert.match(form.querySelector('.relation-editor-list').textContent,/Mosaic/);assert.ok(!names(form).includes('expansions'));
  const checkbox=controls(form).find(input=>input.name==='relationVisibility-expansions');assert.equal(checkbox.checked,true);checkbox.checked=false;await checkbox.fire('input');
  assert.deepEqual(data.relationVisibility,{expansions:false});assert.equal(data.expansions,undefined);assert.deepEqual(changes,['relationVisibility']);
+});
+
+
+test('list suggestions use only the matching String field and complete the active line with saved spelling',async t=>{
+  installDocument(t);
+  const schema={fields:[{name:'categories',label:'Categories',type:'list'},{name:'tags',type:'list'}]};
+  const records=[{id:'azul',categories:['Abstract','Strategy','Strategy'],tags:['Strange']},{id:'root',categories:['Strategy','Asymmetric','  Tile placement  ']},{id:'mosaic',entryOnly:true,categories:['Strategic planning','Abstract']},{id:'other',categories:['','abc\ndef',null,7]}];
+  const calls=[],changes=[],data={id:'new',categories:['Abstract','str','Tile placement']};
+  const form=await recordFields(schema,data,{get:async name=>{calls.push(name);return records;}},name=>changes.push(name),{source:'games'});
+  assert.deepEqual(calls,['games'],'load one collection snapshot, not a request per list');
+  const [input,tags]=controls(form),panel=input.parentElement.querySelector('.list-suggestions');
+  assert.equal(panel.hidden,true); assert.equal(input.getAttribute('aria-controls'),panel.id);
+  input.setSelectionRange(12,12);await input.fire('focus');
+  assert.deepEqual(panel.querySelectorAll('button').map(b=>b.textContent),['Strategic planning','Strategy']);
+  assert.equal(panel.querySelectorAll('button').filter(b=>b.textContent==='Strategy').length,1);
+  const choice=panel.querySelectorAll('button').find(b=>b.textContent==='Strategy');
+  assert.equal(choice.type,'button'); assert.equal(choice.getAttribute('aria-label'),'Use Strategy');
+  await choice.fire('click');assert.equal(input.value,'Abstract\nStrategy\nTile placement');
+  assert.deepEqual(data.categories,['Abstract','Strategy','Tile placement']);assert.deepEqual(changes,['categories']);
+  assert.equal(input.selectionStart,'Abstract\nStrategy'.length);assert.equal(input.focused,true);assert.equal(panel.hidden,true);
+  input.value+='\nNovel category'; input.setSelectionRange(input.value.length,input.value.length);await input.fire('input');
+  assert.equal(panel.hidden,true);assert.equal(data.categories.at(-1),'Novel category');
+  await tags.fire('focus');assert.deepEqual(tags.parentElement.querySelector('.list-suggestions').querySelectorAll('button').map(b=>b.textContent),['Strange']);
+  assert.equal(records[0].categories.length,3,'source records are not modified');
+});
+
+test('suggestions offer bounded, case-insensitive matches, keep free editing, and dismiss on leaving the field',async t=>{
+  installDocument(t);
+  const field={name:'categories',type:'list'},data={categories:['tile']};
+  const records=[{categories:['Tile placement','Word','Deck building','Dice','Party','Strategy','Cooperative','Abstract','Auction','Euro','TILE','Other']}];
+  const form=await recordFields({fields:[field]},data,{get:async()=>records},()=>{},{source:'games'});
+  const input=form.querySelector('textarea'),wrapper=input.parentElement,panel=wrapper.querySelector('.list-suggestions');
+  input.setSelectionRange(4,4);await input.fire('focus');
+  assert.deepEqual(panel.querySelectorAll('button').map(b=>b.textContent),['TILE','Tile placement']);
+  await wrapper.fire('focusout',{relatedTarget:panel.querySelector('button')});assert.equal(panel.hidden,false);
+  const escape=await wrapper.fire('keydown',{key:'Escape'});assert.equal(escape.defaultPrevented,true);assert.equal(escape.propagationStopped,true);assert.equal(panel.hidden,true);
+  input.value='';input.setSelectionRange(0,0);await input.fire('input');assert.equal(panel.querySelectorAll('button').length,6);
+  await wrapper.fire('focusout',{relatedTarget:new Element('input')});assert.equal(panel.hidden,true);
+  input.value='\nWord';input.setSelectionRange(0,0);await input.fire('focus');
+  assert.equal(panel.querySelectorAll('button').some(b=>b.textContent==='Word'),false);
+  input.setSelectionRange(0,5);await input.fire('click');assert.equal(panel.hidden,true,'do not replace a multi-line selection');
+  assert.deepEqual(data.categories,[],'merely browsing suggestions does not change data');
+});
+
+test('Relation direct-child checkbox labels share the standard flex gap and typography',async()=>{
+  const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');
+  assert.match(css,/\.checkbox-label,\.field>\.checkbox-label,\.field-head>\.checkbox-label\s*\{[^}]*display:flex;[^}]*gap:var\(--space-2\)/);
 });

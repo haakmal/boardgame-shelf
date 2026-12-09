@@ -7,13 +7,82 @@ let controlSequence = 0;
 const fieldHelp = {
   text: 'Enter a single line of text.', textarea: 'Enter longer plain text. Line breaks are preserved.',
   number: 'Enter a number within any defined limits.', boolean: 'Checked is true; unchecked is false.',
-  date: 'Choose a calendar date.', list: 'One item per line. Empty lines are ignored.',
+  date: 'Choose a calendar date.', list: 'One item per line. Choose a suggestion to reuse an existing value, or enter a new one. Empty lines are ignored.',
   select: 'Choose one of the configured options.', reference: 'Select a knot from the linked string.',
   markdown: 'Use simple Markdown for headings, emphasis, lists, links and code. HTML is displayed as text.',
   url: 'Enter an https:// link, an email link, or a path within this site.',
   image: 'Enter an https:// image URL or a repository path such as fabric/media/cover.jpg.'
 };
 export { FIELD_TYPES as fieldTypes } from '../core/field-values.js';
+/** Suggestions are drawn from the same field of the current String, never a fixed vocabulary. */
+function listSuggestions(wrapper, input, field, records, commit) {
+  const values = [...new Set(records.flatMap(record => Array.isArray(record[field.name])
+    ? record[field.name].filter(value => typeof value === 'string').map(value => value.trim()).filter(value => value && !/[\r\n]/.test(value)) : []))]
+    .sort((a,b) => a.localeCompare(b, undefined, {sensitivity:'base'}) || a.localeCompare(b));
+  if (!values.length) return;
+  const panel = el('div', null, 'list-suggestions');
+  panel.id = `${input.id}-suggestions`;
+  panel.setAttribute('role','group');
+  panel.setAttribute('aria-label',`Suggestions for ${field.label || field.name}`);
+  panel.hidden = true;
+  input.setAttribute('aria-controls',panel.id);
+  wrapper.append(panel);
+  const close = () => { panel.hidden = true; panel.replaceChildren(); };
+  const activeLine = () => {
+    const text = input.value, caret = input.selectionStart ?? text.length, end = input.selectionEnd ?? caret;
+    const start = caret === 0 ? 0 : text.lastIndexOf('\n',caret-1)+1;
+    const next = text.indexOf('\n',caret);
+    const stop = next < 0 ? text.length : next;
+    return end > stop ? null : {text,start,stop,query:text.slice(start,stop).trim()};
+  };
+  let focused = false;
+  function refresh() {
+    if (!focused || input.disabled) return close();
+    const line = activeLine();
+    if (!line) return close();
+    const {text,start,stop,query} = line;
+    const needle = query.toLocaleLowerCase();
+    const used = new Set((text.slice(0,start)+'\n'+text.slice(stop)).split(/\r?\n/).map(value => value.trim().toLocaleLowerCase()));
+    const matches = values.filter(value => !used.has(value.toLocaleLowerCase()) && value !== query && value.toLocaleLowerCase().includes(needle));
+    // Prefix matches first; preserve alphabetical order within each group.
+    matches.sort((a,b) => Number(b.toLocaleLowerCase().startsWith(needle))-Number(a.toLocaleLowerCase().startsWith(needle)));
+    close();
+    if (!matches.length) return;
+    panel.append(el('span','Suggestions','list-suggestions-label'));
+    for (const value of matches.slice(0,6)) {
+      const choice = el('button',value,'list-suggestion');
+      choice.type = 'button';
+      choice.setAttribute('aria-label',`Use ${value}`);
+      // Keep the caret when using a pointer. Keyboard users can Tab to the buttons.
+      choice.addEventListener('mousedown',event => event.preventDefault());
+      choice.addEventListener('click',() => {
+        if (input.disabled || input.value !== text) return close();
+        input.value = text.slice(0,start)+value+text.slice(stop);
+        input.focus();
+        input.setSelectionRange(start+value.length,start+value.length);
+        close();
+        commit();
+      });
+      panel.append(choice);
+    }
+    panel.hidden = false;
+  }
+  input.addEventListener('focus',()=>{focused=true;refresh();});
+  input.addEventListener('input',event=>{if(!event.isComposing)refresh();});
+  input.addEventListener('compositionend',refresh);
+  input.addEventListener('click',refresh);
+  input.addEventListener('keyup',event=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key))refresh();});
+  // Only dismiss on leaving the entire field, including its suggestion buttons.
+  wrapper.addEventListener('focusout',event=>{
+    let target=event.relatedTarget;
+    while(target && target!==wrapper)target=target.parentElement;
+    if(!target){focused=false;close();}
+  });
+  wrapper.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && !panel.hidden){event.preventDefault();event.stopPropagation();input.focus();close();}
+  });
+}
+
 export async function recordFields(schema, data, knott, onChange, {source} = {}) {
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
@@ -28,6 +97,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     for (const group of groups) group.hidden = Array.from(group.children).every(child => child.hidden);
   }
   const relations=await resolveRelations(knott,source,schema);
+  const listRecords = source && schema.fields.some(field=>field.type==='list') ? await knott.get(source) : [];
   for (const field of schema.fields) {
     const wrapper = el('div', null, 'field');
     const id = `field-${++controlSequence}`;
@@ -75,11 +145,12 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     }
     input.id = id; input.name = field.name;
     entries.push({field,wrapper,input});
-    input.addEventListener('input', () => {
+    const commit = () => {
       data[field.name] = fieldInputValue(field, input);
       updateVisibility();
       onChange(field.name);
-    });
+    };
+    input.addEventListener('input', commit);
     const help = field.description || fieldHelp[field.type];
     if (help) {
       const head=el('div',null,'field-head');
@@ -88,6 +159,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       input.setAttribute('aria-describedby',description.id);
       label.replaceWith(head);head.append(label,hint);
     }
+    if (field.type === 'list') listSuggestions(wrapper,input,field,listRecords,commit);
     if (field.type === 'boolean') {
       if (!checkboxGroup) {
         checkboxGroup=el('div',null,'checkbox-grid');

@@ -145,7 +145,7 @@ tbody tr.active:hover { background:var(--selected); }
 .field-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
 .checkbox-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2) var(--space-4); min-width:0; }
 .checkbox-grid>.field { min-width:0; }
-.checkbox-label,.field-head>.checkbox-label { display:flex; gap:var(--space-2); align-items:center; min-width:0; min-height:var(--control-height); padding:var(--space-2) 0; margin:0; font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.checkbox-label,.field>.checkbox-label,.field-head>.checkbox-label { display:flex; gap:var(--space-2); align-items:center; min-width:0; min-height:var(--control-height); padding:var(--space-2) 0; margin:0; font-size:13px; font-weight:500; overflow-wrap:anywhere; }
 .checkbox-label>span { min-width:0; }
 .field .checkbox-label { min-height:var(--control-height); }
 .field-head:has(.checkbox-label) .field-help summary { top:6px; }
@@ -253,3 +253,8 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:v
 @media(forced-colors:active) { .configuration-highlight-window { visibility:hidden; } .configuration-source { background:Canvas; color:CanvasText; -webkit-text-fill-color:CanvasText; caret-color:CanvasText; } }
 .relation-editor-list { margin:4px 0; padding-inline-start:20px; font-size:var(--font-size); }
 .relation-editor-list li { padding-block:2px; }
+
+/* List suggestions are ordinary compact buttons, not a second value editor. */
+.list-suggestions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1); min-width:0; }
+.list-suggestions-label { font-size:11px; color:var(--muted); margin-right:var(--space-1); }
+.list-suggestion { min-height:28px; padding:var(--space-1) var(--space-2); font-size:12px; font-weight:400; max-width:100%; overflow-wrap:anywhere; text-align:left; white-space:normal; }

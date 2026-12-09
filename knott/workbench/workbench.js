@@ -16,7 +16,7 @@ import { recordView, fieldsTable, observeTableValues } from './records.js?v=0.6.
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.7';
+import { recordFields, fieldTypes } from './fields.js?v=04.7.1';
 import { createToast } from './toasts.js';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
