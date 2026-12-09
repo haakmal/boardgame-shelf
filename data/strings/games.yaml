@@ -79,6 +79,7 @@
   categories:
     - Card Game
     - Novel-based
+    - Trick-taking
   available: true
   notes: ""
   image: https://cf.geekdo-images.com/uC4N_3kQdoHefNPesAHCzQ__itemrep@2x/img/SYxagNMNuyInZ-zFJlzL78ZZj0E=/fit-in/492x600/filters:strip_icc()/pic8437787.png
@@ -93,6 +94,7 @@
   categories:
     - Card Game
     - Novel-based
+    - Trick-taking
   notes: ""
   image: https://cf.geekdo-images.com/TSwHNId9CUCq-bxAGmNJiQ__itemrep@2x/img/bpmmT1MVjWozNT-m0Wl0ixHGmRE=/fit-in/492x600/filters:strip_icc()/pic9044877.png
   id: 1fafa34d-de41-4e2a-8140-49add350b0ec
@@ -444,3 +446,593 @@
   base-game: c3aa56d8-6611-40b6-bd40-fb634cd2ab8c
   id: 610734ea-8514-4fe9-badd-1c9a9c4547bd
   slug: imperial-settlers-we-didn-t-start-the-fire
+- available: true
+  expansion: false
+  categories:
+    - Engine Building
+    - Tableau Building
+    - Family
+    - Card Game
+  complexity: 2.8
+  title: Everdell
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/fjE7V5LNq31yVEW_yuqI-Q__itemrep@2x/img/rCk5yWDLA7IBpIqBw8Sc0OOh7aE=/fit-in/492x600/filters:strip_icc()/pic3918905.png
+  play_time: 150
+  id: d42fb675-2efc-47d2-923a-2c6ce6a6f0b1
+  slug: everdell
+- available: true
+  expansion: false
+  categories:
+    - Thematic
+    - Horror
+    - Storytelling
+    - Adventure
+  title: Eldritch Horror
+  min_players: 1
+  max_players: 8
+  image: https://cf.geekdo-images.com/oxdsZKIX5_3ovDo38EIaeg__itemrep@2x/img/mv3vvwTJJUIsOED7m2vofHyzT1g=/fit-in/492x600/filters:strip_icc()/pic1872452.jpg
+  play_time: 240
+  complexity: 3.3
+  id: 0755223a-99de-45cc-b102-f0d65ff4fc13
+  slug: eldritch-horror
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Wargames
+    - Fighting
+    - Territory Building
+  title: Small World
+  min_players: 2
+  max_players: 5
+  image: https://cf.geekdo-images.com/aoPM07XzoceB-RydLh08zA__itemrep@2x/img/BabTTgEL6Yl0SoDzh9yyx_3mtp8=/fit-in/492x600/filters:strip_icc()/pic428828.jpg
+  play_time: 80
+  complexity: 2.3
+  id: 0601fae6-809a-4c99-8ae7-628f47d6f3d7
+  slug: small-world
+- available: true
+  expansion: false
+  categories:
+    - Economic
+    - Territory Building
+    - Family
+  title: "Catan: New Energies"
+  min_players: 3
+  max_players: 4
+  image: https://cf.geekdo-images.com/13qLbJbw26XFbPyqMyvrrg__itemrep@2x/img/JwanTizQfK539f7NUrtI4J75neM=/fit-in/492x600/filters:strip_icc()/pic7938331.png
+  play_time: 120
+  complexity: 2
+  id: 682f672d-66f8-4248-93ae-22f156d62195
+  slug: catan-new-energies
+- available: true
+  expansion: false
+  categories:
+    - Family
+    - Card Game
+    - Tableau Building
+  title: Castle Combo
+  min_players: 2
+  max_players: 5
+  complexity: 1.7
+  play_time: 30
+  image: https://cf.geekdo-images.com/rGomBfj0FGrZM-w3h5HFWQ__itemrep@2x/img/jjp97z9cm3bbV1oaBcl65QJ8pTw=/fit-in/492x600/filters:strip_icc()/pic8250341.png
+  id: 14d280b0-e2fa-415d-a796-59397a57f07f
+  slug: castle-combo
+- available: true
+  expansion: false
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Star Realms: Frontiers"
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/-CogwvQ7V19RQH0tE6msFw__itemrep@2x/img/Rmc92XRXuEDPd3g-Mp5aI-iKU5o=/fit-in/492x600/filters:strip_icc()/pic4171533.png
+  play_time: 45
+  complexity: 1.8
+  id: 56ccfdd7-4456-4a7b-b870-28b4082b4020
+  slug: star-realms-frontiers
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Star Realms: Gambit Set"
+  min_players: 1
+  max_players: 6
+  image: https://cf.geekdo-images.com/OupFs1Wo9G3t2M4RR0YnSg__itemrep@2x/img/nDhs-AOXgAfM3vP2CCu1XtsxyvM=/fit-in/492x600/filters:strip_icc()/pic3794772.jpg
+  base-game: 56ccfdd7-4456-4a7b-b870-28b4082b4020
+  play_time: null
+  id: 144a2a46-9b00-4554-af54-29b1c57fca43
+  slug: star-realms-gambit-set
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Star Realms: Crisis – Bases & Battleships"
+  min_players: 2
+  max_players: 6
+  image: https://cf.geekdo-images.com/rVH3w2rb57j6r8CYjfXyPA__itemrep@2x/img/I4Bsg0qYh4MLHM5FYoUSrEuGc5g=/fit-in/492x600/filters:strip_icc()/pic2255562.png
+  base-game: 56ccfdd7-4456-4a7b-b870-28b4082b4020
+  play_time: null
+  id: f4e154bd-afa2-44c5-b8ce-3bd04a71b2a4
+  slug: star-realms-crisis-bases-battleships
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Star Realms: Crisis – Heroes"
+  min_players: 2
+  max_players: 6
+  image: https://cf.geekdo-images.com/PuZUHoyw6MCgIGsMpO3V9A__itemrep@2x/img/qSAt3VorOpAvijI00bfn3r9E2w0=/fit-in/492x600/filters:strip_icc()/pic2255577.png
+  base-game: 56ccfdd7-4456-4a7b-b870-28b4082b4020
+  play_time: null
+  id: 703cb811-5241-463a-a729-afa7486070f9
+  slug: star-realms-crisis-heroes
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Star Realms: Crisis – Events"
+  min_players: 2
+  max_players: 6
+  image: https://cf.geekdo-images.com/To4ormHzeVKamqfnjDpsPA__itemrep@2x/img/B1J2apDbleVAwBK58nThCGbaU2g=/fit-in/492x600/filters:strip_icc()/pic2255575.png
+  base-game: 56ccfdd7-4456-4a7b-b870-28b4082b4020
+  play_time: null
+  id: 869af769-8d23-4b5e-8ac2-e1af20823958
+  slug: star-realms-crisis-events
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Star Realms: Crisis – Fleets & Fortresses"
+  min_players: 2
+  max_players: 6
+  image: https://cf.geekdo-images.com/rWbtRyK9R7hfIYJeBAwNlw__itemrep@2x/img/aUaTY8gw2XTdP9HLiwO548IBUS0=/fit-in/492x600/filters:strip_icc()/pic2255568.png
+  base-game: 56ccfdd7-4456-4a7b-b870-28b4082b4020
+  play_time: null
+  id: effe7c5e-4eeb-4b38-b82f-a9e79a0ec254
+  slug: star-realms-crisis-fleets-fortresses
+- available: true
+  expansion: false
+  categories:
+    - Deck Building
+    - Fighting
+  title: Hero Realms
+  min_players: 2
+  max_players: 4
+  image: https://cf.geekdo-images.com/6xc4TuJynN5o_ZF0fHOdAA__itemrep@2x/img/JqZ1a5-UuXcRI5cqW3PByR6lgLI=/fit-in/492x600/filters:strip_icc()/pic6162556.png
+  play_time: 45
+  complexity: 1.8
+  id: 3bbc164d-4a0c-414d-9058-cacc7d4fc18c
+  slug: hero-realms
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Hero Realms: The Ruins of Thandar Campaign Deck"
+  min_players: 1
+  max_players: 5
+  image: https://cf.geekdo-images.com/hOYHedj_lE_AK5wbzkNrsQ__itemrep/img/pqTO7RO2b0UUWlppvxqn452T3LE=/fit-in/246x300/filters:strip_icc()/pic3762125.jpg
+  play_time: 45
+  complexity: 2.4
+  base-game: 3bbc164d-4a0c-414d-9058-cacc7d4fc18c
+  id: 3e65419d-a95d-4e80-9e2a-b768ecc0a833
+  slug: hero-realms-the-ruins-of-thandar-campaign-deck
+- available: true
+  expansion: true
+  categories:
+    - Deck Building
+    - Fighting
+  title: "Hero Realms: Boss Deck – Lich"
+  min_players: 2
+  max_players: 4
+  image: https://cf.geekdo-images.com/xY9nCxQpyLRBupeJEMd9sw__itemrep@2x/img/28oVJ8q0yQz4tB56WEdz59oUhQc=/fit-in/492x600/filters:strip_icc()/pic3794734.jpg
+  play_time: 45
+  complexity: 2
+  base-game: 3bbc164d-4a0c-414d-9058-cacc7d4fc18c
+  id: 3d4faaed-832e-4c1f-a739-1a72b7830bee
+  slug: hero-realms-boss-deck-lich
+- available: true
+  expansion: false
+  categories:
+    - Party
+    - Deduction
+    - Word Game
+  title: Codenames
+  min_players: 2
+  max_players: 8
+  image: https://cf.geekdo-images.com/nC6ifPCDnAItwoKSKXVrnw__itemrep@2x/img/aunQPNKfQbrb3ok4ayEhC4osqkc=/fit-in/492x600/filters:strip_icc()/pic8907965.jpg
+  play_time: 15
+  complexity: 1
+  id: 4085e977-72d0-4663-9f2c-bd09777eb6e3
+  slug: codenames
+- available: true
+  expansion: false
+  categories:
+    - Deduction
+    - Hidden Role
+    - Party
+    - Bluffing
+  title: Salem 1692
+  min_players: 4
+  max_players: 12
+  image: https://cf.geekdo-images.com/xUurReSy2Amlx4hGj1fPvQ__itemrep/img/Xr5I57NcNwwYLPAs_dRIBmfsoGU=/fit-in/246x300/filters:strip_icc()/pic4204062.jpg
+  play_time: 35
+  complexity: 2
+  id: 8e801abb-2e8a-4183-8fee-748e68907df3
+  slug: salem-1692
+- available: true
+  expansion: false
+  categories:
+    - Economic
+    - Transportation
+  title: Brass Lancashire
+  image: https://cf.geekdo-images.com/tHVtPzu82mBpeQbbZkV6EA__itemrep@2x/img/DI6x-Ji_a5gl77UrkbiT9kekpXg=/fit-in/492x600/filters:strip_icc()/pic3469216.jpg
+  complexity: 4
+  play_time: 120
+  min_players: 2
+  max_players: 4
+  id: 7f6c3af8-df4d-4a8f-a99b-2876302644d9
+  slug: brass-lancashire
+- available: true
+  expansion: false
+  categories:
+    - Economic
+    - Family
+    - Tile Laying
+  title: Superstore 3000
+  min_players: 2
+  max_players: 4
+  play_time: 45
+  complexity: 2
+  image: https://cf.geekdo-images.com/XKNqw6mBwcVIrD9z8OLerw__itemrep@2x/img/U0f4sbvLo1ZuCl3BtrsR9R_Pp2s=/fit-in/492x600/filters:strip_icc()/pic8371127.jpg
+  id: b2556ebf-50e1-4542-ae8a-e85674b46244
+  slug: superstore-3000
+- available: true
+  expansion: false
+  categories:
+    - Legacy
+    - Ameritrash
+    - Thematic
+    - Horror
+    - Hidden Role
+  title: Betrayal Legacy
+  min_players: 3
+  max_players: 6
+  image: https://cf.geekdo-images.com/F4-UGFUM3FfVLWsgBgpFLQ__itemrep@2x/img/evUaOdJdzJzB7oF8vfrCUt4R8v8=/fit-in/492x600/filters:strip_icc()/pic4314964.jpg
+  play_time: 120
+  complexity: 3
+  id: 54d759b5-4a85-4e70-a567-9c7d419d613d
+  slug: betrayal-legacy
+- available: true
+  expansion: false
+  categories:
+    - Legacy
+    - Wargames
+    - Area Control
+  title: Risk Legacy
+  min_players: 3
+  max_players: 5
+  image: https://cf.geekdo-images.com/LxKu8_oihOQftb2npGvWMw__itemrep/img/AGh-GI5LWLzJSHEZdM9PzZh_27g=/fit-in/246x300/filters:strip_icc()/pic1196938.jpg
+  play_time: 180
+  complexity: 2.5
+  id: 5ba5ac33-b38d-4302-b7d1-4fcf4ae3e3ee
+  slug: risk-legacy
+- available: true
+  expansion: false
+  categories:
+    - Thematic
+    - Wargames
+    - Area Control
+  title: "Risk: Game of Thrones"
+  min_players: 2
+  max_players: 7
+  image: https://cf.geekdo-images.com/UNici3J_3qZIYeEapfaLpg__itemrep/img/7kHWp8AeVgZ8fzvj2lX0L3rBgDw=/fit-in/246x300/filters:strip_icc()/pic2568573.jpg
+  play_time: 240
+  complexity: 2.7
+  id: 317d85b4-3387-48d8-95a8-007f274de185
+  slug: risk-game-of-thrones
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Economic
+  title: "Century: Big Box"
+  min_players: 2
+  max_players: 4
+  image: https://cf.geekdo-images.com/wHakScdsKjEo7F2RMvsT8g__itemrep@2x/img/7LGRSqnmrbu3p3aVYsIvUvFDKd8=/fit-in/492x600/filters:strip_icc()/pic7400020.png
+  play_time: 45
+  complexity: 2
+  id: 429088d3-3baa-4870-bc11-95eb6b7cdf3f
+  slug: century-big-box
+- available: true
+  expansion: false
+  categories:
+    - Engine Building
+    - Area Control
+    - Territory Building
+    - Thematic
+  title: Scythe
+  min_players: 1
+  max_players: 5
+  image: https://cf.geekdo-images.com/7k_nOxpO9OGIjhLq2BUZdA__itemrep@2x/img/yNHhBsanOA3BTW2uLRtN0LlGsoE=/fit-in/492x600/filters:strip_icc()/pic3163924.jpg
+  play_time: 120
+  complexity: 3.5
+  id: 2b8dd208-b18d-4ab6-ac82-b67b4bad296f
+  slug: scythe
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Adventure
+    - Card Game
+  title: "Gloomhaven: Buttons & Bugs"
+  min_players: 1
+  max_players: 1
+  image: https://cf.geekdo-images.com/Z6MMX39UEAZT3-f-DlnHsA__itemrep@2x/img/ufiXnf7oJUuNVqRlx8FzZVwLIHY=/fit-in/492x600/filters:strip_icc()/pic8114705.jpg
+  play_time: 20
+  complexity: 3.3
+  id: 772692ea-eff0-494b-a637-213c32beeff6
+  slug: gloomhaven-buttons-bugs
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Set Building
+  title: "Wednesday: The Card Game"
+  min_players: 3
+  max_players: 6
+  image: https://cf.geekdo-images.com/GJYUZxa6VWME-wH8OCp-aw__itemrep/img/yUkFqaGL97nRl2J8pBzDn1FrKV0=/fit-in/246x300/filters:strip_icc()/pic8538456.jpg
+  complexity: 1
+  id: 6e13d1c2-744f-4bbd-8b40-07afd63ae9dc
+  slug: wednesday-the-card-game
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Card Game
+    - Survival
+  title: Friday
+  min_players: 1
+  max_players: 1
+  image: https://cf.geekdo-images.com/7bBUuYUIyKIBDh_UnNa_Fw__itemrep@2x/img/6UCsE_z0AeGfuCdK1kWl1HngNes=/fit-in/492x600/filters:strip_icc()/pic1513328.jpg
+  play_time: 25
+  complexity: 2
+  id: e78dec70-99c2-4f18-93a4-4e078bfbd80b
+  slug: friday
+- available: true
+  expansion: false
+  categories:
+    - Bluffing
+    - Card Game
+    - Party
+    - Family
+  title: The Epic Beard Game
+  min_players: 3
+  max_players: 8
+  image: https://cf.geekdo-images.com/sbkUDlwDn94mQRegAL9DkQ__itemrep/img/eHrzvPMsNx8OPpc_QmEppWDdgpQ=/fit-in/246x300/filters:strip_icc()/pic6299656.jpg
+  play_time: 75
+  complexity: 1
+  id: 28e749ed-3d2c-4074-aac0-4ed87b79fd49
+  slug: the-epic-beard-game
+- available: true
+  expansion: false
+  categories:
+    - Family
+    - Strategy
+    - Card Game
+    - Economic
+  title: Harbour
+  image: https://cf.geekdo-images.com/ECislQBZPHzEiCHOb1H3Bg__itemrep@2x/img/_NAacLVD3Fc3t42hbNxcScBzCKo=/fit-in/492x600/filters:strip_icc()/pic2726915.jpg
+  min_players: 1
+  max_players: 4
+  play_time: 60
+  complexity: 2
+  id: 2787c7ac-07d3-4ed5-9c7a-3a59d3a1bd3f
+  slug: harbour
+- available: true
+  expansion: false
+  categories:
+    - Engine Building
+    - Card Game
+    - City Building
+    - Economic
+  title: Oh My Goods!
+  image: https://cf.geekdo-images.com/nYIjEKh_0nYX48uD_tLawA__itemrep@2x/img/sgSXa2QcVtEGH0WxYP5CPYIMTVA=/fit-in/492x600/filters:strip_icc()/pic3032677.jpg
+  min_players: 2
+  max_players: 4
+  play_time: 45
+  complexity: 2.3
+  id: 327c7db1-1433-40fb-9460-303aebc3bd29
+  slug: oh-my-goods
+- available: true
+  expansion: true
+  categories:
+    - Engine Building
+    - Card Game
+    - City Building
+    - Economic
+  title: "Oh My Goods!: Longsdale in Revolt"
+  image: https://cf.geekdo-images.com/gy3tAXS3RydIMRIJwkTXCQ__itemrep@2x/img/ty9bGnnUbHGOzVFtf9XS3UzgqBg=/fit-in/492x600/filters:strip_icc()/pic3712899.jpg
+  min_players: 1
+  max_players: 4
+  play_time: 45
+  complexity: 2.3
+  base-game: 327c7db1-1433-40fb-9460-303aebc3bd29
+  id: b0f2f327-7a20-4ac9-b02e-7d2770f6780a
+  slug: oh-my-goods-longsdale-in-revolt
+- available: true
+  expansion: true
+  categories:
+    - Engine Building
+    - Card Game
+    - City Building
+    - Economic
+  title: "Oh My Goods!: Escape to Canyon Brook"
+  image: https://cf.geekdo-images.com/CLlPAqvtxHXMy-hNBTKq4Q__itemrep@2x/img/1xcfn7bKQQI8N7KX0qgIQVV0cY0=/fit-in/492x600/filters:strip_icc()/pic3729077.jpg
+  min_players: 1
+  max_players: 4
+  play_time: 45
+  complexity: 2.5
+  base-game: 327c7db1-1433-40fb-9460-303aebc3bd29
+  id: acc4d839-9532-4e4c-9d60-c17691dbe589
+  slug: oh-my-goods-escape-to-canyon-brook
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Economic
+  title: Mint Works
+  image: https://cf.geekdo-images.com/v05V4Po1FdP2tbIvWOGp-g__itemrep@2x/img/aQeMhRmfC02P2WD6Ig2SqbDyouA=/fit-in/492x600/filters:strip_icc()/pic3418969.png
+  min_players: 1
+  max_players: 4
+  play_time: 20
+  complexity: 1.7
+  id: a5200021-6e24-4e81-b5a6-07519f6d6899
+  slug: mint-works
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Co-operative
+  title: Mint Cooperative
+  image: https://cf.geekdo-images.com/pEaJrQKaFzXhISfFaeFEkA__itemrep@2x/img/7zQnsvStAn1p1Q4RFK-cnCJKytE=/fit-in/492x600/filters:strip_icc()/pic4907863.png
+  min_players: 1
+  max_players: 4
+  play_time: 30
+  complexity: 2
+  id: 5b6ad076-2648-4ef2-acb0-94e6e454e779
+  slug: mint-cooperative
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Trick-taking
+  title: The Fox in the Forest
+  notes: ""
+  min_players: 2
+  max_players: 2
+  play_time: 30
+  image: https://cf.geekdo-images.com/spcy6nvsfq-hxYgwEpmidQ__itemrep@2x/img/2LwswXG1Sz67MMuoPQDQBca8vOM=/fit-in/492x600/filters:strip_icc()/pic3496085.jpg
+  complexity: 1.5
+  id: 641e0155-5875-47f4-8c53-827aee07675f
+  slug: the-fox-in-the-forest
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Economic
+    - Set Building
+  title: Jaipur
+  min_players: 2
+  max_players: 2
+  image: https://cf.geekdo-images.com/_LTujSe_o16nvjDC-J0seA__itemrep@2x/img/Gegca8Y6LO7RuZFDYzRx89KjE6o=/fit-in/492x600/filters:strip_icc()/pic5100947.jpg
+  play_time: 30
+  complexity: 1.5
+  id: 7fcd3b7c-46a6-4919-808e-dfebe464fba9
+  slug: jaipur
+- available: true
+  expansion: false
+  categories:
+    - Abstract
+  title: Hive Pocket
+  min_players: 2
+  max_players: 2
+  image: https://cf.geekdo-images.com/qxB2LU0536eKeByvNl3vcA__itemrep@2x/img/ljSQWu5hgRs_l-eBQCTH5xc9gG8=/fit-in/492x600/filters:strip_icc()/pic8229329.jpg
+  play_time: 20
+  complexity: 2
+  id: 33d8c39a-2df5-44d6-a592-e8db50ad5a3f
+  slug: hive-pocket
+- available: true
+  expansion: false
+  categories:
+    - Word Game
+    - Family
+  title: Scrabble
+  min_players: 2
+  max_players: 4
+  image: https://cf.geekdo-images.com/mVmmntn2oQd0PfFrWBvwIQ__itemrep@2x/img/vcGsi6l6XMyjIGctlmK9TVd6pQQ=/fit-in/492x600/filters:strip_icc()/pic404651.jpg
+  play_time: 90
+  complexity: 2
+  id: 1fab04ed-b043-468f-bcc9-280902417ed9
+  slug: scrabble
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+  title: "Uno: Show 'Em No Mercy"
+  min_players: 2
+  max_players: 6
+  image: https://cf.geekdo-images.com/BrmN9uBYLBf9qzlqtQUhTg__itemrep@2x/img/gjrK97bxmhdRb4esJKSvS0VGAvA=/fit-in/492x600/filters:strip_icc()/pic7762353.jpg
+  play_time: 30
+  complexity: 1
+  id: 48c38734-f451-4b33-87cd-54770e4839ca
+  slug: uno-show-em-no-mercy
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+  title: Monopoly Deal Card Game
+  min_players: 2
+  max_players: 5
+  image: https://cf.geekdo-images.com/XACkCb3JL0uvF6xOn0lRSg__itemrep@2x/img/xpTQraVkDBvipO5AdtwCiT76TCY=/fit-in/492x600/filters:strip_icc()/pic4595026.jpg
+  play_time: 15
+  complexity: 1
+  id: e69c0c8d-e53a-435c-bf8e-98d28b6f8950
+  slug: monopoly-deal-card-game
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+  title: "Exploding Kittens: NSFW Edition"
+  min_players: 2
+  max_players: 5
+  image: https://cf.geekdo-images.com/_9v_15rJjapltOr0I74uJQ__itemrep/img/fNghJo2x9HdNX8tuz4vSSUEj4Aw=/fit-in/246x300/filters:strip_icc()/pic9005066.png
+  play_time: 15
+  complexity: 1
+  id: d25ac85e-c7f1-4d16-a5bc-765f7a5f85ac
+  slug: exploding-kittens-nsfw-edition
+- available: true
+  expansion: false
+  categories:
+    - Party
+    - Card Game
+  title: Zombie Kittens
+  min_players: 2
+  max_players: 5
+  image: https://cf.geekdo-images.com/uyE342LSf5ztt9gxPY1nVQ__itemrep@2x/img/QnRtQm3mOmIDxuxjlGK-tYUVj4E=/fit-in/492x600/filters:strip_icc()/pic7241989.jpg
+  play_time: 15
+  complexity: 1
+  id: 1998be8b-5924-4c8b-b944-4bb9b66c1114
+  slug: zombie-kittens
+- available: true
+  expansion: false
+  categories:
+    - Bluffing
+    - Fighting
+  title: Ultra Tiny Epic Kingdoms
+  min_players: 1
+  max_players: 5
+  image: https://cf.geekdo-images.com/GYZqoixkiw5dD8GHSLQFOA__itemrep@2x/img/XOks5hWBXKXyvpLQSoNimrFNnW8=/fit-in/492x600/filters:strip_icc()/pic2941789.png
+  play_time: 45
+  complexity: 2
+  id: cc4ca248-4b59-4a85-843c-7d1e6b5aff9b
+  slug: ultra-tiny-epic-kingdoms
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+  title: Air, Land, & Sea
+  min_players: 2
+  max_players: 2
+  image: https://cf.geekdo-images.com/3wpYeNwO7k_yjpIN7IQwaw__itemrep@2x/img/Xs3WCZBBd9j6D7DsvkDCqPFAeRg=/fit-in/492x600/filters:strip_icc()/pic4387681.jpg
+  play_time: 20
+  complexity: 1.5
+  id: eb697924-4423-4f80-bd2c-52d6f9919dc5
+  slug: air-land-sea

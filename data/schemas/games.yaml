@@ -4,6 +4,10 @@ presentation:
     - categories
     - min_players
     - max_players
+    - expansions
+    - complexity
+    - expansion
+    - play_time
 fields:
   - name: title
     label: Title
