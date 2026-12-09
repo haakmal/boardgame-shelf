@@ -161,7 +161,7 @@ Publishing groups the Repository and Publishing sections in one dialog. Settings
 
 On phone and tablet widths (820px or less), Workbench and Loom share a single-line header. The repository dot opens the connection panel; pending Commit/Publish changes are available in the project menu. Workbench uses two rows for String selection, String actions, Columns or Order, view selection, Knots/Fields, Search, New and Help. Search opens a third row on demand; closing it retains the active query, indicated by its highlighted icon. Clear the search input to remove the filter.
 
-On wider screens, use the width icon in the inspector header to switch between the normal width and half the workspace. This preference is local to the project and browser. The mobile inspector occupies the workspace, with a separately scrollable title and Form/Source, actions and Close on the second row. Fades indicate remaining title content, and the title supports the same keyboard and pointer scrolling as table values.
+On wider screens, use the width icon in the inspector header to switch between the normal width and half the workspace. This preference is local to the project and browser. The mobile inspector occupies the workspace, with a single header row containing the scrollable title, actions menu and Close. The Form/Source segmented switch sits on the left of the persistent bottom rail; Save sits on the right, with unsaved state between them. Fades indicate remaining title content, and the title supports the same keyboard and pointer scrolling as table values.
 
 ### List item order
 
@@ -173,6 +173,6 @@ Set a field's type to Markdown (not Textarea) to enable the formatting toolbar i
 
 ### Compact controls (04.9.4)
 
-On mobile, Loom keeps the Weave selector and New weave action on the first row, with Save, Discard, Delete and Help as labelled icon controls on the second row. The configuration and preview scroll separately beneath the fixed toolbar. The String actions control uses a squiggle and sits next to the Knots/Fields switch. The project menu uses a hamburger. The inspector header orders its controls as menu, width, close (left to right); its width button is hidden on mobile.
+On mobile, Loom keeps the Weave selector and New weave action on the first row, with Save, Discard, Delete and Help as labelled icon controls on the second row. The configuration and preview scroll separately beneath the fixed toolbar. The String Actions control uses the Lucide line-squiggle and sits next to the Knots/Fields switch. Its label is visible on desktop and hidden at compact widths. The project menu uses a hamburger. The inspector header orders its controls as menu, width, close (left to right); its width button is hidden on mobile.
 
 Toolbar controls are borderless at rest, with neutral hover and selected feedback. Primary creation and save actions use a solid treatment where labelled; standalone secondary controls and inputs can retain their borders. Destructive actions, including close, discard, remove, delete, disconnect and sign out, use a red hover/focus treatment in either appearance. Existing confirmation and unsaved-change guards remain unchanged.

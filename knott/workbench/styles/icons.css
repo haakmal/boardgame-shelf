@@ -36,6 +36,6 @@
 .icon[data-icon="chevron-right"] { --icon-url:url("../icons/chevron-right.svg"); }
 
 .icon[data-icon="menu"] { --icon-url:url("../icons/menu.svg"); }
-.icon[data-icon="line-squiggle"] { --icon-url:url("../icons/line-squiggle.svg"); }
+.icon[data-icon="line-squiggle"] { --icon-url:url("../icons/line-squiggle.svg?v=04.9.5"); }
 .icon[data-icon="square-arrow-left-enter"] { --icon-url:url("../icons/square-arrow-left-enter.svg"); }
 .icon[data-icon="square-arrow-right-enter"] { --icon-url:url("../icons/square-arrow-right-enter.svg"); }

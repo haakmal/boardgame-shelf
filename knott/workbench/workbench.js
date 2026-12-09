@@ -453,7 +453,7 @@ async function renderEditor() {
       await openRecord(copy,true,true);
     }),'quiet','copy'));
   }
-  const save=button('Save',safe(saveEditor),'primary','floppy-disk');save.title='Save local draft';actions.append(el('span',null,'grow'),save);
+  const save=button('Save',safe(saveEditor),'primary','floppy-disk');save.title='Save local draft';actions.append(save);
   markNav();
 }
 async function saveEditor() {
@@ -667,7 +667,7 @@ function newString() {
   const labelField=formField('String name','',value=>{label=value;if(!keyEdited){key=value.toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-|-$/g,'');keyField.input.value=key;}modified();});
   const keyField=formField('String key','',value=>{key=value.trim();keyEdited=true;modified();},{hint:'A short key used in files and the JavaScript API.'});
   $('detail').append(labelField.wrapper,keyField.wrapper);
-  $('inspector-actions').append(el('span',null,'grow'),button('Create string',safe(async()=>{
+  $('inspector-actions').append(button('Create string',safe(async()=>{
     if(!label.trim())throw new Error('Give the string a name.');
     await operation(async()=>{
       await knott.createString({id:key,label:label.trim(),fields:[{name:'title',label:'Title',type:'text',required:true}]});

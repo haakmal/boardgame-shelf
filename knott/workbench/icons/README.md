@@ -34,4 +34,8 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 
 ## 04.9.4 original control symbols
 
-`menu.svg`, `line-squiggle.svg`, `square-arrow-left-enter.svg`, and `square-arrow-right-enter.svg` are local original outline geometry implementing the requested hamburger, string and directional square-arrow concepts. They are not verbatim Lucide assets. The directional icons replace the former text glyphs.
+`menu.svg`, `square-arrow-left-enter.svg`, and `square-arrow-right-enter.svg` are local original outline geometry implementing the requested hamburger, string and directional square-arrow concepts. They are not verbatim Lucide assets. The directional icons replace the former text glyphs.
+
+## Lucide line-squiggle (04.9.5)
+
+`line-squiggle.svg` now uses the exact path published in [lucide-solid 1.21.0](https://app.unpkg.com/lucide-solid@1.21.0/files/dist/esm/icons/line-squiggle.mjs), matching [Lucide line-squiggle](https://lucide.dev/icons/line-squiggle). Bundled locally under ISC; see `LUCIDE-LICENSE.txt`.
