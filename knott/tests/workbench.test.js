@@ -86,6 +86,16 @@ globalThis.fetch=async url=>{try{
   const content=fixtureOverrides.has(path) ? typeof override==='function' ? await override() : override : await readFile(new URL(path,fixtureBase),'utf8');
   return {ok:content!==null,status:content===null?404:200,text:async()=>content??''};
 }catch{return {ok:false,status:404,text:async()=>''};}};
+const accessMode=process.env.KNOTT_TEST_ACCESS_UI;
+let reloads=0;
+if(accessMode){
+  const {makeAuthentication}=await import('../workbench/local-lock.js');
+  const {parse,stringify}=await import('../core/yaml.js');
+  const config=parse(await readFile(new URL('knott.yaml',fixtureBase),'utf8'));
+  config.workbench={authentication:await makeAuthentication('editor','unique test passphrase')};
+  fixtureOverrides.set('knott.yaml',stringify(config));
+  globalThis.location={search:'?view=loom',reload(){reloads++;}};
+}
 const reconnectMode=process.env.KNOTT_TEST_RECONNECT_UI;
 const setupQuery=process.env.KNOTT_TEST_SETUP_UI;
 if(setupQuery)globalThis.location={search:setupQuery};
@@ -106,6 +116,20 @@ if(reconnectMode){
 }
 const nativeTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const timer=nativeTimeout(fn,ms,...args);if(ms>=5000)timer.unref();return timer;};
 const {knott}=await import('../workbench/workbench.js');
+if(accessMode){
+  assert.notEqual(document.body.dataset.access,'ready');
+  assert.equal($('local-lock-form').hidden,false);
+  assert.equal($('records').children.length,0);
+  assert.equal($('loom-workspace').hidden,true);
+  $('project-login-username').value='editor';$('local-lock-password').value='wrong';
+  await $('local-lock-form').fire('submit');assert.match($('local-lock-status').textContent,/Incorrect/);
+  $('local-lock-password').value='unique test passphrase';await $('local-lock-form').fire('submit');
+  assert.equal(document.body.dataset.access,'ready');assert.equal($('loom-workspace').hidden,false);
+  assert.equal($('project-sign-out').hidden,false);assert.equal(knott.changes().length,0);
+  await $('project-sign-out').fire('click');assert.equal(reloads,1);assert.equal(document.body.dataset.access,'pending');
+  assert.equal([...sessionStorageValues.keys()].some(k=>k.startsWith('knott:project-access:')),false);
+  process.exit(0);
+}
 if(setupQuery){
   assert.equal($('project-dialog').open,true);
   assert.equal($('project-title').textContent,'Getting started');
@@ -1159,4 +1183,9 @@ await test('Order supports keyboard buttons and drag, retains unsaved changes an
   await $('close').fire('click');const fieldHeader=$('records').querySelectorAll('.sort-heading').find(node=>node.dataset.sortKey==='name');await fieldHeader.fire('click');
   await record('Categories');assert.equal($('inspector-title').textContent,'Categories');await $('close').fire('click');
   await mode('knots');await record('Azul');const form=$('detail').querySelector('form');assert.ok(form.querySelectorAll('input,textarea,select').findIndex(node=>node.name==='categories')<form.querySelectorAll('input,textarea,select').findIndex(node=>node.name==='max_players'));await $('close').fire('click');
+});
+
+test('published project login gates both Workbench and Loom, then signs out',()=>{
+  const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_ACCESS_UI:'1'},timeout:15000});
+  assert.equal(result.status,0,result.stderr||result.stdout);
 });

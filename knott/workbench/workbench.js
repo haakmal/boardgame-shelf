@@ -1,5 +1,5 @@
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.9';
-import {createLocalLock} from './local-lock.js?v=04.9';
+import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
 import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.9';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.9';
@@ -58,32 +58,45 @@ const publicationKey = `knott:publication:${projectRoot}`;
 const repositorySettingsKey = `knott:repository:${projectRoot}`;
 const repositorySession = createRepositorySession({ project: projectRoot });
 const directPreference=directPublishingPreference(projectRoot);
-let localLock;
-try{localLock=createLocalLock({project:projectRoot,local:globalThis.localStorage,session:globalThis.sessionStorage});}catch{}
-function lockScreen(){
-  if(!localLock?.locked())return;
-  const dialog=$('local-lock-dialog');$('local-lock-password').value='';$('local-lock-status').textContent='';
-  if(!dialog.open)dialog.showModal();$('local-lock-password').focus();
+let projectAccess, workspaceStarted=false;
+async function publishedAuthentication(){
+  // Never use a pending manifest draft to decide whether the public login is enabled.
+  const response=await fetch(new URL('knott.yaml',projectRoot),{cache:'no-cache'});
+  if(!response.ok)throw new Error(`Cannot read project access (HTTP ${response.status}).`);
+  const value=parse(await response.text());
+  if(!value||typeof value.strings!=='object'||!value.strings)throw new Error('Invalid project configuration.');
+  return projectAuthentication(value);
 }
-function openLocalLock(){
+async function openLocalLock(){
   const current=projectPanel('Workbench login','local-lock');if(!current)return;
-  const enabled=localLock?.enabled();const detail=$('project-detail');
-  detail.append(el('p','Optional local interface lock for this browser. It does not protect public files, isolate repository credentials, or prevent a visitor from bypassing the interface. GitHub still authorizes remote writes.','hint'));
-  if(!localLock){detail.append(el('p','Browser storage is unavailable.','hint'));return;}
-  const password=formField(enabled?'Current password':'New password','',()=>{},{type:'password',hint:enabled?'Enter the current password to disable the lock.':'At least eight characters. This password is local to this browser.'});password.input.autocomplete=enabled?'current-password':'new-password';detail.append(password.wrapper);
-  const confirmation=enabled?null:formField('Confirm password','',()=>{},{type:'password'});if(confirmation){confirmation.input.autocomplete='new-password';detail.append(confirmation.wrapper);}
-  $('project-actions').append(button(enabled?'Disable login':'Enable login',safe(async()=>{
-    if(enabled){if(!await localLock.disable(password.input.value))throw new Error('Incorrect password.');}
-    else {if(password.input.value!==confirmation.input.value)throw new Error('Passwords do not match.');await localLock.enable(password.input.value);}
-    password.input.value='';closeProject(true);notify(enabled?'Workbench login disabled.':'Workbench login enabled.','success');
-  }),'primary'));
-  if(enabled)$('project-actions').append(button('Lock now',()=>{if(workspacesDirty()){notify('Save or discard unfinished edits before locking.','error');return;}closeProject(true);localLock.lock();lockScreen();}));
+  const source=await knott.readFile('knott.yaml',{fresh:true});if(projectEditor!==current)return;
+  const config=parse(source), existing=projectAuthentication(config), detail=$('project-detail');
+  detail.append(el('p','One account for this project. Save, then publish or export knott.yaml to make the login active across browsers. Fabric remains public. This client-side gate is not authentication; the verifier is public and can be bypassed or attacked offline. GitHub still authorizes writes.','hint'));
+  detail.append(el('p',projectAccess?.enabled?'Published login is enabled.':'Published login is not enabled.','hint'));
+  const username=formField('Username',existing?.username||'',modifiedProject);username.input.autocomplete='username';detail.append(username.wrapper);
+  const password=formField('New password','',modifiedProject,{type:'password',hint:'Use a unique password of at least twelve characters, never your GitHub password or token.'});password.input.autocomplete='new-password';detail.append(password.wrapper);
+  const confirmation=formField('Confirm password','',modifiedProject,{type:'password'});confirmation.input.autocomplete='new-password';detail.append(confirmation.wrapper);
+  async function saveAuthentication(disable=false){
+    await operation(async()=>{
+      if(disable){config.workbench={...config.workbench,authentication:{enabled:false}};}
+      else {if(password.input.value!==confirmation.input.value)throw new Error('Passwords do not match.');config.workbench={...config.workbench,authentication:await makeAuthentication(username.input.value,password.input.value)};}
+      await knott.stageConfiguration('knott.yaml',stringify(config),source);
+      password.input.value='';confirmation.input.value='';closeProject(true);notify('Login draft saved. Publish or export to activate on the next page load.','success');
+    });
+  }
+  current.save=safe(()=>saveAuthentication());
+  $('project-actions').append(button(existing?'Save new credentials':'Enable login',current.save,'primary'));
+  if(existing)$('project-actions').append(button('Disable login',safe(async()=>{if(confirm('Disable project login after publishing this change?'))await saveAuthentication(true);})));
 }
 $('local-lock-settings').onclick=()=>safe(openLocalLock)();
-$('local-lock-dialog').addEventListener('cancel',event=>event.preventDefault());
+$('project-sign-out').onclick=()=>{
+  if(uiBusy||!projectAccess?.enabled)return;
+  if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable&&knott.changes().length)){notify('Save or discard unfinished edits before signing out. Export drafts if browser storage is unavailable.','error');return;}
+  projectAccess.signOut();document.body.dataset.access='pending';globalThis.location.reload();
+};
 $('local-lock-form').addEventListener('submit',async event=>{
-  event.preventDefault();const field=$('local-lock-password'), submit=$('local-lock-submit');if(submit.disabled)return;submit.disabled=true;
-  try{if(!await localLock.unlock(field.value))throw new Error('Incorrect password.');field.value='';$('local-lock-dialog').close();}
+  event.preventDefault();const field=$('local-lock-password'),submit=$('local-lock-submit');if(submit.disabled||!projectAccess)return;submit.disabled=true;
+  try{if(!await projectAccess.signIn($('project-login-username').value,field.value))throw new Error('Incorrect username or password.');field.value='';$('local-lock-status').textContent='';await startWorkspace();}
   catch(error){$('local-lock-status').textContent=error.message;field.value='';field.focus();}finally{submit.disabled=false;}
 });
 const publishingEnabled = () => manifest?.publishing?.enabled === true;
@@ -1049,6 +1062,7 @@ document.addEventListener('focusin',event=>{
 });
 window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
 document.addEventListener('keydown',event=>{
+  if(!workspaceStarted)return;
   if(event.key==='Escape'){
     const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];
     if(menus.length){event.preventDefault();menus.forEach(menu=>menu.open=false);return;}
@@ -1070,14 +1084,23 @@ try {
   const prefix=`https://github.com/${encodeURIComponent(repoSettings.owner)}/${encodeURIComponent(repoSettings.repo)}/actions/`;
   if(saved&&/^[a-f0-9]{40,64}$/i.test(saved.sha||'')&&typeof saved.label==='string'&&typeof saved.url==='string'&&saved.url.startsWith(prefix)&&/^[a-z0-9_.-]+\.ya?ml$/i.test(saved.workflow||''))publication=saved;
 }catch{}
+async function startWorkspace(){
+  if(workspaceStarted)return;
+  workspaceStarted=true;document.body.dataset.access='ready';$('project-sign-out').hidden=!projectAccess?.enabled;
 knott.subscribe('*',safe(async()=>{await renderNav();if(manifest.strings[stringName]){const name=stringName,records=await knott.get(name),related=await resolveRelations(knott,name,schema,{records});if(stringName===name){knots=records;relationLabels=related;renderRecords();}}updateStatus();}));
 try{
   await renderNav();const first=Object.keys(manifest.strings)[0];
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
   const parameters = new URLSearchParams(globalThis.location?.search || '');
   if (parameters.get('view') === 'loom') await switchWorkspace('loom');
-  if (parameters.get('setup') === '1' && !localLock?.locked()) openGettingStarted();
+  if (parameters.get('setup') === '1') openGettingStarted();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
 
-lockScreen();
-void reconnectSavedRepository();
+  void reconnectSavedRepository();
+}
+try{
+  const authentication=await publishedAuthentication();let session;try{session=globalThis.sessionStorage;}catch{}
+  projectAccess=createProjectAccess({project:projectRoot,authentication,session});
+  if(projectAccess.signedIn())await startWorkspace();
+  else {$('local-lock-status').textContent='';$('local-lock-form').hidden=false;$('project-login-username').focus();}
+}catch(error){$('local-lock-status').textContent=`${error.message} Check knott.yaml or return to the website.`;}

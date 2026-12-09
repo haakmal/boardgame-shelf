@@ -274,6 +274,22 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:v
 .field-order-row.drop-target { background:var(--selected); }
 .field-order-row .icon-button { font-size:14px; }
 
-.knott-lock-dialog {max-width:min(400px,calc(100vw - 32px));}
-.knott-lock-dialog::backdrop {background:var(--surface);}
-.knott-lock-dialog .detail {display:grid;gap:12px;}
+
+
+/* Project access: keep the entire editor out of view until the gate resolves. */
+body:not([data-access="ready"]) > :not(#project-login-screen) {display:none !important;}
+body[data-access="ready"] > #project-login-screen {display:none;}
+.project-login {flex:1;display:grid;place-items:center;overflow:auto;padding:32px 20px;}
+.project-login-inner {width:min(100%,340px);display:grid;gap:18px;}
+.project-login-brand img {width:172px;height:auto;display:block;}
+.project-login-brand .login-logo-dark {display:none;}
+:root[data-theme="dark"] .project-login-brand .login-logo-light {display:none;}
+:root[data-theme="dark"] .project-login-brand .login-logo-dark {display:block;}
+.login-tagline {font-size:17px;line-height:1.45;color:var(--muted);padding-bottom:24px;border-bottom:1px solid var(--border);}
+.project-login h1 {font-size:17px;font-weight:600;}
+.project-login form {display:grid;gap:8px;}
+.project-login form input {width:100%;margin-bottom:8px;}
+.project-login form button {margin-top:4px;}
+#local-lock-status:empty {display:none;}
+#local-lock-status {color:var(--muted);font-size:13px;}
+.login-return {color:var(--muted);font-size:13px;}

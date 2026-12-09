@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createKnott} from '../core/knott.js';
 import {createSitePublisher,directPublishingPreference} from '../core/site-publisher.js';
 import {GitHubRepository} from '../core/github.js';
-import {createLocalLock} from '../workbench/local-lock.js';
+import {createProjectAccess,makeAuthentication,projectAuthentication} from '../workbench/local-lock.js';
 const base='https://example.test/shelf/';
 const destination={owner:'owner',repo:'shelf',branch:'main'};
 const token='test-only-secret';
@@ -69,11 +69,18 @@ test('remote target conflict, rejected access key and permission failure retain 
 test('uncertain outcomes retain the draft and block automatic or repeated direct push',async()=>{
   const f=await fixture({failure:'uncertain'});const r=await f.play();await assert.rejects(f.publisher.push(r),{code:'UNCERTAIN'});const count=f.calls.length;await assert.rejects(f.publisher.push(r),{code:'REVIEW_REQUIRED'});assert.equal(f.calls.length,count);assert.equal(f.client.changes().length,1);
 });
-test('local interface lock is opt-in, salted, tab-scoped and removable with the password',async()=>{
-  const local=store(),session=store(),lock=createLocalLock({project:base,local,session});assert.equal(lock.enabled(),false);assert.equal(lock.locked(),false);
-  await assert.rejects(lock.enable('short'),/eight/);await lock.enable('local-test-password');assert.equal(lock.enabled(),true);assert.equal(lock.locked(),false);
-  assert.ok(!JSON.stringify([...local.map]).includes('local-test-password'));
-  const second=createLocalLock({project:base,local,session:store()});assert.equal(second.locked(),true);assert.equal(await second.unlock('wrong'),false);assert.equal(await second.unlock('local-test-password'),true);
-  lock.lock();assert.equal(lock.locked(),true);assert.equal(await lock.unlock('local-test-password'),true);assert.equal(await lock.disable('wrong'),false);assert.equal(await lock.disable('local-test-password'),true);assert.equal(second.locked(),false);
-  assert.equal(createLocalLock({project:'https://example.test/other/',local,session}).enabled(),false);
+test('project login applies to independent browsers; sign out and verifier rotation invalidate sessions',async()=>{
+  const auth=await makeAuthentication('admin','unique test passphrase');
+  assert.equal(projectAuthentication({}),null);assert.equal(projectAuthentication({workbench:{authentication:auth}}),auth);
+  assert.throws(()=>projectAuthentication({workbench:{authentication:{enabled:true}}}),/verifier/);
+  assert.ok(!JSON.stringify(auth).includes('unique test passphrase'));
+  const session=store(),first=createProjectAccess({project:base,authentication:auth,session});
+  assert.equal(first.signedIn(),false);assert.equal(await first.signIn('admin','wrong'),false);assert.equal(await first.signIn('wrong','unique test passphrase'),false);
+  assert.equal(await first.signIn('admin','unique test passphrase'),true);
+  assert.equal(createProjectAccess({project:base,authentication:auth,session}).signedIn(),true);
+  assert.equal(createProjectAccess({project:base,authentication:auth,session:store()}).signedIn(),false);
+  assert.equal(createProjectAccess({project:'https://example.test/other/',authentication:auth,session}).signedIn(),false);
+  const next=await makeAuthentication('admin','unique test passphrase');assert.notEqual(next.salt,auth.salt);
+  assert.equal(createProjectAccess({project:base,authentication:next,session}).signedIn(),false);
+  first.signOut();assert.equal(first.signedIn(),false);
 });
