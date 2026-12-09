@@ -35,6 +35,7 @@ fields:
   - name: categories
     label: Categories
     type: list
+    order: alphabetical
   - name: play_time
     label: Playing time (min)
     type: number
