@@ -14,7 +14,7 @@ export function conditionContextKeys(config) {
 }
 export function validateConditions(filters, schema, {allowContext = false, resolve = false, context = {}} = {}) {
   if (!Array.isArray(filters)) throw new Error('Conditions must be a list.');
-  const fields = schema ? new Map((schema.fields || []).map(field => [field.name, field])) : null;
+  const fields = schema ? new Map((schema.fields || []).filter(field=>field.type!=='relation').map(field => [field.name, field])) : null;
   fields?.set('id', {name:'id', type:'text'});
   if (fields && !fields.has('slug')) fields.set('slug', {name:'slug', type:'text'});
   for (let rule of filters) {

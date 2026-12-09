@@ -196,3 +196,14 @@ test('conditional fields update immediately, retain input, and remove hidden con
   assert.equal(data.base_game,''); assert.equal(base.disabled,true); assert.equal(form.querySelectorAll('.checkbox-grid').at(-1).hidden,true);
   expansion.checked=true; await expansion.fire('input'); assert.equal(base.value,''); assert.deepEqual(changes,['expansion','base_game','expansion','expansion']);
 });
+
+test('relation editor lists computed entries and only stores the optional website visibility flag',async t=>{
+ installDocument(t);
+ const structure={fields:[{name:'title',type:'text'},{name:'base_game',type:'reference',string:'games'},{name:'expansion',type:'boolean'},{name:'expansions',type:'relation',string:'games',reference:'base_game',perKnot:true}]};
+ const client={schema:async()=>structure,get:async()=>[{id:'azul',title:'Azul'},{id:'mosaic',title:'Mosaic',base_game:'azul',entryOnly:true}],config:async()=>({strings:{games:{}}})};
+ const data={id:'azul',title:'Azul'},changes=[];
+ const form=await recordFields(structure,data,client,name=>changes.push(name),{source:'games'});
+ assert.match(form.querySelector('.relation-editor-list').textContent,/Mosaic/);assert.ok(!names(form).includes('expansions'));
+ const checkbox=controls(form).find(input=>input.name==='relationVisibility-expansions');assert.equal(checkbox.checked,true);checkbox.checked=false;await checkbox.fire('input');
+ assert.deepEqual(data.relationVisibility,{expansions:false});assert.equal(data.expansions,undefined);assert.deepEqual(changes,['relationVisibility']);
+});

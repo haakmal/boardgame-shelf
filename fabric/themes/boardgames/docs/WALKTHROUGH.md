@@ -302,3 +302,8 @@ Make a **Filtered list** named Owned expansions, String Games, result label Titl
 ```
 
 Replace the example ID if Loom generated a different one. No extra script or stylesheet is needed. Boardgames supplies `knotId` and `stringId` for the resolved game, including previews with `?game=...` and published custom slugs. The list uses the same draft-aware client as the shelf. No inverse list is stored, and entry-only expansions render as plain labels. A game without expansions hides the list. If the reference fields or String names differ, select your actual fields in Loom rather than changing theme code. No schema or saved weave is automatically installed.
+
+
+## Native Relations (01.6)
+
+For an intrinsic inverse list such as owned expansions, use the Relation field in Knott 04.7 instead of placing a Filtered list weave. Set Source String to Games, Reference field to Base game, Display field to Title, and optional source condition Expansion is Yes. Use the separate Visibility condition Expansion is not Yes for the current knot. Include the new field in explicitly selected Page fields. Related entry-only knots render as plain text. Remove a duplicate placed weave if you no longer need it. No edits to `settings.js` or `knot.html` are required.

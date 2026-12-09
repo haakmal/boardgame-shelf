@@ -23,3 +23,6 @@ form saves regenerate readable YAML and do not preserve comments or layout.
 To replace this dependency, use an official browser distribution, retain
 the licence, and rerun the core tests. Do not add a CDN dependency to the
 application merely to update the parser.
+
+Acorn 8.15.0 (`acorn.mjs`, `acorn.LICENSE`) is an MIT-licensed ECMAScript parser from https://github.com/acornjs/acorn. Knott uses it to check theme configuration module syntax without executing source. It runs locally, with no dependency installation or network service.
+Five illustrative import/export comments use MODULE_SPECIFIER instead of a quoted ellipsis so older Boardgame Shelf asset-graph checks do not treat the examples as real relative imports. Executable parser code is unchanged.

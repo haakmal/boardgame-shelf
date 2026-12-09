@@ -2,12 +2,12 @@ import { referenceChoices } from '../core/references.js';
 import { toggle } from './forms.js';
 import { conditionContextKeys } from '../core/conditions.js';
 import { stringify } from '../core/yaml.js';
-import { assertField } from '../core/validation.js?v=04.5';
+import { assertField } from '../core/validation.js?v=04.7';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.5';
-import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.5';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.7';
+import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
@@ -99,8 +99,8 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   host.replaceChildren(root);
 
   const dirty = () => current !== null && (serialise(current) !== clean || selectionMode !== cleanSelectionMode);
-  const normalFields = () => [{ name: 'id', label: 'ID', type: 'text' }, ...(schema.fields || []).filter(item => item.name !== 'id')];
-  const primaryField = () => schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
+  const normalFields = () => [{ name: 'id', label: 'ID', type: 'text' }, ...(schema.fields || []).filter(item => item.name !== 'id' && item.type!=='relation')];
+  const primaryField = () => schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
   const labelFields = () => [...normalFields(), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
   const missingDisplay = () => !!current?.display && !labelFields().some(item => item.name === current.display);
   const defaultConfig = () => ({ name: '', type: 'randomiser', source: Object.keys(manifest.strings)[0] || '', filters: [], buttonLabel: 'Pick a knot' });
@@ -459,7 +459,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     heading.append(el('h3', 'Fields'), helpHint('Choose the fields shown in the form. Required fields stay included unless a default or supplied value covers them. Updates leave every other field unchanged. Labels, help, types and limits come from the String’s fields.', 'Help: Input fields'));
     const choices = el('div', null, 'loom-input-field-list checkbox-grid');
     choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Input fields');
-    const available = schema.fields || [];
+    const available = (schema.fields || []).filter(item=>item.type!=='relation');
     const shown = [...available];
     for (const name of current.fields || []) if (!available.some(item => item.name === name)) shown.push({name, label: `${name} — missing`});
     const rows = [];
@@ -665,7 +665,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     const rules = el('div', null, 'loom-rules');
     conditions.append(conditionsHead, rules);
     const add = button('Add condition', async () => {
-      const first = schema.fields?.[0] || normalFields()[0];
+      const first = schema.fields?.find(item=>item.type!=='relation') || normalFields()[0];
       current.filters ??= []; current.filters.push(initialRule(first));
       renderRules(); await changed(); [...rules.querySelectorAll('select')].at(-2)?.focus();
     }, 'quiet', 'plus');

@@ -1,8 +1,8 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.5';
-import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.5';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.7';
+import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js';
 export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';
@@ -23,7 +23,7 @@ export function validateWeave(config, schema) {
   }
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
   if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
-  const fields = schema ? new Map((schema.fields || []).map(field => [field.name, field])) : null;
+  const fields = schema ? new Map((schema.fields || []).filter(field=>field.type!=='relation').map(field => [field.name, field])) : null;
   const creating = config.type === 'form' && inputMode(config) === 'create';
   fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
   if (fields && !fields.has('slug')) fields.set('slug', {name: 'slug', label: 'Slug', type: 'text'});
@@ -149,7 +149,7 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
       const [knots, manifest, schema] = await Promise.all([knott.get(config.source), knott.config(), knott.schema(config.source)]);
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
       validateWeave(config, schema);
-      const display = config.display || schema.presentation?.primary || schema.fields?.[0]?.name || 'id';
+      const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
       const matches = select(knots, config, {context, schema});
       output.replaceChildren();
       const result = config.type === 'randomiser' && !pick

@@ -1,5 +1,5 @@
 /** Shared Input configuration and explicit page values. No DOM or data writes. */
-import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=04.5';
+import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=04.7';
 import { fieldDefaults } from '../../knott/core/field-values.js';
 import { validateData } from '../../knott/core/yaml.js';
 
@@ -67,7 +67,7 @@ export function validateInputWeave(config, schema) {
   }
   if (!schema) return config;
   assertSchema(schema);
-  const fields = new Map(schema.fields.map(field => [field.name, field]));
+  const fields = new Map(schema.fields.filter(field=>field.type!=='relation').map(field => [field.name, field]));
   const selected = new Set(buttonCreate ? [] : config.fields || fields.keys());
   if (!buttonCreate && !selected.size) throw new Error('This String needs at least one field for an input form.');
   for (const name of selected) if (!fields.has(name)) throw new Error(`Input field not found: ${name}.`);

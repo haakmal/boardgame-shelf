@@ -1,12 +1,12 @@
 /** Schema-driven Input controls. Writes are browser drafts, never Git requests. */
 import { fieldVisible } from '../../knott/core/visibility.js';
-import { assertRecords } from '../../knott/core/validation.js?v=04.5';
+import { assertRecords } from '../../knott/core/validation.js?v=04.7';
 import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js';
 import { sameData } from '../../knott/core/layout.js';
 import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
-import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.5';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
 
-export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=04.5';
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 const copy = value => structuredClone(value);
 let sequence = 0;
@@ -152,7 +152,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       }
       return;
     }
-    const wanted = config.fields || schema.fields.map(field => field.name);
+    const wanted = config.fields || schema.fields.filter(field=>field.type!=='relation').map(field => field.name);
     const definitions = wanted.map(name => schema.fields.find(field => field.name === name));
     const referenceOptions = new Map();
     await Promise.all(definitions.filter(field => field.type === 'reference').map(async field => {

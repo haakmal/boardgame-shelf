@@ -25,6 +25,14 @@ export function assertSchema(schema) {
     if (field.min !== undefined && field.max !== undefined && field.min > field.max) throw new Error(`${field.name}: minimum cannot exceed maximum.`);
     if (field.type === 'select' && (!Array.isArray(field.options) || !field.options.length || field.options.some(option => typeof option !== 'string'))) throw new Error(`${field.name}: supply at least one text option.`);
     if (field.type === 'reference' && !validKey(field.string)) throw new Error(`${field.name}: choose a reference string.`);
+    if (field.type === 'relation') {
+      if (!validKey(field.string) || !validKey(field.reference)) throw new Error(`${field.name}: choose a source String and reference field.`);
+      if (field.required || Object.hasOwn(field,'default')) throw new Error(`${field.name}: a relation is computed and cannot have a required value or default.`);
+      if (field.display !== undefined && typeof field.display !== 'string') throw new Error(`${field.name}: display must be a field key.`);
+      if (field.order !== undefined && !['source','alphabetical'].includes(field.order)) throw new Error(`${field.name}: choose source or alphabetical order.`);
+      for (const flag of ['perKnot','hideEmpty']) if (field[flag] !== undefined && typeof field[flag] !== 'boolean') throw new Error(`${field.name}: ${flag} must be true or false.`);
+      validateConditions(field.filters || []);
+    }
     if (field.type === 'reference') {
       if (field.display !== undefined && typeof field.display !== 'string') throw new Error(`${field.name}: display must be a field key.`);
       if (field.excludeSelf !== undefined && typeof field.excludeSelf !== 'boolean') throw new Error(`${field.name}: excludeSelf must be true or false.`);
@@ -38,6 +46,7 @@ export function assertSchema(schema) {
   if (schema.presentation !== undefined) {
     if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
     const { primary, secondary, detail } = schema.presentation;
+    if (schema.fields.some(f=>f.type==='relation' && f.name===primary)) throw new Error('A computed relation cannot be the primary label.');
     if (primary !== undefined && (typeof primary !== 'string' || (primary !== 'id' && !seen.has(primary)))) throw new Error('The primary display field must be an existing field key or id.');
     if (secondary !== undefined) {
       if (!Array.isArray(secondary)) throw new Error('Secondary display fields must be a list of field keys.');
@@ -63,6 +72,7 @@ export function assertSchema(schema) {
 
 export function assertField(field, value, { defaults = false, required = field.required } = {}) {
   const label = field.label || field.name;
+  if (field.type==='relation') { if (value !== undefined) throw new Error(`${label} is computed; do not store a relation list in a knot.`); return; }
   if (!present(value)) { if (required && !defaults) throw new Error(`${label} is required.`); return; }
   switch (field.type) {
     case 'number':
@@ -97,6 +107,7 @@ export async function assertRecords(records, schema, getReference) {
     if (seen.has(record.id)) throw new Error(`Duplicate knot id: ${record.id}.`);
     seen.add(record.id);
     isEntryOnly(record);
+    if (record.relationVisibility !== undefined && (!isObject(record.relationVisibility) || Object.entries(record.relationVisibility).some(([key,value])=>!validKey(key)||typeof value!=='boolean'))) throw new Error('Relation visibility must map field keys to true or false.');
     for (const field of schema.fields) {
       const value = record[field.name]; assertField(field, value, {required: field.required && fieldVisible(field, record, schema)});
       if (field.type === 'reference' && present(value)) {

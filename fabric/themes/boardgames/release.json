@@ -1,10 +1,10 @@
 {
   "name": "boardgames",
-  "version": "01.5",
+  "version": "01.6",
   "date": "2026-12-09",
   "requiresKnott": "0.6.0-rc.5",
-  "requiresKnottRelease": "04.4",
-  "archive": "knott-boardgames-01.5-relations-update.tar",
+  "requiresKnottRelease": "04.7",
+  "archive": "knott-boardgames-01.6-native-relations-update.tar",
   "walkthrough": "docs/WALKTHROUGH.md",
   "changelog": "docs/CHANGELOG.md"
 }

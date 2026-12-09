@@ -1,5 +1,12 @@
 # Boardgames 01.5 — Relational lists
 
+## 01.6 — Native relations — 2026-12-09
+
+- Uses Knott 04.7's shared inverse-relation resolver for draft-aware game detail pages. Entry-only related knots are included without links. No saved weave or template placement is required.
+- Refreshes theme module versions and uses the common 04.7 renderer, including empty-field and conditional visibility handling.
+- Keeps settings, home page, schemas, records and weaves unchanged. Requires Knott 04.7 and Boardgames 01.5.
+
+
 - Supplies the current game ID and String ID to additional saved weaves on detail pages.
 - Adds a reusable owned-expansions recipe and compact related-list styling. Requires Knott 04.4.
 - No data migration or changes to user settings, root homepage or saved weaves.

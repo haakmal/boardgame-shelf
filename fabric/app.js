@@ -2,6 +2,7 @@
 import { knott } from '../knott/core/knott.js';
 import { isEntryOnly, knotHref, normalizeBasePath } from '../knott/core/routes.js';
 import { escapeHTML, renderKnotDetails } from '../knott/core/content.js';
+import { resolveRelations, showRelation } from '../knott/core/relations.js';
 import { hasFieldValue } from '../knott/core/field-values.js';
 
 export function displayValue(value) {
@@ -19,7 +20,7 @@ export async function loadString(store, name, { basePath = '/' } = {}) {
   if (!key) return { title: config.project?.name || 'Knott', columns: [], rows: [], records: [], links: [], references: {}, referenceFields: {}, config, schema: { fields: [] }, string: '', primary: 'id', basePath };
   if (!Object.hasOwn(strings, key)) throw new Error(`String not found: ${key}`);
   const [schema, records] = await Promise.all([store.schema(key), store.get(key)]);
-  const primary = schema.presentation?.primary || schema.fields[0]?.name || 'id';
+  const primary = schema.presentation?.primary || schema.fields.find(field=>field.type!=='relation')?.name || 'id';
   const keys = [...new Set([primary, ...(schema.presentation?.secondary ?? [])])];
   const columns = keys.map(key => ({ key, label: schema.fields.find(field => field.name === key)?.label || key }));
   const references = {}, referenceFields = {}, relatedStrings = new Map();
@@ -30,7 +31,7 @@ export async function loadString(store, name, { basePath = '/' } = {}) {
         : Promise.all([store.get(field.string), store.schema(field.string)]));
     }
     const [related, structure] = await relatedStrings.get(field.string);
-    const labelKey = field.display || structure.presentation?.primary || structure.fields[0]?.name || 'id';
+    const labelKey = field.display || structure.presentation?.primary || structure.fields.find(field=>field.type!=='relation')?.name || 'id';
     const labels = Object.fromEntries(related.map(record => [record.id, {
       label: displayValue(hasFieldValue(record[labelKey]) ? record[labelKey] : record.id),
       href: knotHref(config, field.string, record, { basePath })
@@ -40,13 +41,15 @@ export async function loadString(store, name, { basePath = '/' } = {}) {
     // source field has its own map so independent display choices stay distinct.
     references[field.string] ??= labels;
   }
+  const relations = await resolveRelations(store,key,schema,{basePath,config,records});
   const rows = records.map(record => columns.map((column, index) => {
     const field = schema.fields.find(field => field.name === column.key);
+    if (field?.type==='relation') return showRelation(field,record,schema)?(relations.get(field.name)?.get(record.id)||[]).map(item=>item.label).join(', '):'';
     const value = field?.type === 'reference' ? referenceFields[field.name]?.[record[column.key]]?.label ?? record[column.key] : record[column.key];
     return index === 0 && (value == null || value === '' || (Array.isArray(value) && !value.length)) ? displayValue(record.id) : displayValue(value);
   }));
   const links = records.map(record => knotHref(config, key, record, { basePath }));
-  return { title: strings[key].label || key, columns, rows, records, links, references, referenceFields, config, schema, string: key, primary, basePath };
+  return { title: strings[key].label || key, columns, rows, records, links, references, referenceFields, relations, config, schema, string: key, primary, basePath };
 }
 
 const e = escapeHTML;
@@ -137,7 +140,8 @@ function previewKnot(root, model, index, trigger) {
   body.innerHTML = renderKnotDetails(model.schema, record, {
     basePath: model.basePath,
     references: labelsOnly(model.references),
-    referenceFields: labelsOnly(model.referenceFields)
+    referenceFields: labelsOnly(model.referenceFields),
+    relations: new Map([...model.relations||[]].map(([name,byID])=>[name,new Map([...byID].map(([id,items])=>[id,items.map(item=>({...item,href:null}))]))]))
   });
   const footer = element(doc, 'div', undefined, 'preview-footer');
   footer.append(element(doc, 'span', 'Source preview', 'preview-label'));

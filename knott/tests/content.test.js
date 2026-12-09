@@ -91,3 +91,21 @@ test('detail reference fields override per-String maps while older caller maps r
   const missing = renderKnotDetails(structure, record, { references, referenceFields: { editor: {} } });
   assert.match(missing, /data-field="editor"><dt>editor<\/dt><dd>ada<\/dd>/);
 });
+
+test('detail omits blank values and hidden fields, but renders missing booleans as No and keeps zero',()=>{
+  const structure={fields:[{name:'title',type:'text'},{name:'notes',type:'textarea'},{name:'tags',type:'list'},{name:'expansion',type:'boolean'},{name:'base',type:'reference',string:'games',visibleWhen:[{field:'expansion',operator:'eq',value:true}]},{name:'count',type:'number'}]};
+  const html=renderKnotDetails(structure,{id:'a',title:'A',notes:'  ',tags:[],base:'b',count:0});
+  assert.doesNotMatch(html,/data-field="(?:notes|tags|base)"/);
+  assert.match(html,/data-field="expansion"[^]*?<dd>No<\/dd>/); assert.match(html,/>0<\/span>/);
+  assert.match(renderKnotDetails(structure,{id:'a',title:'A',expansion:true,base:'b'}),/data-field="base"/);
+  assert.equal(renderFieldValue({type:'boolean'},undefined),'No');
+});
+
+test('native related lists escape labels, respect visibility and per-knot display and omit empty lists',()=>{
+ const relation={name:'expansions',type:'relation',string:'games',reference:'base_game',perKnot:true,visibleWhen:[{field:'expansion',operator:'eq',value:false}]};
+ const structure={fields:[{name:'title',type:'text'},{name:'expansion',type:'boolean'},relation]};
+ const relations=new Map([['expansions',new Map([['azul',[{id:'mosaic',label:'Mosaic <&>',href:null},{id:'other',label:'Other',href:'/shelf/games/other/'}]]])]]);
+ const render=record=>renderKnotDetails(structure,record,{relations});
+ const html=render({id:'azul',title:'Azul'}); assert.match(html,/Mosaic &lt;&amp;&gt;/);assert.match(html,/href="\/shelf\/games\/other\/">Other/);assert.equal((html.match(/<a /g)||[]).length,1);
+ for(const record of [{id:'azul',expansion:true},{id:'azul',relationVisibility:{expansions:false}},{id:'root'}])assert.doesNotMatch(render(record),/data-field="expansions"/);
+});

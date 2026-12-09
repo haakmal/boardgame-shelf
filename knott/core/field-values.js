@@ -1,7 +1,7 @@
 /** Pure field values shared by record editors, Input weaves and validation. */
 export const FIELD_TYPES = Object.freeze([
   'text', 'textarea', 'markdown', 'number', 'boolean', 'date',
-  'list', 'select', 'reference', 'url', 'image'
+  'list', 'select', 'reference', 'relation', 'url', 'image'
 ]);
 
 export function hasFieldValue(value) {

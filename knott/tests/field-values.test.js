@@ -12,7 +12,7 @@ test('editors and validation share one field vocabulary without changing editor 
   assert.ok(Object.isFrozen(FIELD_TYPES));
   assert.deepEqual(FIELD_TYPES, [
     'text', 'textarea', 'markdown', 'number', 'boolean', 'date',
-    'list', 'select', 'reference', 'url', 'image'
+    'list', 'select', 'reference', 'relation', 'url', 'image'
   ]);
 });
 

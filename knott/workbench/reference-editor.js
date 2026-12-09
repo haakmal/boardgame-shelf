@@ -3,7 +3,7 @@ import { formField, toggle } from './forms.js';
 import { operators } from '../core/conditions.js';
 export function referenceEditor(field, schema, {source, changed}) {
   const root = el('section', null, 'reference-editor');
-  const fields = [{name:'id',label:'ID',type:'text'}, ...schema.fields];
+  const fields = [{name:'id',label:'ID',type:'text'}, ...schema.fields.filter(item=>item.type!=='relation')];
   const options = fields.map(f=>({value:f.name,label:f.label||f.name}));
   if (field.display && !options.some(f=>f.value===field.display)) options.push({value:field.display,label:`${field.display} — missing`});
   root.append(formField('Display field',field.display||'',value=>{if(value)field.display=value;else delete field.display;changed();},{options:[{value:'',label:'Primary label (automatic)'},...options]}).wrapper);
@@ -17,7 +17,7 @@ export function visibilityEditor(field, schema, changed) {
   const section = el('details', null, 'visibility-editor');
   const summary = el('summary', field.visibleWhen?.length ? `Visibility (${field.visibleWhen.length})` : 'Visibility');
   section.append(summary);
-  const fields = schema.fields.filter(item => item !== field && item.name !== field.name);
+  const fields = schema.fields.filter(item => item !== field && item.name !== field.name && item.type!=='relation');
   const body = el('div', null, 'visibility-body');
   body.append(el('p','Always visible when no conditions are set. All conditions must match the current knot. Hidden values are retained.','muted'));
   body.append(conditionEditor(field, 'visibleWhen', fields, () => {
@@ -42,4 +42,17 @@ function conditionEditor(owner, key, fields, changed) {
     row.append(button('Remove condition',()=>{owner[key].splice(i,1);changed();draw();},'quiet','xmark'));rules.append(row);
   }}
   const add=button('Add condition',()=>{(owner[key]??=[]).push(initial(fields[0]));changed();draw();},'quiet','plus');add.disabled=!fields.length;root.append(add);draw();return root;
+}
+
+export function relationEditor(field, schema, owner, changed) {
+  const root=el('section',null,'reference-editor');
+  const links=schema.fields.filter(item=>item.type==='reference'&&item.string===owner);
+  root.append(formField('Reference field',field.reference||'',value=>{field.reference=value;changed();},{options:[{value:'',label:'Choose a reference field'},...links.map(item=>({value:item.name,label:item.label||item.name}))],hint:'Find knots whose selected reference points to this knot.'}).wrapper);
+  const fields=[{name:'id',label:'ID',type:'text'},...schema.fields.filter(item=>item.type!=='relation')];
+  root.append(formField('Display field',field.display||'',value=>{if(value)field.display=value;else delete field.display;changed();},{options:[{value:'',label:'Primary label (automatic)'},...fields.map(item=>({value:item.name,label:item.label||item.name}))]}).wrapper);
+  root.append(formField('Order',field.order||'alphabetical',value=>{field.order=value;changed();},{options:[{value:'alphabetical',label:'Alphabetical'},{value:'source',label:'Source order'}]}).wrapper);
+  root.append(toggle('Hide when empty',field.hideEmpty!==false,value=>{field.hideEmpty=value;changed();}));
+  root.append(toggle('Allow per-knot website visibility',field.perKnot===true,value=>{field.perKnot=value;changed();}));
+  root.append(el('h3','Conditions'),el('p','Optional conditions restrict the incoming knots. The relation is never stored as a list.','muted'),conditionEditor(field,'filters',fields,changed));
+  return root;
 }

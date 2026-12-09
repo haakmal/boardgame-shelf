@@ -463,3 +463,14 @@ test('a second build refuses an existing lock without changing output', async t 
   assert.equal(await read(root, 'dist/index.html'), previous);
   assert.equal(await read(root, '.knott-publish.lock'), 'another process');
 });
+
+test('native inverse relations are in published detail HTML without a weave or a page for entry-only knots',async t=>{
+  const {root,schema,records}=await fixture(t);
+  schema.fields.push({name:'expansion',type:'boolean'},{name:'base_game',type:'reference',string:'games'},{name:'expansions',type:'relation',string:'games',reference:'base_game',display:'title',filters:[{field:'expansion',operator:'eq',value:true}]});
+  await write(root,'data/schemas/games.yaml',schema);
+  const data=[...records,{id:'mosaic',title:'Crystal Mosaic',entryOnly:true,expansion:true,base_game:'azul'},{id:'unrelated',title:'Unrelated',entryOnly:true,base_game:'azul'}];
+  await write(root,'data/strings/games.yaml',data);
+  await publish({root,baseURL:'https://example.test/shelf/'});
+  const html=await read(root,'dist/games/azul/index.html');assert.match(html,/data-field="expansions"[^]*?<li>Crystal Mosaic<\/li>/);assert.doesNotMatch(html,/Unrelated/);await absent(root,'dist/games/mosaic/index.html');
+  assert.equal(await read(root,'dist/data/strings/games.yaml'),await read(root,'data/strings/games.yaml'));
+});

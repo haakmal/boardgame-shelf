@@ -1,6 +1,7 @@
 import { el, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js';
 import { fieldVisible } from '../core/visibility.js';
+import { resolveRelations } from '../core/relations.js';
 import { referenceChoices } from '../core/references.js';
 let controlSequence = 0;
 const fieldHelp = {
@@ -22,17 +23,29 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     for (const {field,wrapper,input} of entries) {
       const visible = fieldVisible(field,data,schema);
       wrapper.hidden = !visible;
-      input.disabled = !visible;
-      input.required = visible && field.required === true && field.type !== 'boolean';
+      if (input) { input.disabled = !visible; input.required = visible && field.required === true && !['boolean','relation'].includes(field.type); }
     }
     for (const group of groups) group.hidden = Array.from(group.children).every(child => child.hidden);
   }
+  const relations=await resolveRelations(knott,source,schema);
   for (const field of schema.fields) {
     const wrapper = el('div', null, 'field');
     const id = `field-${++controlSequence}`;
     const label = el('label', field.label || field.name);
     label.htmlFor = id;
     let input;
+    if (field.type==='relation') {
+      const items=relations.get(field.name)?.get(data.id)||[];
+      wrapper.append(el('div',field.label||field.name,'field-label'));
+      if (items.length) { const list=el('ul',null,'relation-editor-list'); for(const item of items)list.append(el('li',item.label));wrapper.append(list); }
+      else wrapper.append(el('p','No related knots.','muted'));
+      if(field.perKnot){
+        input=el('input');input.type='checkbox';input.checked=data.relationVisibility?.[field.name]!==false;input.id=id;input.name=`relationVisibility-${field.name}`;
+        const control=el('label','Show on website','checkbox-label');control.htmlFor=id;control.prepend(input);wrapper.append(control);
+        input.addEventListener('input',()=>{data.relationVisibility={...data.relationVisibility,[field.name]:input.checked};onChange('relationVisibility');});
+      }
+      entries.push({field,wrapper,input}); form.append(wrapper);checkboxGroup=undefined;continue;
+    }
     if (field.type === 'boolean') {
       input = el('input'); input.type = 'checkbox'; input.checked = data[field.name] === true;
       label.className = 'checkbox-label'; label.prepend(input); wrapper.append(label);

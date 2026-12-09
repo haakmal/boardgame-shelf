@@ -509,3 +509,19 @@ test('detail extras receive stable game ID and update inverse lists from entry-o
  await state.client.update('games','exp',{base_game:'root'});await until(()=>section.hidden===true);
  await state.client.update('games','exp',{base_game:'azul'});await until(()=>section.hidden===false && section.querySelectorAll('li').length===1);
 });
+
+
+test('native relations render entry-only expansions and follow browser drafts without a weave',async t=>{
+ const state=await mount(t,{page:'detail',built:true,path:'library/blue-tiles/',prepare:({files})=>{
+  const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'expansion',type:'boolean'},{name:'base_game',type:'reference',string:'games'},{name:'expansions',label:'Expansions',type:'relation',string:'games',reference:'base_game',display:'title',filters:[{field:'expansion',operator:'eq',value:true}],perKnot:true,visibleWhen:[{field:'expansion',operator:'neq',value:true}]});
+  if(schema.presentation?.detail) schema.presentation.detail.push('expansions');
+  files.set('data/schemas/games.yaml',stringify(schema));
+  files.set('data/strings/games.yaml',stringify([...games,{id:'exp',title:'Owned expansion',entryOnly:true,expansion:true,base_game:'azul',min_players:2,max_players:4,available:true,categories:[]}]));
+ }});
+ const content=()=>state.hooks.static.innerHTML;
+ assert.match(content(),/data-field="expansions"/);assert.match(content(),/<li>Owned expansion<\/li>/);
+ await state.client.update('games','exp',{base_game:'root'});await until(()=>!content().includes('data-field="expansions"'));
+ await state.client.update('games','exp',{base_game:'azul'});await until(()=>content().includes('<li>Owned expansion</li>'));
+ await state.client.update('games','azul',{relationVisibility:{expansions:false}});await until(()=>!content().includes('data-field="expansions"'));
+ assert.equal((await state.client.get('games','azul')).expansions,undefined);
+});

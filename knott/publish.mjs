@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
+import { assertRelationSchemas } from './core/relations.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -57,6 +58,7 @@ async function loadProject(root) {
     });
     for (const field of schema.fields) if (field.type === 'reference' && !Object.hasOwn(records, field.string)) throw new Error(`${name}: unknown reference string ${field.string}.`);
   }
+  await assertRelationSchemas(Object.keys(schemas),name=>schemas[name]);
   if (config.weaves !== undefined) {
     if (typeof config.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
     const source = await readSource(root, config.weaves);
@@ -249,7 +251,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         const slug = knotSlug(record), recordPath = `${relative}${slug}/`;
         const title = model.rows[index]?.[0] ?? record.id;
         const content = renderKnotDetails(schemas[name], record, {
-          basePath, references: model.references, referenceFields: model.referenceFields
+          basePath, references: model.references, referenceFields: model.referenceFields, relations: model.relations
         });
         addPage(`${recordPath}index.html`, renderTemplate(knotTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record), { templatePath: `${themePath}/knot.html`, basePath, requireContent: true }));
         knotCount += 1;

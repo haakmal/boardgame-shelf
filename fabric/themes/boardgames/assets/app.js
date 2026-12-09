@@ -1,14 +1,15 @@
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.7';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
-import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js';
-import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.4';
-import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.5';
-import {resolveFields} from './fields.js?v=boardgames-01.5';
-import {settings} from '../settings.js?v=boardgames-01.5';
-import {icon} from './icons.js?v=boardgames-01.5';
-import {prepareLayout} from './layout.js?v=boardgames-01.5';
-import {mountAppearance} from './appearance.js?v=boardgames-01.5';
+import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
+import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
+import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.7';
+import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.6';
+import {resolveFields} from './fields.js?v=boardgames-01.6';
+import {settings} from '../settings.js?v=boardgames-01.6';
+import {icon} from './icons.js?v=boardgames-01.6';
+import {prepareLayout} from './layout.js?v=boardgames-01.6';
+import {mountAppearance} from './appearance.js?v=boardgames-01.6';
 
 const siteRoot = new URL('../../../../', import.meta.url);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -271,7 +272,8 @@ export async function mountBoardgames({
         label: String(record[labelKey] ?? record.id), href: knotHref(manifest, field.string, record, {basePath})
       }]));
     }
-    const content = renderKnotDetails(detailSchema, game, {basePath, referenceFields});
+    const relations = await resolveRelations(client, options.games, schema, {basePath, config: manifest, records: games});
+    const content = renderKnotDetails(detailSchema, game, {basePath, referenceFields, relations});
     if (!alive || ticket !== loading) return;
     $('title').textContent = titleOf(game);
     if (sourcePreview) doc.title = `${titleOf(game)} · ${siteTitle}`;

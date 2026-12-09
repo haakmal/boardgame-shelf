@@ -15,7 +15,7 @@ export function assertVisibility(schema) {
   const graph = new Map();
   for (const field of schema.fields) {
     if (field.visibleWhen === undefined) continue;
-    validateConditions(field.visibleWhen, schema);
+    validateConditions(field.visibleWhen, {fields:schema.fields.filter(item=>item.type!=='relation')});
     const dependencies = field.visibleWhen.map(rule => rule.field);
     if (dependencies.some(name => !schema.fields.some(item => item.name === name))) throw new Error(`${field.label || field.name}: visibility must use a field in this String.`);
     if (dependencies.includes(field.name)) throw new Error(`${field.label || field.name}: visibility cannot depend on itself.`);

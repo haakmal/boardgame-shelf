@@ -7,6 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {publish} from '../publish.mjs';
+import {parse as parseModule} from '../vendor/acorn.mjs';
 import {copyProjectFixture} from './project-fixture.js';
 
 const sourceRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -29,7 +30,8 @@ async function verifyFreshGraph(root, basePath) {
   const oldCache = new Map([...changedModules, ...changedStyles].map(file => [new URL(file, base).href, `OLD_CACHED_ASSET:${file}`]));
   // 04.3 already versioned the entry module, but not records.js or Workbench CSS.
   oldCache.set(new URL(`knott/workbench/workbench.js?v=${version}`, base).href, 'OLD_CACHED_WORKBENCH_04_3');
-  for (const file of patchedAssets) for (const patch of ['04.3.1','04.4']) oldCache.set(new URL(`${file}?v=${version}&patch=${patch}`, base).href, `OLD_PATCH:${file}`);
+  for (const file of patchedAssets) for (const patch of ['04.3.1','04.4','04.5','04.6','04.6.1']) oldCache.set(new URL(`${file}?v=${version}&patch=${patch}`, base).href, `OLD_PATCH:${file}`);
+  for (const patch of ['04.6','04.6.1']) oldCache.set(new URL(`knott/workbench/configuration.js?v=${patch}`, base).href, 'OLD_EDITOR');
   const responses = new Map();
   const modules = new Set();
   const styles = new Set();
@@ -51,7 +53,13 @@ async function verifyFreshGraph(root, basePath) {
     const response = await fetchAsset(url);
     assert.equal(response.fromOldCache, false, `The module still requests an old cached URL: ${response.relative}`);
     // Follow both static/re-export dependencies and the literal lazy Loom import.
-    const imports = [...response.body.matchAll(/\b(?:from\s*|import\s*\(\s*|import\s*)['"]([^'"]+)['"]/g)].map(match => match[1]);
+    const imports = [];
+    function walk(node) {
+      if (!node || typeof node !== 'object') return;
+      if (['ImportDeclaration','ExportNamedDeclaration','ExportAllDeclaration','ImportExpression'].includes(node.type) && typeof node.source?.value === 'string') imports.push(node.source.value);
+      for (const value of Object.values(node)) if (typeof value === 'object') { if (Array.isArray(value)) value.forEach(walk); else walk(value); }
+    }
+    walk(parseModule(response.body,{ecmaVersion:'latest',sourceType:'module'}));
     for (const specifier of imports.filter(value => value.startsWith('.'))) await loadModule(new URL(specifier, url));
   }
   async function loadStyle(url) {
@@ -77,10 +85,11 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
-    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), '04.5', `${file}: maintenance patch is missing`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), '04.7', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
-  const clientURL = new URL(`knott/core/knott.js?v=${version}&patch=04.5`, base);
+  assert.ok(modules.has(new URL('knott/workbench/configuration.js?v=04.7', base).href), 'Configuration uses the current editor.');
+  const clientURL = new URL(`knott/core/knott.js?v=${version}&patch=04.7`, base);
   const clients = [...modules].filter(value => new URL(value).pathname === clientURL.pathname);
   assert.deepEqual(clients, [clientURL.href], 'Workbench keeps one current Knott client module.');
   for (const file of ['knott/workbench/loom.js', 'fabric/weaves/runtime.js', 'knott/core/knott.js']) {
@@ -88,7 +97,7 @@ async function verifyFreshGraph(root, basePath) {
     assert.ok(response, `Module was not reached: ${file}`);
     assert.equal(new URL('../../', response.url).href, base.href, `${file}: query changed the project or draft-storage root`);
   }
-  assert.ok(modules.has(new URL(`knott/workbench/loom.js?v=${version}&patch=04.5`, base).href), 'The lazy Loom import is included.');
+  assert.ok(modules.has(new URL(`knott/workbench/loom.js?v=${version}&patch=04.7`, base).href), 'The lazy Loom import is included.');
 }
 
 test('Workbench source bypasses old cached Loom/Input assets under a local project prefix', async () => {

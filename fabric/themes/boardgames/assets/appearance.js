@@ -1,4 +1,4 @@
-import {icon} from './icons.js?v=boardgames-01.5';
+import {icon} from './icons.js?v=boardgames-01.6';
 
 const modes = [
   {value: 'auto', label: 'Automatic', icon: 'automatic'},

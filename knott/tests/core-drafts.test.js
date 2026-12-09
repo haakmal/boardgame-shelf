@@ -278,7 +278,7 @@ test('missing remote files can be restored, while malformed, stale and implicit-
   await k.update('things', 'one', { title: 'Draft' }); const expected = k.changes()[0];
   const entry = { ...expected, remoteSource: null, resolvedSource: expected.source };
   for (const [entries, pattern] of [
-    [[{ ...entry, resolvedSource: null }], /YAML text/],
+    [[{ ...entry, resolvedSource: null }], /source text/],
     [[{ ...entry, resolvedSource: '- id: [invalid' }], /flow|end|closed|sequence|Unexpected/i],
     [[{ ...entry, resolvedSource: 'not: records\n' }], /list of knots/],
     [[entry, entry], /Repeated/],
@@ -315,4 +315,53 @@ test('storage failures reject saves and keep the previous draft', async () => {
   await assert.rejects(k.reconcileChanges([{ ...expected, remoteSource: expected.base, resolvedSource: expected.base }]), /storage/);
   assert.deepEqual(k.changes(), [expected]);
   assert.equal(k.status().storageAvailable, false);
+});
+
+test('restricted configuration drafts preserve JavaScript bytes, never execute them, survive reload, reconcile and acknowledge', async () => {
+  const f=fixture(), path='fabric/themes/index/settings.js', base='export const settings = { title: "old" };\n';
+  f.sources.set(path,base);
+  const k=f.make(); assert.deepEqual(await k.configurationFiles(),['knott.yaml',path]);
+  const source='// exact source\nexport const settings = { title: "new" };\nthrow new Error("must not execute");\n';
+  await k.stageConfiguration(path,source,base);
+  assert.equal(await f.make().readFile(path),source);
+  assert.deepEqual(k.changes(),[{path,source,base}]);
+  await assert.rejects(k.stageConfiguration(path,'export const ='),/Unexpected token/);
+  await assert.rejects(k.stageConfiguration(path,base,base),/changed since/);
+  await assert.rejects(k.stageConfiguration('fabric/themes/other/settings.js',base),/active theme/);
+  await assert.rejects(k.stageConfiguration('knott/core/knott.js',base),/active theme/);
+  await assert.rejects(k.stageFile(path,base),/Configuration editor/);
+  assert.equal((await k.files()).find(file=>file.path===path).source,source);
+  const remote='export const settings = { title: "remote" };\n';
+  await k.reconcileChanges([{...k.changes()[0],remoteSource:remote,resolvedSource:source}]);
+  assert.equal(k.changes()[0].base,remote);
+  await k.acceptChanges(k.changes()); assert.equal(k.changes().length,0);
+  assert.equal(await f.make().readFile(path),source);
+});
+test('raw manifest editor preserves comments but refuses changing data locations or malformed configuration',async()=>{
+  const k=fixture().make(), base=await k.readFile('knott.yaml');
+  const manifest=await k.config(); manifest.project.name='Renamed';
+  const source='# Keep this comment\n'+stringify(manifest);
+  await k.stageConfiguration('knott.yaml',source,base); assert.equal(await k.readFile('knott.yaml'),source);
+  manifest.strings.things.data='different.yaml';
+  await assert.rejects(k.stageConfiguration('knott.yaml',stringify(manifest)),/migration/);
+  manifest.strings.things.data='strings/things.yaml'; manifest.fabric={theme:'../escape'};
+  await assert.rejects(k.stageConfiguration('knott.yaml',stringify(manifest)),/theme folder/);
+  assert.equal(await k.readFile('knott.yaml'),source);
+});
+
+test('native relations follow stable reference IDs, preserve entry-only data and reject broken source schemas',async()=>{
+  const f=fixture(), k=f.make(), structure=await k.schema('things');
+  structure.fields.push({name:'related',type:'relation',string:'visits',reference:'thing',display:'date',perKnot:true});
+  await k.setSchema('things',structure);
+  assert.deepEqual((await k.relations('things')).get('related').get('one').map(x=>x.label),['2026-12-06']);
+  assert.equal((await k.relations('things')).get('related').get('one')[0].href,null);
+  const added=await k.add('things',{title:'Two',quantity:1});await k.update('visits','v1',{thing:added.id});
+  assert.equal((await k.relations('things')).get('related').get('one'),undefined);
+  assert.deepEqual((await k.relations('things')).get('related').get(added.id).map(x=>x.id),['v1']);
+  assert.equal((await k.get('things',added.id)).related,undefined);
+  await assert.rejects(k.update('things',added.id,{related:['v1']}),/computed/);
+  const source=await k.schema('visits');source.fields=source.fields.filter(field=>field.name!=='thing');
+  await assert.rejects(k.setSchema('visits',source),/reference field/);
+  await assert.rejects(k.removeString('visits'),/referenced/);
+  await k.update('things',added.id,{relationVisibility:{related:false}});assert.equal((await k.get('things',added.id)).relationVisibility.related,false);
 });

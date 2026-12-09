@@ -1,10 +1,14 @@
 # Boardgames theme
 
-**01.4 · Knott 04.3 · 2026-12-09**
+**01.6 · Knott 04.7 · 2026-12-09**
 
 The website theme for **Boardgame Shelf**: a compact cover shelf and table, a game picker, play logging and light/dark appearance. Knott supplies the collections, browser drafts and reusable weaves.
 
 Use the [walkthrough](docs/WALKTHROUGH.md) to connect your collection and Loom weaves. Use [Knott’s theming guide](../../../docs/fabric.md) to understand or adapt the theme. Changes are recorded in the [theme changelog](docs/CHANGELOG.md).
+
+## Native expansion lists (01.6)
+
+After installing Knott 04.7 and Boardgames 01.6, add a Relation field in Games, using Games as the source and your Base game Reference as the incoming field. Choose Title, filter Expansion is Yes, and optionally set Visibility to Expansion is not Yes. If using explicit Page fields, include the Relation. The detail renderer reads this relation automatically, including entry-only knots, without changing the theme settings or adding an embed. Remove any duplicate manually placed list weave. The optional per-knot presentation checkbox only hides the list; it does not break the relationship.
 
 ## Folder map
 
