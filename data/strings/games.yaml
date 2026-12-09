@@ -40,7 +40,7 @@
   notes: ""
   image: https://cf.geekdo-images.com/aPSHJO0d0XOpQR5X-wJonw__itemrep@2x/img/PH6uta5QGxUHg7aZ609yifJQrhY=/fit-in/492x600/filters:strip_icc()/pic6973671.png
   slug: azul
-  complexity: 1
+  complexity: 1.5
   play_time: 30
 - id: root
   title: Azul Crystal Mosaic
@@ -56,7 +56,7 @@
   slug: azul-mosaic
   entryOnly: false
   base-game: codenames
-  complexity: 1
+  complexity: 1.5
   play_time: 30
 - id: wingspan
   title: Spirit Island
@@ -83,7 +83,7 @@
   notes: ""
   image: https://cf.geekdo-images.com/uC4N_3kQdoHefNPesAHCzQ__itemrep@2x/img/SYxagNMNuyInZ-zFJlzL78ZZj0E=/fit-in/492x600/filters:strip_icc()/pic8437787.png
   slug: lotr-trick1
-  complexity: 2
+  complexity: 2.5
   play_time: 20
 - available: true
   expansion: false
@@ -96,7 +96,7 @@
   notes: ""
   image: https://cf.geekdo-images.com/TSwHNId9CUCq-bxAGmNJiQ__itemrep@2x/img/bpmmT1MVjWozNT-m0Wl0ixHGmRE=/fit-in/492x600/filters:strip_icc()/pic9044877.png
   id: 1fafa34d-de41-4e2a-8140-49add350b0ec
-  complexity: 2
+  complexity: 2.5
   play_time: 20
   slug: lotr-trick2
 - available: true
@@ -136,7 +136,7 @@
   max_players: 4
   image: https://cf.geekdo-images.com/MjeJZfulbsM1DSV3DrGJYA__itemrep@2x/img/jluk2bo_VuQ6kgX2bH9gFI9j0AM=/fit-in/492x600/filters:strip_icc()/pic5100691.jpg
   play_time: 45
-  complexity: 2
+  complexity: 2.5
   slug: cascadia
   id: 69313ec9-6bf8-43b4-8994-b322c2282b7f
 - available: true
@@ -171,7 +171,7 @@
 - available: true
   expansion: false
   categories:
-    - CardGame
+    - Card Game
     - Exploration
     - Horror
     - Storytelling
@@ -256,7 +256,7 @@
   max_players: 4
   image: https://cf.geekdo-images.com/OTb0hIJHE-U3eD0FmpBrzA__itemrep@2x/img/nnJlWz7nWcNTdvcXnH4OT11LKAk=/fit-in/492x600/filters:strip_icc()/pic6705097.jpg
   play_time: 30
-  complexity: 2
+  complexity: 1.7
   id: 980b5333-14d8-4b60-a9c8-3989092ad03b
   slug: akropolis
 - available: true
@@ -286,3 +286,161 @@
   complexity: 3
   id: f2370769-14fc-408e-ace3-e8335c73f58e
   slug: the-castles-of-burgundy
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Economic
+  title: Istanbul
+  complexity: 2.5
+  image: https://cf.geekdo-images.com/PHH9Mreen2sBcxV6ZsE3ew__itemrep@2x/img/7M4DuykimLwk9ih0vhZchHmZRVw=/fit-in/492x600/filters:strip_icc()/pic1885326.jpg
+  min_players: 2
+  max_players: 5
+  play_time: 60
+  id: 086ce5c4-e2fc-4d91-9b18-4c7b0b4583f8
+  slug: istanbul
+- available: true
+  expansion: false
+  categories:
+    - Farming
+    - Strategy
+    - Economic
+  title: Agricola
+  image: https://cf.geekdo-images.com/3L6ZtOll9W5O6-3-EwSMyw__itemrep/img/8VVXhLllK6HGLr406rykMMFimUQ=/fit-in/246x300/filters:strip_icc()/pic1899157.jpg
+  play_time: 150
+  complexity: 3.6
+  min_players: 1
+  max_players: 5
+  id: dc8530ab-c156-4170-9e00-de5ee85b13b5
+  slug: agricola
+- available: true
+  expansion: false
+  categories:
+    - City Building
+    - Set Building
+  title: The Architects of the Colosseum
+  min_players: 2
+  max_players: 4
+  image: https://cf.geekdo-images.com/KgmB8naKV5VmGWrVAvbUCQ__itemrep@2x/img/cvkpJzGZidfzVz-H4czVhOMiHJo=/fit-in/492x600/filters:strip_icc()/pic3141289.jpg
+  play_time: 30
+  complexity: 1.5
+  id: da6acbee-4e99-4dfc-95b0-b18df650a351
+  slug: the-architects-of-the-colosseum
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Economic
+    - Engine Building
+  title: "Terraforming Mars: Ares Expedition"
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/eT_Atcy_vRJvuUMgYakNrQ__itemrep@2x/img/PYOuKc1anUwYUHBGT4Fw0XJ73f8=/fit-in/492x600/filters:strip_icc()/pic6260098.jpg
+  play_time: 60
+  complexity: 3
+  id: 6804fa09-a629-4197-b6b0-724e66ed0d75
+  slug: terraforming-mars-ares-expedition
+- available: true
+  expansion: false
+  categories:
+    - Strategy
+    - Economic
+    - Engine Building
+    - Card Game
+  title: Terraforming Mars
+  image: https://cf.geekdo-images.com/wg9oOLcsKvDesSUdZQ4rxw__itemrep@2x/img/4MA5xzO_pYlyq6hadbgf16utc28=/fit-in/492x600/filters:strip_icc()/pic3536616.jpg
+  complexity: 3.2
+  play_time: 120
+  min_players: 1
+  max_players: 5
+  id: 233e2328-10c2-405e-b9ca-ffd8b768e401
+  slug: terraforming-mars
+- available: true
+  expansion: false
+  categories:
+    - Family
+    - Economic
+  title: Monopoly
+  complexity: 1
+  image: https://i5.walmartimages.com/seo/Monopoly-Board-Game-Classic-Game-with-Storage-Tray-and-Larger-Tokens-Family-Games-8_a9f78217-68e1-44ed-9b1c-55316d5fac74.124a612985c1fbdb5ab5588b7afa512f.jpeg
+  min_players: 2
+  max_players: 8
+  play_time: 180
+  id: 7aaf0862-c2d4-4b72-bdd0-7c4334c79210
+  slug: monopoly
+- available: true
+  expansion: false
+  categories:
+    - Family
+    - Strategy
+    - Card Game
+    - Engine Building
+  title: Wingspan
+  image: https://cf.geekdo-images.com/yLZJCVLlIx4c7eJEWUNJ7w__itemrep@2x/img/veohwKEtFpERbDq7xGMggHqLKX8=/fit-in/492x600/filters:strip_icc()/pic4458123.jpg
+  min_players: 1
+  max_players: 5
+  play_time: 70
+  complexity: 2.5
+  relationVisibility:
+    expansions: false
+  id: 1a5f442f-93af-44be-b6e6-a9cd4f62f0f2
+  slug: wingspan
+- available: true
+  expansion: false
+  categories:
+    - Engine Building
+    - Card Game
+    - Tableau Building
+  title: Imperial Settlers
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/pRwsvyfsRJ-lWWwVJCdXNg__itemrep@2x/img/mZmlAp98cJhSEEYCrZGuy4aFV6E=/fit-in/492x600/filters:strip_icc()/pic2871265.jpg
+  play_time: 90
+  complexity: 2.7
+  id: c3aa56d8-6611-40b6-bd40-fb634cd2ab8c
+  slug: imperial-settlers
+- available: true
+  expansion: true
+  categories:
+    - Engine Building
+    - Card Game
+    - Tableau Building
+  title: "Imperial Settlers: Aztecs"
+  min_players: 1
+  max_players: 4
+  image: https://boardgamegeek.com/image/3247966/imperial-settlers-aztecs
+  play_time: 90
+  complexity: 2.7
+  base-game: c3aa56d8-6611-40b6-bd40-fb634cd2ab8c
+  id: a27f4881-dc4c-431f-8cf2-2472905b6db3
+  slug: imperial-settlers-aztecs
+- available: true
+  expansion: true
+  categories:
+    - Engine Building
+    - Card Game
+    - Tableau Building
+  title: "Imperial Settlers: Atlanteans"
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/3nxnhWSZyV4BaItfKnanew__itemrep@2x/img/AVRliUOA_MXDBFax3ePaOkFVSmc=/fit-in/492x600/filters:strip_icc()/pic2520742.jpg
+  play_time: 90
+  complexity: 2.7
+  base-game: c3aa56d8-6611-40b6-bd40-fb634cd2ab8c
+  id: bbb80b3b-512e-4c79-9ff2-b2926436acb1
+  slug: imperial-settlers-atlanteans
+- available: true
+  expansion: true
+  categories:
+    - Engine Building
+    - Card Game
+    - Tableau Building
+  title: "Imperial Settlers: We Didn't Start The Fire"
+  min_players: 1
+  max_players: 4
+  image: https://cf.geekdo-images.com/azHL5MIQNaw6s3q5aVTssQ__itemrep@2x/img/kIgANhJCA4a32zGUrC6SsKyGG6A=/fit-in/492x600/filters:strip_icc()/pic3966137.jpg
+  play_time: 90
+  complexity: 3
+  base-game: c3aa56d8-6611-40b6-bd40-fb634cd2ab8c
+  id: 610734ea-8514-4fe9-badd-1c9a9c4547bd
+  slug: imperial-settlers-we-didn-t-start-the-fire

@@ -55,7 +55,7 @@ fields:
     type: number
     max: 5
     min: 1
-    integer: true
+    integer: false
   - name: expansions
     label: Expansions
     type: relation
