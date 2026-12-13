@@ -1,0 +1,37 @@
+# Knott terminology
+
+Use this vocabulary consistently in the interface, documentation and new public APIs. Keep established technical identifiers and stored data keys unchanged. Use singular nouns for one object, plurals for collections of objects. The textile metaphor describes the architecture, not every action in the interface.
+
+| Term | Meaning |
+| --- | --- |
+| Knott | The complete CMS. The visual wordmark remains knott. |
+| String | A structured, named collection of Knots. The source of truth for its content is YAML. |
+| Knot | One record within a String, with a stable ID and typed fields. A Knot need not have a page. |
+| Field | A typed property of a Knot, defined by its String schema. |
+| Workbench | The environment for managing Strings, Knots, Fields and Presentation. |
+| Loom | The environment for configuring and previewing Weaves. |
+| Weave | A saved or inline reusable operation on data; can display results or accept explicit input. |
+| Thread | A named, temporary shared view of one String that connects Weaves and Fabric components at runtime. It is derived, not a second data store. |
+| Fabric | The public website layer: authored HTML, themes, assets and placed Weaves. |
+| Theme | A reusable visual and structural system for Fabric. |
+| Presentation | Existing String-level display settings and, in later releases, ways a Weave can be placed or shown. |
+
+## Thread vocabulary
+
+A Thread has one source String. Multiple Threads may use the same String independently. A contributing Weave adds or clears its own conditions; a consuming Weave or Fabric view uses the matching Knots. A consumer's additional restrictions do not alter its Thread. The name `Thread` replaces the proposed term `Scope`; there is no new `scope` configuration format.
+
+Threads are runtime views, not relations, collections, persistent filters or write targets. The Thread's ID is a connection name. 04.12 exposes the foundation API only; saved-Weave connections and declarative HTML arrive in later increments.
+
+## Weave vocabulary
+
+| UI label | Meaning | Stored type |
+| --- | --- | --- |
+| Filtered list | Display matching Knots | `filter` (existing) |
+| Counter | Count matching Knots | `counter` (existing) |
+| Randomiser | Choose from matching Knots | `randomiser` (existing) |
+| Input | Explicitly add or update Knots using existing controls | `form` (existing) |
+| Filter | Live controls contributing conditions to a Thread (planned) | To be defined separately; never repurpose `filter` |
+
+Retain Form, Button, Number, Text area and Toggle as Input controls. The planned distinct Filter type must not reinterpret existing Filtered list configurations. Inline, block, compact and headless describe Weave presentation (planned), not new kinds of stored objects. Widget can be used as an ordinary descriptive word, not a second object or manager. Keep familiar actions such as Search, Filter, Sort, Save, Publish, Commit, Preview and Reset in plain language.
+
+See [design charter](principles.md), [Threads](threads.md) and [capability baseline](capability-baseline.md).

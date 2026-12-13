@@ -1,0 +1,26 @@
+# Protected capability baseline
+
+This is the non-regression contract for development after the 04.11 archive (Boardgame Shelf 01.9.1). These are behaviours to retain, not a claim that every possible browser or deployment scenario has been verified. A previously reported Check Knott failure and version discrepancy on Boardgame Shelf have not been independently resolved in the live repository. Require a clean Node 24 check and successful deployment before accepting 04.12 there.
+
+| Area | Protected capabilities |
+| --- | --- |
+| Workbench | String creation/removal/export; Knots/Fields/Presentation; Table/List, search, sorting, ordering, overflow and keyboard controls; inspector, Form/Source; unsaved work and workspace continuity. |
+| Schema | Existing typed fields, defaults, required/optional values, reference restrictions, conditional visibility, native/inverse relations, display labels and validation. |
+| Knots | Create, duplicate, edit, delete, stable IDs, slugs and Entry only. Entry-only records and Strings with pages disabled remain available as data. |
+| Loom | Existing Randomiser, Filtered list, Counter and Input types; conditions, named Page values, selection and labels, live preview, stable saved IDs, legacy inline and saved embeds, save and publish. |
+| Input | Form, Button, Number, Text area and Toggle; Add/Update; explicit context and presets; no writes from preview; validation, duplicate submission protection, expected-field conflict detection and unfinished input preservation. |
+| Data API | Existing public methods and return contracts, safe record copies, subscriptions, storage keys, reference resolution and local draft precedence. |
+| Repository | Connection, review, draft export, reconciliation, non-forced Git commits, publication receipts and credential separation. |
+| Publishing | Static pages, stable paths, project prefixes, metadata, route checks, authored HTML and assets, optional compiled data, integrity checks and YAML fallback. |
+| Fabric | Three-file minimum theme, existing theme registration/selection, custom templates, existing embeds, shared renderer, source preview and standalone use of the API. |
+| Performance | Bounded parsed cache, in-flight deduplication, safe invalidation, selective rendering, cached search, event delegation, deferred hidden workspace work and progressive theme initialisation. |
+| Appearance | Existing navigation, controls, keyboard support, responsive layouts and Light/Dark/Automatic. |
+| Boardgame Shelf | Shelf/Table, search, filters, sorting where existing, picker and saved restrictions, expansion relations, play counts/recency, Played, Direct Push, theme appearance, homepage and custom field mappings. |
+
+## Acceptance rules
+
+An optional feature must leave existing configurations functioning without edits or migrations. No regression is resolved by removing a capability or by simply changing an expected test result. Update version assertions only when the version changes; keep old behavioural tests. Test both standard and customised reference applications using isolated fixtures, not the user's actual content. Check real-browser layout, keyboard and mobile behaviour before deployment acceptance; passing a DOM harness does not establish real-browser performance.
+
+For Threads, test source isolation and per-client read policy, one shared source read per refresh batch, AND between contributions and OR only in explicit groups, no implicit fallback on zero matches, safe immutable snapshots, unrelated changes, changed data/schema, pending refresh races, failure recovery, cleanup, and no data writes. Existing Weaves without a Thread must remain independent. The foundation adds no integration changes to current Weaves or Fabric.
+
+See the [design charter](principles.md) for release gates and [Threads](threads.md) for the current API.

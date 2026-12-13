@@ -1,5 +1,7 @@
 # Decisions
 
+The standing [design charter](principles.md), [terminology](terminology.md) and [capability baseline](capability-baseline.md) govern new releases. [Threads](threads.md) records the optional 04.12 foundation; the existing independent Weave behaviour described below remains valid.
+
 ## A small system
 
 A string is a collection, a knot is a record, and a field is a typed value. The workbench selects the collection first, then offers Knots and Fields. Presentation belongs to the selected string. These names describe data, not separate applications or decorative themes.
