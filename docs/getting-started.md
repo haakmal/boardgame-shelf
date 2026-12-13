@@ -1,5 +1,7 @@
 # Getting started
 
+For local development, `.nvmrc` declares Node 24. If you use NVM, run `nvm install` and `nvm use` in the project root, then verify `node -v` before `npm run check`. This does not change the published website or require NVM for ordinary use.
+
 Knott is a static project. You can try it locally without an account, or fork it and publish a copy through GitHub Pages. Games and Play history are sample collections; the CMS can use your own fields and data.
 
 For an existing installation, use the matching [update archive](updates.md). Extract a full release only into a new, empty folder.

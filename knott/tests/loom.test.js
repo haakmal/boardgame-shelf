@@ -78,7 +78,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.equal(view.input('type').value, 'randomiser');
-  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input']]);
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input'], ['filter-controls', 'Filter']]);
   assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
@@ -970,4 +970,19 @@ await test('unrelated String updates do not rebuild the visible Loom preview or 
   await view.knott.refresh('plays');await settle();
   assert.equal(reads,0);assert.equal(view.host.querySelector('.knott-weave-selection').textContent,result);
   controller.destroy();
+});
+
+await test('Filter editor creates grouped schema-aware controls, previews actual knots without drafts, and round-trips independently',async()=>{
+  const view=await setup();await view.click('New weave');await view.edit('name','Game filters');await view.edit('type','filter-controls','change');
+  assert.equal(view.input('thread').value,'games-view');await view.edit('thread','shelf');assert.equal(view.byId('loom-save').disabled,true);
+  await view.click('Add control');await view.edit('filter-control-0-kind','range-contains','change');await view.edit('filter-control-0-label','Players');
+  assert.deepEqual(view.input('filter-control-0-minField').children.map(node=>node.value),['min_players','max_players']);
+  await view.edit('filter-control-0-minField','min_players','change');await view.edit('filter-control-0-maxField','max_players','change');
+  await view.click('Add control');await view.edit('filter-control-1-kind','multiselect','change');await view.edit('filter-control-1-field','categories','change');await view.edit('filter-control-1-label','Type');
+  assert.match(view.byId('loom-preview').textContent,/6 matching knots/);const before=view.knott.changes();
+  const player=[...view.byId('loom-preview').querySelectorAll('input')].find(n=>n.name==='filter-control-1');assert.ok(player);player.value='4';await player.fire('input');await settle();assert.match(view.byId('loom-preview').textContent,/6 matching knots/);
+  const category=[...view.byId('loom-preview').querySelectorAll('input')].find(n=>n.value==='Engine building');assert.ok(category);category.checked=true;await category.fire('change');await settle();assert.match(view.byId('loom-preview').textContent,/1 matching knot/);assert.deepEqual(view.knott.changes(),before);
+  await view.click('Clear filters');assert.match(view.byId('loom-preview').textContent,/6 matching knots/);
+  assert.equal(view.byId('loom-save').disabled,false);await view.click('Save');const saved=await view.saved();assert.deepEqual(saved.slice(0,2),initial);const filter=saved.at(-1);assert.equal(filter.type,'filter-controls');assert.equal(filter.thread,'shelf');assert.deepEqual(filter.controls.map(c=>c.kind),['range-contains','multiselect']);assert.equal(filter.controls[0].minField,'min_players');assert.ok(!Object.hasOwn(filter.controls[0],'value'));await view.click('View code');assert.match(view.host.querySelector('.loom-code textarea')?.value||[...view.host.querySelectorAll('textarea')].find(n=>n.getAttribute('aria-label')==='Embed code').value,/data-knott-weave="game-filters"/);
+  await view.edit('type','randomiser','change');assert.equal(view.input('type').value,'randomiser');await view.edit('type','filter-controls','change');assert.equal(view.input('filter-control-0-kind').value,'range-contains');view.controller.destroy();
 });

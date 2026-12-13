@@ -268,3 +268,27 @@ test('contextual filtered lists include entry-only related knots, hide true empt
  const d4=await mountWeave(preview,{knott:store,config,context:{knotId:'missing'},preview:true});assert.equal(preview.hidden,false);assert.match(preview.textContent,/No matching knots/);
  [dispose,d2,d3,d4].forEach(fn=>fn());
 });
+
+test('Filter embeds share a named Thread, preserve independent legacy results and visitor choices across data changes',async()=>{
+  const {store}=await project(), observed=observe(store);
+  const filters=[{id:'player-filter',name:'Players',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'players',label:'Players',kind:'range-contains',minField:'min_players',maxField:'max_players'}],filters:[{field:'available',operator:'eq',value:true}]},
+    {id:'type-filter',name:'Type',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'type',label:'Type',kind:'multiselect',field:'categories'}]},
+    {id:'independent',name:'All',type:'counter',source:'games'}];
+  await store.stageFile('fabric/weaves/saved.yaml',stringify(filters));const before=store.changes();const page=root(),a=embed('player-filter'),b=embed('type-filter'),c=embed('independent');page.append(a,b,c);
+  const stop=await mountWeaves(page,{knott:observed.knott});await until(()=>a.textContent.includes('6 matching knots')&&b.textContent.includes('6 matching knots'));
+  const player=a.querySelectorAll('input').find(n=>n.name==='filter-players');player.value='1';await player.fire('input');assert.match(a.textContent,/2 matching knots/);assert.match(b.textContent,/2 matching knots/);assert.equal(c.querySelector('.knott-weave-count').textContent,'6');
+  const category=b.querySelectorAll('input').find(n=>n.value==='Engine building');category.checked=true;await category.fire('change');assert.match(a.textContent,/1 matching knot/);assert.match(b.textContent,/1 matching knot/);
+  assert.deepEqual(store.changes(),before);await a.querySelector('button').fire('click');assert.match(b.textContent,/1 matching knot/);
+  await store.update('games','wingspan',{available:false});await until(()=>a.textContent.includes('0 matching knots')&&b.textContent.includes('0 matching knots'));
+  assert.equal(b.querySelectorAll('input').find(n=>n.value==='Engine building').checked,true);await b.querySelector('button').fire('click');assert.match(a.textContent,/5 matching knots/);assert.equal(c.querySelector('.knott-weave-count').textContent,'6');
+  stop();assert.equal(observed.count(),0);assert.equal(a.textContent,'');assert.equal(b.textContent,'');
+});
+
+test('Filter ranges retain the previous valid contribution on invalid input and only use one source read pair',async()=>{
+  const {store}=await project();let gets=0,schemas=0;const client={...store,get(...args){gets++;return store.get(...args);},schema(...args){schemas++;return store.schema(...args);}};
+  const node=root(),config={type:'filter-controls',name:'Range',source:'games',thread:'shelf',controls:[{id:'range',label:'Minimum players range',kind:'number-range',field:'min_players'}]};
+  const stop=await mountWeave(node,{knott:client,config,preview:true});await until(()=>node.textContent.includes('6 matching knots'));
+  const find=name=>node.querySelectorAll('input').find(n=>n.name===name);const from=find('filter-range-min'),to=find('filter-range-max');
+  from.value='2';await from.fire('input');assert.match(node.textContent,/4 matching knots/);to.value='1';await to.fire('input');assert.match(node.textContent,/Previous filters retained/);assert.match(node.textContent,/4 matching knots/);assert.equal(gets,1);assert.equal(schemas,1);
+  to.value='2';await to.fire('input');assert.doesNotMatch(node.textContent,/Previous filters retained/);assert.match(node.textContent,/4 matching knots/);await node.querySelector('button').fire('click');assert.match(node.textContent,/6 matching knots/);assert.equal(gets,1);assert.equal(schemas,1);stop();
+});

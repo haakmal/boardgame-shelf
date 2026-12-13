@@ -1,6 +1,6 @@
 # Threads
 
-A Thread is a named, page-local, derived view of one String. It enables multiple future Weaves and Fabric views to share filtered data. It never duplicates source YAML or writes records. This guide covers the **04.12 foundation**, not the future Loom Filter editor or declarative connection syntax.
+A Thread is a named, page-local, derived view of one String. It enables Filter Weaves and future consuming Weaves and Fabric views to share filtered data. It never duplicates source YAML or writes records. This guide covers the foundation and 04.12.1 Filter controls. See [Filter Weaves](filter-weaves.md) for Loom and embedding. Declarative consumer connections are not yet implemented.
 
 ## Use the foundation from JavaScript
 
@@ -8,7 +8,7 @@ Import the new module from ordinary HTML/JavaScript. The following assumes a mod
 
 ```js
 import { knott } from '../knott/core/knott.js?v=0.6.0-rc.5&patch=04.11';
-import { createThreadRegistry } from '../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12';
+import { createThreadRegistry } from '../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
 
 const threads = createThreadRegistry({ knott });
 const shelf = threads.open('shelf', 'games');
@@ -43,6 +43,7 @@ The singleton shown above is draft-aware as in Workbench. For published-only pag
 | --- | --- |
 | `createThreadRegistry({knott, onError?})` | New registry bound to exactly one existing client; optional subscriber error handler. |
 | `registry.open(name, source)` | Immediately returns a Thread handle and starts its first source read. Reopening the same name/source returns the same handle; another source under that name is an error. |
+| `thread.sourceSnapshot()` | Immutable unfiltered records and schema, or null before loading or after a failed source read. No extra request. Used for automatic Filter options. |
 | `thread.snapshot()` | Most recent immutable snapshot. During an asynchronous source refresh this is the last completed view until the replacement is ready. |
 | `await thread.ready()` | Waits for outstanding source reads, then returns the latest snapshot. Inspect `status` for errors; a closed handle rejects. |
 | `thread.subscribe(callback, {immediate: true})` | Delivers current and subsequent snapshots; returns a disposer. Set `immediate: false` to skip the initial delivery. Each subscription is separate. |
@@ -65,7 +66,7 @@ shelf.setFilters('categories', [{any: [
 ]}]);
 ```
 
-Groups are one level only. A zero-length contribution clears that contributor. Empty OR groups, unknown properties, named Page values and functions are rejected. Visitor controls in a future increment will supply concrete values. Ordered comparisons are inclusive when using `lte` or `gte`. Missing/empty fields do not qualify under active comparisons, including `neq`; explicit `empty` and `filled` preserve their ordinary meanings. A Boolean false and numeric zero are actual values. Schema changes that invalidate saved-in-memory conditions produce an error snapshot with zero matches until corrected. If filters are set before initial loading, validation against the actual schema occurs when it arrives. The existing independent Weave condition semantics do not change.
+Groups are one level only. A zero-length contribution clears that contributor. Empty OR groups, unknown properties, named Page values and functions are rejected. Filter Weaves compile visitor controls into concrete values as of 04.12.1. Ordered comparisons are inclusive when using `lte` or `gte`. Missing/empty fields do not qualify under active comparisons, including `neq`; explicit `empty` and `filled` preserve their ordinary meanings. A Boolean false and numeric zero are actual values. Schema changes that invalidate saved-in-memory conditions produce an error snapshot with zero matches until corrected. If filters are set before initial loading, validation against the actual schema occurs when it arrives. The existing independent Weave condition semantics do not change.
 
 A Thread with no matches remains empty; consumers must never substitute the unfiltered String. A consumer can apply its own existing conditions to the Thread's records without contributing them to the Thread. Input Weaves must never infer saved field values from active filters.
 
@@ -75,8 +76,8 @@ A snapshot has `name`, `source`, `status` (`loading`, `ready`, `error`), `revisi
 
 All Threads using a source within a registry share one read of its records and schema per refresh batch. A source notification triggers a re-read; unrelated String notifications are ignored, and wildcard notifications recheck open sources. An unchanged source does not notify Thread consumers. Concurrent notifications are coalesced before the read starts; a read made obsolete during flight is discarded and retried. Each affected Thread evaluates its own combined conditions once per accepted source or contribution change. Listeners receive changes in order; a throwing listener cannot block other listeners. No polling, write operations, extra discovery requests or persistent filter state are introduced. The same data client continues to choose YAML, compiled data or draft sources.
 
-## What is not implemented in 04.12
+## Integration boundaries
 
-Existing Weaves, Loom editing and Fabric rendering are untouched. Do not add `thread:` or `data-knott-thread` to existing saved configurations expecting them to connect yet. 04.12.1 will design the separate Filter Weave and generated controls; 04.12.2 will connect consuming Weaves and the shared renderer; 04.12.3 will establish presentation conventions. Boardgame Shelf adopts the feature in 01.10, then player-count logging in 01.10.1. These planned releases require the same acceptance gates. No cross-String or chained Threads in the foundation.
+04.12.1 adds Filter Weaves as contributors and a shared registry for Filter mounts. Existing Randomisers, Counters, Filtered lists, Input Weaves and the Fabric renderer remain independent. Do not add `thread:` or `data-knott-thread` to those consumers expecting a connection yet. 04.12.2 will connect consumers; 04.12.3 will establish presentation conventions. Boardgame Shelf adopts Threads in 01.10, then player-count logging in 01.10.1. No cross-String or chained Threads.
 
 See [terminology](terminology.md), [design charter](principles.md), [capability baseline](capability-baseline.md) and [Data API](api.md).

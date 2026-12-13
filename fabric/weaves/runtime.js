@@ -1,4 +1,7 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
+import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
+import { createThreadRegistry } from '../../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
+import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=04.12.1';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
 import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.11';
@@ -8,7 +11,7 @@ import { operators, validateConditions, select, conditionContextKeys } from '../
 export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
-const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form']);
+const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form', FILTER_WEAVE]);
 const weaveId = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -23,6 +26,7 @@ export function validateWeave(config, schema) {
   }
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
   if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
+  if (config.type === FILTER_WEAVE) return validateFilterControls(config, schema);
   const fields = schema ? new Map((schema.fields || []).filter(field=>field.type!=='relation').map(field => [field.name, field])) : null;
   const creating = config.type === 'form' && inputMode(config) === 'create';
   fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
@@ -102,11 +106,15 @@ const inlineConfigs = new WeakMap();
 const siteBasePath = new URL('../../', import.meta.url).pathname;
 
 /** Mount a weave. Input forms require an explicit writer, or preview: true. */
-export async function mountWeave(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, basePath = siteBasePath, linkTarget, observe = true}) {
+export async function mountWeave(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, basePath = siteBasePath, linkTarget, observe = true, threads}) {
   let alive = true, ticket = 0;
   const doc = root.ownerDocument || globalThis.document, make = (...args) => element(doc, ...args);
   const owner = {}; renderOwners.set(root, owner);
   root.hidden = false;
+  if (config?.type === FILTER_WEAVE) {
+    const dispose = mountFilterWeave(root, {knott, config, context, preview, threads, onResult, isCurrent: () => alive && renderOwners.get(root) === owner});
+    return () => { if(!alive)return;alive=false;dispose();if(renderOwners.get(root)===owner){renderOwners.delete(root);root.replaceChildren();} };
+  }
   if (config?.type === 'form') {
     const dispose = await mountInputWeave(root, {knott, config, writer, context, preview, onResult, basePath,
       validate: validateWeave, select: (records, settings) => select(records, settings, {context}), isCurrent: () => alive && renderOwners.get(root) === owner});
@@ -194,8 +202,9 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
 }
 
 /** Saved-ID embeds follow their YAML; older inline configuration remains supported. */
-export async function mountWeaves(scope = document, {knott, writer, context = {}, preview = false, basePath = siteBasePath, linkTarget}) {
+export async function mountWeaves(scope = document, {knott, writer, context = {}, preview = false, basePath = siteBasePath, linkTarget, threads}) {
   const disposers = [];
+  let ownedThreads;
   const roots = [...scope.querySelectorAll('[data-knott-weave]')];
   if (scope.matches?.('[data-knott-weave]')) roots.unshift(scope);
   let inheritedContext, inheritedError;
@@ -229,11 +238,11 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         if (!config) throw new Error(id ? `Weave not found: ${id}. Check its saved ID in Loom.` : 'This weave is missing its configuration.');
         // Data changes must not erase a person's partially completed form. A changed
         // saved configuration still takes effect, while Reload entry refreshes data.
-        const formConfig = config.type === 'form' ? JSON.stringify([config, values]) : null;
+        const formConfig = ['form', FILTER_WEAVE].includes(config.type) ? JSON.stringify([config, values]) : null;
         if (formConfig && state.formConfig === formConfig && state.dispose) return;
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
-        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id});
+        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id, threads: config.type===FILTER_WEAVE ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
         if (!state.alive || ticket !== state.ticket) { dispose(); return; }
         state.dispose = dispose;
       } catch (error) {
@@ -251,7 +260,7 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
     });
     await refresh();
   }
-  return () => { disposers.splice(0).forEach(dispose => dispose()); };
+  return () => { disposers.splice(0).forEach(dispose => dispose()); ownedThreads?.dispose(); };
 }
 
 // JSON is inert inside its HTML script; < is escaped to prevent a closing tag.

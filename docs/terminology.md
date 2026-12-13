@@ -20,7 +20,7 @@ Use this vocabulary consistently in the interface, documentation and new public 
 
 A Thread has one source String. Multiple Threads may use the same String independently. A contributing Weave adds or clears its own conditions; a consuming Weave or Fabric view uses the matching Knots. A consumer's additional restrictions do not alter its Thread. The name `Thread` replaces the proposed term `Scope`; there is no new `scope` configuration format.
 
-Threads are runtime views, not relations, collections, persistent filters or write targets. The Thread's ID is a connection name. 04.12 exposes the foundation API only; saved-Weave connections and declarative HTML arrive in later increments.
+Threads are runtime views, not relations, collections, persistent filters or write targets. The Thread's ID is a connection name. 04.12 establishes the foundation API; 04.12.1 adds contributing Filter Weaves. Consuming Weaves and declarative HTML connections arrive later.
 
 ## Weave vocabulary
 
@@ -30,8 +30,8 @@ Threads are runtime views, not relations, collections, persistent filters or wri
 | Counter | Count matching Knots | `counter` (existing) |
 | Randomiser | Choose from matching Knots | `randomiser` (existing) |
 | Input | Explicitly add or update Knots using existing controls | `form` (existing) |
-| Filter | Live controls contributing conditions to a Thread (planned) | To be defined separately; never repurpose `filter` |
+| Filter | Live controls contributing conditions to a Thread | `filter-controls` (04.12.1) |
 
-Retain Form, Button, Number, Text area and Toggle as Input controls. The planned distinct Filter type must not reinterpret existing Filtered list configurations. Inline, block, compact and headless describe Weave presentation (planned), not new kinds of stored objects. Widget can be used as an ordinary descriptive word, not a second object or manager. Keep familiar actions such as Search, Filter, Sort, Save, Publish, Commit, Preview and Reset in plain language.
+Retain Form, Button, Number, Text area and Toggle as Input controls. The distinct Filter type must not reinterpret existing Filtered list configurations. Inline, block, compact and headless describe Weave presentation (planned), not new kinds of stored objects. Widget can be used as an ordinary descriptive word, not a second object or manager. Keep familiar actions such as Search, Filter, Sort, Save, Publish, Commit, Preview and Reset in plain language.
 
 See [design charter](principles.md), [Threads](threads.md) and [capability baseline](capability-baseline.md).

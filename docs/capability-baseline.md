@@ -1,6 +1,6 @@
 # Protected capability baseline
 
-This is the non-regression contract for development after the 04.11 archive (Boardgame Shelf 01.9.1). These are behaviours to retain, not a claim that every possible browser or deployment scenario has been verified. A previously reported Check Knott failure and version discrepancy on Boardgame Shelf have not been independently resolved in the live repository. Require a clean Node 24 check and successful deployment before accepting 04.12 there.
+This is the non-regression contract for development after the 04.11 archive (Boardgame Shelf 01.9.1). These are behaviours to retain, not a claim that every possible browser or deployment scenario has been verified. The maintainer reported successful 04.12 checks under Node 24, establishing the accepted development baseline. Hosted deployment and custom repository/browser behaviour are not independently verified by the release tooling. Require a clean Node 24 check and successful deployment for each subsequent increment.
 
 | Area | Protected capabilities |
 | --- | --- |
@@ -21,6 +21,6 @@ This is the non-regression contract for development after the 04.11 archive (Boa
 
 An optional feature must leave existing configurations functioning without edits or migrations. No regression is resolved by removing a capability or by simply changing an expected test result. Update version assertions only when the version changes; keep old behavioural tests. Test both standard and customised reference applications using isolated fixtures, not the user's actual content. Check real-browser layout, keyboard and mobile behaviour before deployment acceptance; passing a DOM harness does not establish real-browser performance.
 
-For Threads, test source isolation and per-client read policy, one shared source read per refresh batch, AND between contributions and OR only in explicit groups, no implicit fallback on zero matches, safe immutable snapshots, unrelated changes, changed data/schema, pending refresh races, failure recovery, cleanup, and no data writes. Existing Weaves without a Thread must remain independent. The foundation adds no integration changes to current Weaves or Fabric.
+For Threads, test source isolation and per-client read policy, one shared source read per refresh batch, AND between contributions and OR only in explicit groups, no implicit fallback on zero matches, safe immutable snapshots, unrelated changes, changed data/schema, pending refresh races, failure recovery, cleanup, and no data writes. Existing Weaves without a Thread must remain independent. 04.12.1 adds the separate Filter type: schema-aware controls, shared contributions, typed values, automatic options, clear retaining fixed conditions, live preview without writes, preserved active selections on data updates, and independent legacy Weaves. Consuming Weaves and Fabric remain independent until explicitly connected.
 
 See the [design charter](principles.md) for release gates and [Threads](threads.md) for the current API.

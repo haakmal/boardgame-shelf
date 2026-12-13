@@ -180,3 +180,8 @@ test('refresh detects negative zero changes and closing one Thread retains the s
   f.records.get('games').at(-1).duration=-0;f.notify('games');await b.ready();assert.notEqual(b.snapshot(),original);assert.ok(Object.is(b.snapshot().records.at(-1).duration,-0));
   f.registry.close('other');assert.equal(f.listeners.size,0);const c=f.registry.open('shelf','games');await c.ready();assert.equal(f.calls.length,6);
 });
+
+test('unfiltered options use the immutable shared source snapshot without another read',async t=>{
+  const f=fake(t),a=f.registry.open('shelf','games');await a.ready();const source=a.sourceSnapshot();assert.equal(source.records.length,6);assert.ok(Object.isFrozen(source));assert.ok(Object.isFrozen(source.schema.fields));a.setFilters('players',players(7));assert.equal(a.snapshot().matchingCount,0);assert.equal(a.sourceSnapshot().records,source.records);assert.equal(f.calls.length,2);
+  assert.equal(guideFor('filter-weaves').path,'filter-weaves.md');assert.equal(resolveGuideLink('filter-weaves.md','loom','https://example.test/docs/'),'https://example.test/docs/?guide=filter-weaves');
+});

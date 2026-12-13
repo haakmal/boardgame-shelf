@@ -20,12 +20,17 @@ For copyable filters, counters, shortlists, visitor controls and a less-played p
 | Filtered list | All matching records |
 | Counter | The number of matching records |
 | Input | A form or compact control that adds or updates a knot as a browser draft |
+| Filter | Interactive controls contributing to a named Thread |
 
 Type controls the output; Conditions choose which records it uses. New weaves start as Randomisers. For a game picker supporting four players, use Available **is** Yes, Minimum players **is at most** 4, and Maximum players **is at least** 4. The result label inherits the String's primary field. Numeric, date and Boolean conditions keep their types.
 
 The preview uses the same component as the website, with writes disabled. It reads saved local data drafts and the current weave configuration. Save a record in Workbench before testing that record's changes in Loom. Picking a result does not record a play. Input actions check the proposed values or show a simulated result without creating or updating a knot. Preview links open a new tab; eligible clean URLs need a published or locally built site.
 
 Changing Type preserves the name, String, conditions, selected knots, result label and saved ID. Button text is available for Randomisers and applicable Input actions.
+
+## Filter Weaves
+
+Choose **Type → Filter** for a visitor-controlled Thread. Name the Thread, add one or more schema-aware controls, and optionally add fixed conditions. The preview displays the matching count and sample Knots; clearing the controls preserves fixed conditions. This is separate from Filtered list, and no data is written by a Filter. See the [Filter Weaves guide](filter-weaves.md) for setup, field types, examples and current integration boundaries.
 
 ## Input forms
 

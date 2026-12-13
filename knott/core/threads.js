@@ -169,6 +169,7 @@ export function createThreadRegistry({knott, onError = defaultError} = {}) {
     thread.handle = Object.freeze({
       name, source: sourceName,
       snapshot() { ensureThread(thread); return thread.snapshot; },
+      sourceSnapshot() { ensureThread(thread); return source.data ? Object.freeze({records: source.data.records, schema: source.data.schema}) : null; },
       async ready() {
         ensureThread(thread);
         while (source.pending) await source.pending;

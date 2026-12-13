@@ -113,3 +113,11 @@
 /* Conditional Input fields, including empty checkbox groups. */
 .knott-weave-field[hidden], .knott-weave-checkboxes[hidden] { display: none !important; }
 .knott-weave-icon[data-icon="cloud-arrow-up"] { --weave-icon:url('../../knott/workbench/icons/cloud-arrow-up.svg'); }
+
+/* Filter controls use native inputs and the existing Weave palette. */
+.knott-filter-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); align-items:start; gap:1rem; }
+.knott-filter-control { margin:0; padding:0; border:0; min-width:0; display:flex; flex-direction:column; gap:.4rem; }
+.knott-filter-control legend { padding:0; margin-bottom:.4rem; font-size:.85rem; font-weight:550; }
+.knott-filter-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+.knott-filter-range label { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
+.knott-filter-options { display:flex; flex-direction:column; gap:.4rem; max-height:12rem; overflow:auto; padding:.35rem; border:1px solid var(--border,var(--line,currentColor)); }

@@ -1,6 +1,6 @@
 # Decisions
 
-The standing [design charter](principles.md), [terminology](terminology.md) and [capability baseline](capability-baseline.md) govern new releases. [Threads](threads.md) records the optional 04.12 foundation; the existing independent Weave behaviour described below remains valid.
+The standing [design charter](principles.md), [terminology](terminology.md) and [capability baseline](capability-baseline.md) govern new releases. [Threads](threads.md) records the optional 04.12 foundation; [Filter Weaves](filter-weaves.md) describes the 04.12.1 contributor type (`filter-controls`) and matching rules. The existing independent Weave behaviour described below remains valid.
 
 ## A small system
 
