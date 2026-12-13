@@ -9,5 +9,6 @@ export const settings = {
     picker: "available-game-picker",
     played: "record-a-play",
     expansions: "owned-expansions",
+    filter: "game-fiilter",
   },
 };

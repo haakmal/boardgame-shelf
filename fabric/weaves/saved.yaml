@@ -49,3 +49,27 @@
   buttonLabel: Pick a knot
   hideEmpty: true
   id: owned-expansions
+- name: Game Filter
+  type: filter-controls
+  source: games
+  filters:
+    - field: available
+      operator: eq
+      value: true
+  buttonLabel: Pick a knot
+  thread: shelf
+  controls:
+    - id: control-1
+      kind: range-contains
+      label: Players
+      minField: min_players
+      maxField: max_players
+    - id: control-2
+      kind: multiselect
+      label: Type
+      field: categories
+    - id: control-3
+      kind: maximum
+      label: Play time (min)
+      field: play_time
+  id: game-fiilter
