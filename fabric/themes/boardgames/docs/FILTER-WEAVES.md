@@ -1,0 +1,7 @@
+# Filter Weave compatibility (01.9.2)
+
+Install Knott 04.12.1 first, then the 01.9.2 theme-only compatibility overlay. The stable release loader requests the new application asset and current Weave runtime. Existing helper assets and the core client retain their 01.9.1 / 04.11 identities where unchanged. The stylesheet bytes and authored templates are unchanged. Hard-refresh after deployment, especially if your homepage embeds a stable Weave loader.
+
+You can create a Filter in Loom using the Games String. Use Value within range for player count, Multiple selection for game categories, and Maximum value for a numeric playing-time field. The exact field names come from your schema. Preview and save the configuration, then use Copy embed if you want to place an independent Filter. The existing catalogue, picker, filters and Played action do not subscribe to that Thread yet. That change is reserved for the connected-Weave and 01.10 increments.
+
+This compatibility release protects the existing picker and Played configuration from an unknown saved Weave type in older cached runtime assets. Test both on the published site, including Direct Push. No homepage, settings, content, schema or saved configuration is replaced. If reverting to an older Knott runtime, first remove or export/revert any new `filter-controls` configurations; the older loader cannot read them. Do not clear browser storage.

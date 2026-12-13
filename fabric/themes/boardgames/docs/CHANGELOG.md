@@ -1,3 +1,8 @@
+# Boardgames 01.9.2 — Filter Weave compatibility
+
+- Use Knott 04.12.1 Weave runtime so the saved list may contain the new `filter-controls` type without rejecting the existing picker or Played configuration.
+- Refresh the theme entry/application asset identities via the release manifest; retain unchanged helper and core asset identities. No layout, settings, data or behaviour changes. Filter contributions do not yet control the Boardgame Shelf catalogue.
+
 # Boardgames 01.9.1 — Compiled-data compatibility
 
 - Load Knott 04.11 and its current weave runtime. Published pages can use the publisher’s compiled data; source previews and browser drafts continue to use YAML as needed. No layout, stylesheet, settings, homepage or record changes.

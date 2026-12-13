@@ -613,3 +613,13 @@ test('detail cover uses eager loading while shelf covers remain lazy', async t =
   const {hooks}=await mount(t,{page:'detail',path:'fabric/themes/boardgames/knot.html?game=azul'});
   const image=hooks.cover.querySelector('img');assert.equal(image.loading,'eager');assert.equal(image.decoding,'async');
 });
+
+test('new Filter configurations coexist with the existing picker, Played and catalogue',async t=>{
+  const extra={id:'game-filters',name:'Game filters',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'players',label:'Players',kind:'range-contains',minField:'min_players',maxField:'max_players'}]};
+  const state=await mount(t,{extraWeave:'game-filters',prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify([...weaves,extra]))});
+  const {hooks,client,dispose,subscriptions}=state;await until(()=>hooks['extra-weaves'].querySelector('.knott-filter-fields')?.querySelector('input'));
+  const before=shelfNames(hooks);assert.equal(hooks.pick.textContent,'Choose tonight');const input=hooks['extra-weaves'].querySelector('.knott-filter-fields').querySelector('input');input.value='1';await input.fire('input');
+  assert.deepEqual(shelfNames(hooks),before,'Consumer connection is deferred; the existing shelf is untouched.');assert.equal(hooks.pick.disabled,false);assert.equal(client.changes().length,0);
+  await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');await button(hooks.played,'Played').fire('click');await until(()=>hooks['selected-meta'].textContent.includes('3 plays'));assert.equal((await client.get('plays')).length,4);
+  dispose();assert.equal(subscriptions(),0);
+});
