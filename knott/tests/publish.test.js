@@ -474,3 +474,11 @@ test('native inverse relations are in published detail HTML without a weave or a
   const html=await read(root,'dist/games/azul/index.html');assert.match(html,/data-field="expansions"[^]*?<li>Crystal Mosaic<\/li>/);assert.doesNotMatch(html,/Unrelated/);await absent(root,'dist/games/mosaic/index.html');
   assert.equal(await read(root,'dist/data/strings/games.yaml'),await read(root,'data/strings/games.yaml'));
 });
+
+test('connected Fabric markup retains the static fallback inside its live collection target',async t=>{
+  const {root}=await fixture(t);const src='fabric/themes/index/index.html';let html=await read(root,src);
+  html=html.replace('data-view="list"','data-view="list" data-knott-thread="shelf"').replace(/<!--knott:content-->[\s\S]*?<!--\/knott:content-->/,'<p id="status" role="status" hidden></p><div id="knots"><!--knott:content--><p>Loading…</p><!--/knott:content--></div>');
+  html=html.replace('../../../fabric/app.js','../../../fabric/weaves/embed.js');await write(root,src,html);
+  await publish({root,baseURL:'https://example.test/renamed/'});const output=await read(root,'dist/games/index.html');
+  assert.match(output,/data-knott-thread="shelf"/);assert.match(output,/<div id="knots"><ul class="knot-list">/);assert.match(output,/href="\/renamed\/games\/azul\/"/);assert.match(output,/src="\/renamed\/fabric\/weaves\/embed.js"/);assert.equal(await read(root,src),html);
+});

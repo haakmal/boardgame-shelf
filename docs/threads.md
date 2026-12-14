@@ -1,6 +1,6 @@
 # Threads
 
-A Thread is a named, page-local, derived view of one String. It enables Filter Weaves and future consuming Weaves and Fabric views to share filtered data. It never duplicates source YAML or writes records. This guide covers the foundation and 04.12.1 Filter controls. See [Filter Weaves](filter-weaves.md) for Loom and embedding. Declarative consumer connections are not yet implemented.
+A Thread is a named, page-local, derived view of one String. It enables Filter Weaves, consuming Weaves and Fabric views to share filtered data. It never duplicates source YAML or writes records. This guide covers the foundation and 04.12.1 Filter controls. See [Filter Weaves](filter-weaves.md) for Loom and embedding. See [Connected Weaves and Fabric](connected-weaves.md) for the 04.12.2 connections.
 
 ## Use the foundation from JavaScript
 
@@ -78,6 +78,6 @@ All Threads using a source within a registry share one read of its records and s
 
 ## Integration boundaries
 
-04.12.1 adds Filter Weaves as contributors and a shared registry for Filter mounts. Existing Randomisers, Counters, Filtered lists, Input Weaves and the Fabric renderer remain independent. Do not add `thread:` or `data-knott-thread` to those consumers expecting a connection yet. 04.12.2 will connect consumers; 04.12.3 will establish presentation conventions. Boardgame Shelf adopts Threads in 01.10, then player-count logging in 01.10.1. No cross-String or chained Threads.
+04.12.1 adds contributing Filter Weaves. 04.12.2 adds opt-in consuming Randomisers, Counters, Filtered lists (`fromThread`) and standard Fabric views (`data-knott-thread`). Input remains independent. The standard loader shares one published-only registry. See [Connected Weaves and Fabric](connected-weaves.md) for full placement and API examples. 04.12.3 will establish presentation conventions. Boardgame Shelf adopts Threads in 01.10, then player-count logging in 01.10.1. No cross-String or chained Threads.
 
 See [terminology](terminology.md), [design charter](principles.md), [capability baseline](capability-baseline.md) and [Data API](api.md).

@@ -8,7 +8,7 @@ import { assertField } from '../core/validation.js?v=04.7';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.1';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.2';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 const copy = value => structuredClone(value);
@@ -672,7 +672,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       // Retain the actual condition inputs, including incomplete native number input.
       renderButtonText(); updateType(); await changed(); await readRecords(); await changed();
     });
-    configPane.append(field('Type', typeSelect, 'Randomiser picks one matching record. Filtered list shows every match. Counter counts matches. Filter provides live Thread controls. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
+    configPane.append(field('Type', typeSelect, 'Randomiser picks one or more matching records. Filtered list shows every match. Counter counts matches. Filter provides live Thread controls. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
     const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
     configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
     const sourceSelect = el('select'); sourceSelect.name = 'source';
@@ -683,9 +683,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     sourceSelect.addEventListener('change', async () => {
       const next = sourceSelect.value;
       if (!alive || busy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
-      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.controls?.length || current.thread) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.controls?.length || current.thread || current.fromThread) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
       const form = current, ticket = sourceTicket + 1;
-      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.thread; delete current.controls;
+      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.thread; delete current.fromThread; delete current.controls;
       if(current.type === FILTER_WEAVE){current.thread = `${next || "collection"}-view`;current.controls=[];}
       previewContext = {}; contextFingerprint = '';
       selectionMode = 'all'; selectionQuery = ''; resetRecords();
@@ -700,13 +700,22 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       configPane.append(filterSection);
       renderFilterEditor(filterSection, {config: current, schema, field, option, textControl, changed});
     }
+    const threadSlot = el('div');
+    const threadName = textControl('fromThread', current.fromThread || '', value => { if(value.trim())current.fromThread=value.trim();else delete current.fromThread; });
+    threadName.placeholder='Independent';
+    threadSlot.append(field('Thread',threadName,'Optional. Use the same Thread name and String as a Filter Weave on your page. This preview uses the full String with this weave’s own conditions.'));
+    if(current.type!==FILTER_WEAVE)configPane.append(threadSlot);
     const buttonSlot = el('div');
     function renderButtonText() {
       buttonSlot.hidden = current.type !== 'randomiser';
       buttonSlot.replaceChildren();
       if (!buttonSlot.hidden) buttonSlot.append(field('Button text', textControl('buttonLabel', current.buttonLabel || '', value => { current.buttonLabel = value; }), 'The action shown on the website. Leave blank to use “Pick a knot”.'));
     }
-    renderButtonText(); configPane.append(buttonSlot);
+    const countSlot=el('div');
+    const resultCount=el('input');resultCount.type='number';resultCount.name='resultCount';resultCount.min='1';resultCount.max='100';resultCount.step='1';resultCount.value=String(current.resultCount??1);
+    resultCount.addEventListener('input',async()=>{current.resultCount=resultCount.value===''?null:Number(resultCount.value);await changed();});
+    countSlot.append(field('Results per draw',resultCount,'Choose distinct Knots without replacement, up to the number of matches. One preserves the original picker.'));
+    renderButtonText(); configPane.append(buttonSlot,countSlot);
     const inputSection = el('section', null, 'loom-input-config'); configPane.append(inputSection);
     const conditions = el('section', null, 'loom-conditions');
     const conditionsHead = el('div', null, 'field-head loom-section-head');
@@ -781,6 +790,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     renderInputControls(inputSection, updateType);
     function updateType() {
       conditions.hidden = createsKnots();hideEmpty.hidden=current.type!=='filter';
+      threadSlot.hidden=!['filter','counter','randomiser'].includes(current.type);countSlot.hidden=current.type!=='randomiser';
       selectionUI?.update(); inputUI?.update();
     }
     updateType();

@@ -53,3 +53,7 @@ There is no application server, account system, media pipeline, nested-field bui
 Markdown is limited and raw HTML is escaped. Templates/scripts are trusted code. YAML saves preserve values, not comments or formatting. Stable IDs and optional slugs keep title edits from changing URLs; redirect management is deferred.
 
 Knott's wordmark uses live typography and letter spacing with a rounded scribbled knot in the o's space. The same knot, scaled proportionally, supplies the standalone mark and Workbench favicon. The site remains theme-owned. The Report an issue destination is configured in `knott/project.js`, independently of a content repository connection. Forks inherit that setting and may deliberately change or hide it; the interface does not infer upstream ownership or make repository-discovery requests.
+
+## 04.12.2 — Connected Weaves
+
+Opt-in read consumers use `fromThread` to avoid activating previously dormant Filter `thread` settings. The interface calls both Thread. The standard embed loader owns one published-only registry and optionally connects Fabric collection markup; custom controllers share their own registry. Multiple random results are opt-in; the old one-result return contract remains unchanged. Fields can already be accessed individually from ordinary record objects without a new template language or data endpoint. See [Connected Weaves and Fabric](connected-weaves.md). The design charter is unchanged.

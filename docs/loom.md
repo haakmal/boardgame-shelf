@@ -16,7 +16,7 @@ For copyable filters, counters, shortlists, visitor controls and a less-played p
 
 | Type | Output |
 | --- | --- |
-| Randomiser | A button that picks one matching record |
+| Randomiser | A button that picks one or more distinct matching records |
 | Filtered list | All matching records |
 | Counter | The number of matching records |
 | Input | A form or compact control that adds or updates a knot as a browser draft |
@@ -172,3 +172,7 @@ Use either `value` or `context` on a condition, never both. Existing fixed condi
 ### Direct Push for live Input weaves
 
 Input still saves a browser draft first. A connected editor can opt into direct Push in **Knott → Publishing → Repository**. When one saved action can safely be isolated, Push commits its String data file to the displayed repository and branch. It does not publish unrelated drafts. A missing or rejected token, changed remote data or uncertain outcome retains the draft and shows feedback; review complex changes in Workbench. Loom preview never writes or shows an active Push action. The project-wide Workbench interface gate is independent of this GitHub authorization.
+
+## Connected Weaves (04.12.2)
+
+Randomisers, Counters and Filtered lists have an optional **Thread** field; leave it blank for the established independent behaviour. Use the same source String and name as a Filter. Randomisers have **Results per draw**, defaulting to one. Individual Loom previews apply local conditions to the full String; placed Weaves share the page’s Thread. See [Connected Weaves and Fabric](connected-weaves.md). Input remains independent.

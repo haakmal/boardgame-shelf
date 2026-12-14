@@ -986,3 +986,11 @@ await test('Filter editor creates grouped schema-aware controls, previews actual
   assert.equal(view.byId('loom-save').disabled,false);await view.click('Save');const saved=await view.saved();assert.deepEqual(saved.slice(0,2),initial);const filter=saved.at(-1);assert.equal(filter.type,'filter-controls');assert.equal(filter.thread,'shelf');assert.deepEqual(filter.controls.map(c=>c.kind),['range-contains','multiselect']);assert.equal(filter.controls[0].minField,'min_players');assert.ok(!Object.hasOwn(filter.controls[0],'value'));await view.click('View code');assert.match(view.host.querySelector('.loom-code textarea')?.value||[...view.host.querySelectorAll('textarea')].find(n=>n.getAttribute('aria-label')==='Embed code').value,/data-knott-weave="game-filters"/);
   await view.edit('type','randomiser','change');assert.equal(view.input('type').value,'randomiser');await view.edit('type','filter-controls','change');assert.equal(view.input('filter-control-0-kind').value,'range-contains');view.controller.destroy();
 });
+
+await test('connected Randomiser settings round-trip and preview several unique results without data writes',async()=>{
+  const view=await setup();await view.click('New weave');await view.edit('name','Connected picker');await view.edit('fromThread','shelf');await view.edit('resultCount','3');
+  assert.equal(view.byId('loom-save').disabled,false);const before=view.knott.changes();await view.click('Pick a knot');assert.equal(view.byId('loom-preview').querySelector('.knott-weave-list').children.length,3);assert.deepEqual(view.knott.changes(),before);
+  await view.click('Save');const saved=(await view.saved()).at(-1);assert.equal(saved.fromThread,'shelf');assert.equal(saved.resultCount,3);
+  await view.edit('weave','game-count','change');await view.edit('weave',saved.id,'change');assert.equal(view.input('fromThread').value,'shelf');assert.equal(view.input('resultCount').value,'3');
+  await view.edit('resultCount','0');assert.equal(view.byId('loom-save').disabled,true);await view.edit('resultCount','1');await view.edit('fromThread','');assert.equal(view.byId('loom-save').disabled,false);view.controller.destroy();
+});

@@ -292,3 +292,38 @@ test('Filter ranges retain the previous valid contribution on invalid input and 
   from.value='2';await from.fire('input');assert.match(node.textContent,/4 matching knots/);to.value='1';await to.fire('input');assert.match(node.textContent,/Previous filters retained/);assert.match(node.textContent,/4 matching knots/);assert.equal(gets,1);assert.equal(schemas,1);
   to.value='2';await to.fire('input');assert.doesNotMatch(node.textContent,/Previous filters retained/);assert.match(node.textContent,/4 matching knots/);await node.querySelector('button').fire('click');assert.match(node.textContent,/6 matching knots/);assert.equal(gets,1);assert.equal(schemas,1);stop();
 });
+
+test('connected consumers share a Filter Thread, keep local rules and never widen an empty pool',async()=>{
+  const {store}=await project();let gets=0,schemas=0;
+  const observed=observe(store),client={...observed.knott,get(...args){gets++;return store.get(...args);},schema(...args){schemas++;return store.schema(...args);}};
+  const filter={id:'players',name:'Players',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'count',label:'Players',kind:'range-contains',minField:'min_players',maxField:'max_players'}]};
+  const base={source:'games',fromThread:'shelf'};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([filter,{...base,id:'count',type:'counter'},{...base,id:'list',type:'filter',selectedIds:['azul','wingspan']},{...base,id:'pick',type:'randomiser',resultCount:3},{id:'all',source:'games',type:'counter'}]));
+  const page=root(),a=embed('players'),b=embed('count'),c=embed('list'),d=embed('pick'),e=embed('all');page.append(a,b,c,d,e);
+  const before=store.changes();const stop=await mountWeaves(page,{knott:client,basePath:'/collection/'});await until(()=>b.querySelector('.knott-weave-count')?.textContent==='6');
+  assert.equal(gets,2);assert.equal(schemas,2); // one Thread plus independent Counter
+  const input=a.querySelector('input');input.value='1';await input.fire('input');await until(()=>b.querySelector('.knott-weave-count')?.textContent==='2');
+  assert.equal(c.querySelectorAll('li').length,1);assert.equal(e.querySelector('.knott-weave-count').textContent,'6');
+  await d.querySelector('button').fire('click');assert.equal(d.querySelectorAll('li').length,2);assert.equal(new Set(d.querySelectorAll('li').map(n=>n.textContent)).size,2);
+  input.value='99';await input.fire('input');await until(()=>d.querySelector('button').disabled&&b.querySelector('.knott-weave-count')?.textContent==='0');
+  assert.match(d.textContent,/No matching knots/);assert.equal(d.querySelectorAll('li').length,0);assert.match(c.textContent,/No matching knots/);
+  assert.equal(gets,2);assert.equal(schemas,2);assert.deepEqual(store.changes(),before);
+  await a.querySelector('button').fire('click');await until(()=>b.querySelector('.knott-weave-count')?.textContent==='6');assert.match(d.textContent,/Ready to pick/);
+  assert.equal(validateWeave({...base,type:'randomiser',resultCount:3}).resultCount,3);assert.throws(()=>validateWeave({...base,type:'counter',fromThread:'../shelf'}),/Thread/);
+  stop();assert.equal(observed.count(),0);
+});
+
+test('a connected embed can explicitly choose a Thread and a mismatched String fails closed',async()=>{
+  const {store}=await project();const node=root(),a=embed('filter'),b=embed('count'),c=embed('bad');b.dataset.knottThread='shelf';node.append(a,b,c);
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([{id:'filter',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'search',label:'Search',kind:'search',field:'title'}]},{id:'count',type:'counter',source:'games'},{id:'bad',type:'counter',source:'plays',fromThread:'shelf'}]));
+  const stop=await mountWeaves(node,{knott:store});await until(()=>b.querySelector('.knott-weave-count')?.textContent==='6');
+  assert.match(c.textContent,/already uses String games/);assert.equal(c.querySelector('.knott-weave-count'),null);
+  const input=a.querySelector('input');input.value='Azul';await input.fire('input');await until(()=>b.querySelector('.knott-weave-count')?.textContent==='1');stop();
+});
+
+test('previously inactive Filter settings on a legacy read weave stay inactive',async()=>{
+  const {store}=await project(),node=root(),a=embed('filter'),b=embed('count');node.append(a,b);
+  const controls=[{id:'search',label:'Search',kind:'search',field:'title'}];
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([{id:'filter',type:'filter-controls',source:'games',thread:'shelf',controls},{id:'count',type:'counter',source:'games',thread:'shelf',controls}]));
+  const stop=await mountWeaves(node,{knott:store});await until(()=>b.querySelector('.knott-weave-count')?.textContent==='6');const input=a.querySelector('input');input.value='Azul';await input.fire('input');assert.equal(b.querySelector('.knott-weave-count').textContent,'6');stop();
+});

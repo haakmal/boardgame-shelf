@@ -271,3 +271,28 @@ test('source preview ignores forged entry-only or invalid triggers while normal 
   assert.equal(dispatch(forged),false); assert.equal(doc.body.find('dialog').length,0);
   mounted.dispose();
 });
+
+test('connected Fabric consumes the shared Thread, retains unchanged rows and does not refetch its String on filters',async()=>{
+  const {createThreadRegistry}=await import('../core/threads.js');const store=makeStore();let gets=0,schemas=0;
+  const client={...store,get(...args){gets++;return store.get(...args);},schema(...args){schemas++;return store.schema(...args);}};
+  const threads=createThreadRegistry({knott:client}),thread=threads.open('shelf','games');const {root,nodes}=page('games','table');
+  const mounted=mountIndex(root,client,{thread,published:true});await mounted.ready;
+  assert.equal(nodes.knots.find('tbody')[0].find('tr').length,6);const counts=[gets,schemas];const table=nodes.knots.children[0];
+  thread.setFilters('all',[{field:'min_players',operator:'gte',value:1}]);await new Promise(r=>setTimeout(r,5));assert.equal(nodes.knots.children[0],table);
+  thread.setFilters('players',[{field:'min_players',operator:'eq',value:1}]);await until(()=>nodes.knots.find('tbody')[0]?.find('tr').length===2);
+  assert.deepEqual([gets,schemas],counts);assert.equal(root.events.has('click'),false);
+  thread.setFilters('players',[{field:'min_players',operator:'eq',value:99}]);await until(()=>nodes.status.textContent==='No records.');assert.equal(nodes.knots.children.length,0);
+  thread.clearFilters('players');await until(()=>nodes.knots.find('tbody')[0]?.find('tr').length===6);
+  mounted.dispose();threads.dispose();
+});
+
+test('declarative connected collection resolves its published route and honors a shared registry',async()=>{
+  const {createThreadRegistry}=await import('../core/threads.js');const {mountConnectedCollections}=await import('../../fabric/app.js');const store=makeStore();
+  const client={...store,async config(){const config=await store.config();return {...config,fabric:{...config.fabric,string:'plays'}};}};
+  const threads=createThreadRegistry({knott:client});const thread=threads.open('shelf','games');thread.setFilters('players',[{field:'min_players',operator:'eq',value:1}]);
+  const {root,nodes}=page('','list');root.dataset.knottThread='shelf';const scope={querySelectorAll:()=>[root]};
+  const dispose=await mountConnectedCollections(scope,{knott:client,threads,basePath:'/collection/',pathname:'/collection/games/index.html',published:true});
+  assert.equal(nodes.knots.find('li').length,2);assert.equal(nodes.title.textContent,'Games');assert.equal(root.events.has('click'),false);
+  const list=nodes.knots.children[0];const redundant=await mountConnectedCollections(scope,{knott:client,threads,basePath:'/collection/',pathname:'/collection/games/',published:true});assert.equal(nodes.knots.children[0],list);redundant();
+  dispose();threads.dispose();
+});

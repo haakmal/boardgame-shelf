@@ -1,6 +1,7 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { createThreadRegistry } from '../../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
+export {createThreadRegistry};
 import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=04.12.1';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
@@ -11,6 +12,9 @@ import { operators, validateConditions, select, conditionContextKeys } from '../
 export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+const readTypes = new Set(['randomiser', 'filter', 'counter']);
+const validThread = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value) && !['constructor','prototype','__proto__'].includes(value);
+const connected = config => readTypes.has(config?.type) && config.fromThread !== undefined;
 const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form', FILTER_WEAVE]);
 const weaveId = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -27,6 +31,8 @@ export function validateWeave(config, schema) {
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
   if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
   if (config.type === FILTER_WEAVE) return validateFilterControls(config, schema);
+  if (connected(config) && !validThread(config.fromThread)) throw new Error('Use a valid Thread name.');
+  if (config.type === 'randomiser' && config.resultCount !== undefined && (!Number.isInteger(config.resultCount) || config.resultCount < 1 || config.resultCount > 100)) throw new Error('Result count must be a whole number from 1 to 100.');
   const fields = schema ? new Map((schema.fields || []).filter(field=>field.type!=='relation').map(field => [field.name, field])) : null;
   const creating = config.type === 'form' && inputMode(config) === 'create';
   fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
@@ -78,11 +84,27 @@ export function randomPick(knots, {random = Math.random, weight = () => 1} = {})
   return knots.findLast((_, index) => weights[index] > 0) ?? null;
 }
 
+/** Draw without replacement; the legacy one-result API stays unchanged. */
+export function randomPicks(knots, count, options = {}) {
+  if (!Number.isInteger(count) || count < 1 || count > 100) throw new RangeError('Result count must be a whole number from 1 to 100.');
+  const pool = [...knots], results = [];
+  while (pool.length && results.length < count) {
+    const chosen = randomPick(pool, options);
+    if (!chosen) break;
+    results.push(chosen); pool.splice(pool.indexOf(chosen), 1);
+  }
+  return results;
+}
+
 export const counter = knots => knots.length;
 export function runWeave(config, knots, options = {}) {
   const matches = select(knots, config, options);
   let result;
-  if (config.type === 'randomiser') result = randomPick(matches, options);
+  if (config.type === 'randomiser') {
+    const count = config.resultCount === undefined ? 1 : config.resultCount;
+    if (!Number.isInteger(count) || count < 1 || count > 100) throw new RangeError('Result count must be a whole number from 1 to 100.');
+    result = count === 1 ? randomPick(matches, options) : randomPicks(matches, count, options);
+  }
   else if (config.type === 'counter') result = counter(matches);
   else if (config.type === 'filter') result = matches;
   else throw new Error(`Unknown weave type: ${config.type}`);
@@ -149,26 +171,53 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
     return node;
   }
 
+  let registry, thread, stopThread, ownsRegistry = false;
+  let manifestPromise, pendingRender;
   async function render(pick = false) {
     const current = ++ticket;
     action.disabled = true;
     try {
       validateWeave(config);
-      const [knots, manifest, schema] = await Promise.all([knott.get(config.source), knott.config(), knott.schema(config.source)]);
+      let knots, manifest, schema;
+      if (connected(config)) {
+        if (!thread) {
+          registry = threads || createThreadRegistry({knott}); ownsRegistry = !threads;
+          thread = registry.open(config.fromThread, config.source);
+          // The initial render awaits readiness; later changes clear a previous draw.
+          stopThread = thread.subscribe(() => {pendingRender=render(false);}, {immediate:false});
+        }
+        if (pick) await thread.ready();
+        if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
+        const snapshot = thread.snapshot();
+        if (snapshot.status === 'loading') {
+          output.replaceChildren(); status.textContent = 'Loading Thread…'; return;
+        }
+        if (snapshot.status === 'error') throw new Error(snapshot.error);
+        knots = snapshot.records; schema = thread.sourceSnapshot().schema;
+        manifest = await (manifestPromise ||= knott.config().catch(error=>{manifestPromise=undefined;throw error;}));
+      } else [knots, manifest, schema] = await Promise.all([knott.get(config.source), knott.config(), knott.schema(config.source)]);
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
       validateWeave(config, schema);
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
-      const matches = select(knots, config, {context, schema});
       output.replaceChildren();
-      const result = config.type === 'randomiser' && !pick
-        ? {inputCount: knots.length, matchingCount: matches.length, matches, result: null}
-        : runWeave(config, knots, {context, schema});
+      let result;
+      if (config.type === 'randomiser' && !pick) {
+        const matches=select(knots,config,{context,schema});
+        result={inputCount:knots.length,matchingCount:matches.length,matches,result:null};
+      } else result=runWeave(config,knots,{context,schema});
+      const {matches}=result;
       status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
       if (config.type === 'randomiser') {
         const selection = make('p', undefined, 'knott-weave-selection');
-        if (result.result) selection.append(labelFor(result.result, manifest, display));
-        else selection.textContent = matches.length ? 'Ready to pick.' : 'No matching knots.';
-        output.append(selection);
+        if (Array.isArray(result.result) && result.result.length) {
+          const list = make('ol', undefined, 'knott-weave-list');
+          for (const knot of result.result) {const item = make('li');item.append(labelFor(knot, manifest, display));list.append(item);}
+          output.append(list);
+        } else {
+          if (result.result && !Array.isArray(result.result)) selection.append(labelFor(result.result, manifest, display));
+          else selection.textContent = matches.length ? 'Ready to pick.' : 'No matching knots.';
+          output.append(selection);
+        }
       } else if (config.type === 'counter') {
         output.append(make('p', String(result.result), 'knott-weave-count'));
       } else if (config.type === 'filter') {
@@ -192,11 +241,14 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
   }
   const pick = () => render(true);
   action.addEventListener('click', pick);
-  const unsubscribe = observe ? knott.subscribe?.('*', () => render(false)) : null;
+  const unsubscribe = connected(config)
+    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*') {manifestPromise=undefined;render(false);} })
+    : observe ? knott.subscribe?.('*', () => render(false)) : null;
   await render(false);
+  if (thread) { await thread.ready().catch(()=>{}); if(pendingRender)await pendingRender; }
   return () => {
     if (!alive) return;
-    alive = false; ticket++; unsubscribe?.(); action.removeEventListener?.('click', pick);
+    alive = false; ticket++; unsubscribe?.(); stopThread?.(); if (ownsRegistry) registry?.dispose(); action.removeEventListener?.('click', pick);
     if (renderOwners.get(root) === owner) { renderOwners.delete(root); root.replaceChildren(); }
   };
 }
@@ -232,17 +284,18 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
       const ticket = ++state.ticket;
       try {
         if (contextError) throw contextError;
-        const config = id ? (await loadWeaves(knott)).find(weave => weave.id === id)
+        let config = id ? (await loadWeaves(knott)).find(weave => weave.id === id)
           : JSON.parse(inlineConfigs.get(root) || 'null');
         if (!state.alive || ticket !== state.ticket) return;
         if (!config) throw new Error(id ? `Weave not found: ${id}. Check its saved ID in Loom.` : 'This weave is missing its configuration.');
+        if (root.dataset.knottThread !== undefined && (readTypes.has(config.type) || config.type === FILTER_WEAVE)) config = {...config, [config.type===FILTER_WEAVE?'thread':'fromThread']: root.dataset.knottThread};
         // Data changes must not erase a person's partially completed form. A changed
         // saved configuration still takes effect, while Reload entry refreshes data.
-        const formConfig = ['form', FILTER_WEAVE].includes(config.type) ? JSON.stringify([config, values]) : null;
+        const formConfig = (['form', FILTER_WEAVE].includes(config.type) || connected(config)) ? JSON.stringify([config, values]) : null;
         if (formConfig && state.formConfig === formConfig && state.dispose) return;
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
-        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id, threads: config.type===FILTER_WEAVE ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
+        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id, threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
         if (!state.alive || ticket !== state.ticket) { dispose(); return; }
         state.dispose = dispose;
       } catch (error) {

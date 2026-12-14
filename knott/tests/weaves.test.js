@@ -63,3 +63,14 @@ test('embed folder paths remain relative module specifiers after normalisation',
   assert.ok(generateSnippet(config,{basePath:'.'}).includes('from "./knott/core/knott.js"'));
   assert.throws(()=>generateSnippet(config,{basePath:'  https://example.com/  '}),/relative path/);
 });
+
+test('optional multiple randomiser results are unique, bounded and preserve the single-result contract',()=>{
+  const before=structuredClone(knots),config={type:'randomiser',source:'games'};
+  assert.equal(runWeave(config,knots,{random:()=>0}).result.id,'a');
+  assert.equal(runWeave({...config,resultCount:1},[],{random:()=>0}).result,null);
+  assert.deepEqual(runWeave({...config,resultCount:5},knots,{random:()=>0}).result.map(k=>k.id),['a','b','c']);
+  assert.deepEqual(runWeave({...config,resultCount:3},[],{random:()=>0}).result,[]);
+  assert.deepEqual(runWeave({...config,resultCount:3},knots,{random:()=>0,weight:k=>k.id==='b'?1:0}).result.map(k=>k.id),['b']);
+  assert.deepEqual(knots,before);
+  for(const resultCount of [0,101,1.5,'2',null])assert.throws(()=>runWeave({...config,resultCount},knots),/Result count/);
+});

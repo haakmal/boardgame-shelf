@@ -1,6 +1,6 @@
 // Optional presentation layer. The API still returns ordinary records and arrays.
 import { knott } from '../knott/core/knott.js';
-import { isEntryOnly, knotHref, normalizeBasePath } from '../knott/core/routes.js';
+import { isEntryOnly, knotHref, normalizeBasePath, stringPath } from '../knott/core/routes.js';
 import { escapeHTML, renderKnotDetails } from '../knott/core/content.js';
 import { resolveRelations, showRelation } from '../knott/core/relations.js';
 import { hasFieldValue } from '../knott/core/field-values.js';
@@ -13,13 +13,13 @@ export function displayValue(value) {
   return String(value);
 }
 
-export async function loadString(store, name, { basePath = '/' } = {}) {
+export async function loadString(store, name, { basePath = '/', snapshot } = {}) {
   const config = await store.config(), strings = config.strings ?? {};
   const key = name || config.fabric?.string || Object.keys(strings)[0];
   basePath = normalizeBasePath(basePath);
   if (!key) return { title: config.project?.name || 'Knott', columns: [], rows: [], records: [], links: [], references: {}, referenceFields: {}, config, schema: { fields: [] }, string: '', primary: 'id', basePath };
   if (!Object.hasOwn(strings, key)) throw new Error(`String not found: ${key}`);
-  const [schema, records] = await Promise.all([store.schema(key), store.get(key)]);
+  const [schema, records] = snapshot ? [snapshot.schema, snapshot.records] : await Promise.all([store.schema(key), store.get(key)]);
   const primary = schema.presentation?.primary || schema.fields.find(field=>field.type!=='relation')?.name || 'id';
   const keys = [...new Set([primary, ...(schema.presentation?.secondary ?? [])])];
   const columns = keys.map(key => ({ key, label: schema.fields.find(field => field.name === key)?.label || key }));
@@ -156,10 +156,10 @@ function previewKnot(root, model, index, trigger) {
 }
 
 // No build is needed for source editing and preview. The published HTML is already complete.
-export function mountIndex(root, store = knott) {
+export function mountIndex(root, store = knott, {thread, published = false, basePath: suppliedBase} = {}) {
   const doc = root.ownerDocument, title = root.querySelector('#title'), status = root.querySelector('#status'), target = root.querySelector('#knots');
-  let revision = 0, model = null;
-  const basePath = root.dataset.base || new URL('../', import.meta.url).pathname;
+  let revision = 0, model = null, prepared, lastSource, lastSchema, lastRecords, disposed = false;
+  const basePath = suppliedBase || root.dataset.base || new URL('../', import.meta.url).pathname;
   const click = event => {
     if (event.button && event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const trigger = event.target.closest?.('[data-knot-index]');
@@ -168,11 +168,31 @@ export function mountIndex(root, store = knott) {
     if (!Number.isInteger(index) || !model.records[index] || !recordHref(model, index)) return;
     event.preventDefault(); previewKnot(root, model, index, trigger);
   };
-  root.addEventListener?.('click', click);
-  async function render() {
+  if (!published) root.addEventListener?.('click', click);
+  async function render(snapshot) {
     const current = ++revision;
     try {
-      const next = await loadString(store, root.dataset.string, { basePath });
+      let next;
+      if (thread) {
+        if (!snapshot || snapshot.status === 'loading') return;
+        if (snapshot.status === 'error') throw new Error(snapshot.error);
+        const data = thread.sourceSnapshot();
+        if (!data) throw new Error('Thread source is unavailable.');
+        if (!prepared || data.records !== lastSource || data.schema !== lastSchema) {
+          lastSource=data.records; lastSchema=data.schema;
+          prepared=loadString(store,thread.source,{basePath,snapshot:data}).then(full=>({full,indices:new Map(full.records.map((record,i)=>[record.id,i]))}));
+          lastRecords=undefined;
+        }
+        const {full,indices}=await prepared;
+        if (current !== revision) return;
+        // Keep the full model prepared once per source revision. The Thread
+        // supplies the matching records; map them to the existing row model.
+        const positions=snapshot.records.map(record=>indices.get(record.id));
+        if (positions.some(i=>i===undefined)) throw new Error('Thread and collection snapshot differ.');
+        if (lastRecords && lastRecords.length===snapshot.records.length && lastRecords.every((r,i)=>r===snapshot.records[i])) return;
+        lastRecords=snapshot.records;
+        next={...full,records:snapshot.records,rows:positions.map(i=>full.rows[i]),links:positions.map(i=>full.links[i])};
+      } else next = await loadString(store, root.dataset.string, { basePath });
       if (current !== revision) return;
       model = next;
       const selectedTheme = root.dataset.theme || model.config.fabric?.theme || 'index';
@@ -184,14 +204,54 @@ export function mountIndex(root, store = knott) {
       status.textContent = model.rows.length ? '' : 'No records.'; status.hidden = !!model.rows.length;
     } catch (error) {
       if (current !== revision) return;
-      target.replaceChildren(); status.hidden = false; status.textContent = `Could not load data: ${error.message}`;
+      prepared=undefined;lastRecords=undefined;model=null;target.replaceChildren(); status.hidden = false; status.textContent = `Could not load data: ${error.message}`;
     }
   }
-  const unsubscribe = store.subscribe('*', render), ready = render();
-  return { ready, dispose() { revision++; unsubscribe(); root.removeEventListener?.('click', click); } };
+  const stopThread = thread?.subscribe(snapshot=>render(snapshot),{immediate:false});
+  const unsubscribe = store.subscribe('*', event=>{
+    if(disposed)return;
+    if(!thread)return render();
+    // Source revisions are handled by the Thread. Related labels, routes and
+    // project presentation still need the established full model refresh.
+    if(event?.string===thread.source)return;
+    prepared=undefined;lastRecords=undefined;
+    return render(thread.snapshot());
+  });
+  const ready = thread ? thread.ready().then(()=>{if(!disposed)return render(thread.snapshot());}).catch(error=>{if(!disposed){target.replaceChildren();status.hidden=false;status.textContent=error.message;}}) : render();
+  return { ready, dispose() { if(disposed)return;disposed=true;revision++;unsubscribe();stopThread?.();root.removeEventListener?.('click', click); } };
+}
+
+/** Mount opted-in standard Fabric collection views using the embed loader's registry. */
+const connectedRoots = new WeakSet();
+export async function mountConnectedCollections(scope, {knott:store, threads, basePath='/', pathname=globalThis.location?.pathname, published=!!scope.querySelector?.('meta[name="knott-built"]')} = {}) {
+  const disposers=[];
+  const roots=[...scope.querySelectorAll('main[data-string][data-view][data-knott-thread]')];
+  if(scope.matches?.('main[data-string][data-view][data-knott-thread]'))roots.unshift(scope);
+  for(const root of roots){
+    if(connectedRoots.has(root))continue;
+    connectedRoots.add(root);
+    let mounted;
+    disposers.push(()=>{mounted?.dispose();connectedRoots.delete(root);});
+    try{
+      if(!root.querySelector('#knots')||!root.querySelector('#status')||!root.querySelector('#title'))throw new Error('A connected collection needs title, status and knots elements outside the publishing content slot.');
+      const config=await store.config();
+      // An explicit data-string wins. On built collection pages use their
+      // actual route instead of accidentally selecting the homepage String.
+      const path=pathname?.replace(/index\.html$/,'').replace(/\/?$/,'/');
+      const route=published&&path?Object.keys(config.strings).find(key=>{const value=stringPath(config,key);return value!==null&&path===`${normalizeBasePath(basePath)}${value}/`;}):null;
+      const source=root.dataset.string||route||config.fabric?.string||Object.keys(config.strings)[0];
+      const thread=threads.open(root.dataset.knottThread,source);
+      mounted=mountIndex(root,store,{thread,published,basePath});await mounted.ready;
+    }catch(error){
+      const status=root.querySelector('#status')||element(root.ownerDocument,'p');
+      if(!root.contains(status))root.append(status);
+      root.querySelector('#knots')?.replaceChildren();status.hidden=false;status.textContent=`Could not connect collection: ${error.message}`;
+    }
+  }
+  return ()=>disposers.splice(0).forEach(dispose=>dispose());
 }
 
 if (typeof document !== 'undefined' && !document.querySelector('meta[name="knott-built"]')) {
   const root = document.querySelector('main[data-string][data-view]');
-  if (root) mountIndex(root);
+  if (root && root.dataset.knottThread === undefined) mountIndex(root);
 }
