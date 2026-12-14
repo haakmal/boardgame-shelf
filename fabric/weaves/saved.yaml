@@ -12,6 +12,7 @@
       value: false
   selectedIds: []
   buttonLabel: Pick a game
+  presentation: compact
 - id: available-games-count
   name: Available games
   type: counter
