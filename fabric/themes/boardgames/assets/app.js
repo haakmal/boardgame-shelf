@@ -1,12 +1,13 @@
+import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.13';
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.11';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
-import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
+import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.13';
 import {playStats, orderedPlays, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10.1';
 import {resolveFields} from './fields.js?v=boardgames-01.10.1';
-import {settings} from '../settings.js?v=boardgames-01.10.1';
+import {settings} from '../settings.js?v=boardgames-01.11';
 import {icon} from './icons.js?v=boardgames-01.10.1';
 import {prepareLayout} from './layout.js?v=boardgames-01.10.1';
 import {mountAppearance} from './appearance.js?v=boardgames-01.9.1';
@@ -60,6 +61,20 @@ export async function mountBoardgames({
 } = {}) {
   const main = doc.querySelector('[data-bg-page]');
   if (!main) return () => {};
+  // Resolve explicit project overrides once per mount. Keep the legacy source
+  // title readable while the manifest loads, including on failure.
+  if(!doc.querySelector('meta[name="knott-built"]'))doc.title=main.dataset.bgPage==='detail'?`Game · ${options.title || 'The boardgame shelf'}`:String(options.title || 'The boardgame shelf');
+  let initialConfig, initialError, configurationError;
+  try {
+    initialConfig=await client.config();
+    const saved=initialConfig.fabric?.themeSettings?.boardgames;
+    if(saved){
+      const contract=await loadThemeContract(client,'boardgames');
+      if(!contract)throw new Error('Boardgame Shelf settings require its theme.yaml contract.');
+      options=applyThemeOverrides(contract,options,saved);
+    }
+  } catch(error){initialError=error;if(initialConfig)configurationError=error;}
+  let initialPending=true;
   const layout = prepareLayout(doc);
   const fields = resolveFields(options.fields), modelOptions = {fields};
   const titleOf = game => String(game[fields.games.title] || game.id);
@@ -493,7 +508,11 @@ export async function mountBoardgames({
   async function refresh() {
     const ticket = ++loading;
     try {
-      const config = await client.config();
+      const first=initialPending;initialPending=false;
+      if(configurationError)throw configurationError;
+      if(first&&initialError)throw initialError;
+      const config=first?initialConfig:await client.config();
+      if(!first&&JSON.stringify(config.fabric?.themeSettings?.boardgames||null)!==JSON.stringify(initialConfig?.fabric?.themeSettings?.boardgames||null))throw new Error('Theme settings changed. Reload to apply them.');
       if (!config.strings?.[options.games] || !config.strings?.[options.plays]) throw new Error('Check the Games and Play history String keys in settings.js.');
       // Start independent reads together. Attach rejection handlers immediately:
       // supplementary failures must never hide an otherwise usable shelf.

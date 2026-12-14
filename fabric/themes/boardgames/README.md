@@ -163,3 +163,7 @@ Requires Knott 04.9. In Workbench, connect your repository and enable **Allow di
 ### 01.8 interface refinement
 
 The Workbench link is an icon-only wrench with an accessible name. The Push cloud icon is self-contained in the theme CSS. A render-blocking initial theme stylesheet remains active until the release-specific stylesheet loads; the application starts afterward. Existing root homepages retain their stable paths; refresh once after installing. Check that your root `#theme-style` points at `fabric/themes/boardgames/style.css`, not the Index theme.
+
+## Theme configuration (01.11)
+
+With Knott 04.13, select Boardgame Shelf in Appearance → Website. Theme settings and Field roles are optional project overrides. Existing settings.js remains authoritative where no override exists. Save and refresh the source preview, then Publish. The catalogue Thread appears in Loom for the configured Games String. See [Theme configuration](docs/THEME-CONTRACT.md).

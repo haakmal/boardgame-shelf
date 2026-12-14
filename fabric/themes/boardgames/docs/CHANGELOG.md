@@ -1,3 +1,8 @@
+# Boardgame Shelf 01.11 — Theme contract
+
+- Declare the existing catalogue Thread, editable title, String IDs, recent-play window, saved Weave IDs and Field roles through optional theme.yaml. Appearance and Loom use these declarations; actual Thread creation remains page-local.
+- Apply explicit project settings on top of the imported legacy settings.js when the page mounts. Existing custom settings, data and saved Weaves are retained. Reload after a setting changes. No layout or data migration; use with Knott 04.13.
+
 # Boardgame Shelf 01.10.1 — Contextual play logging
 
 - Retain the original Played Button recipe and add an optional Input Form with only the mapped Players field. A Button binding Players to a named Page value also opens that form in Boardgame Shelf, without changing its saved configuration.

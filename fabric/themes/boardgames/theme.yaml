@@ -1,0 +1,129 @@
+format: 1
+name: Boardgame Shelf
+version: "01.11"
+description: Cover-led catalogue with connected filters, picker and play history.
+settings:
+  - key: title
+    label: Site title
+    type: text
+    required: true
+    default: The games shelf.
+    legacy: title
+  - key: games
+    label: Games String
+    type: string
+    default: games
+    legacy: games
+  - key: plays
+    label: Play history String
+    type: string
+    default: plays
+    legacy: plays
+  - key: thread
+    label: Catalogue Thread
+    type: thread
+    default: shelf
+    legacy: thread
+  - key: recent_plays
+    label: Recent play window
+    description: Neglected games are absent from this many latest play events.
+    type: number
+    integer: true
+    min: 1
+    default: 5
+    legacy: recentPlays
+  - key: filters
+    label: Filter Weave ID
+    description: Optional saved Filter ID; blank uses the built-in controls.
+    type: text
+    default: ""
+    legacy: weaves.filters
+  - key: picker
+    label: Randomiser Weave ID
+    type: text
+    default: available-game-picker
+    legacy: weaves.picker
+  - key: played
+    label: Played Input Weave ID
+    type: text
+    default: ""
+    legacy: weaves.played
+threads:
+  - id: shelf
+    nameSetting: thread
+    label: Catalogue
+    sourceSetting: games
+roles:
+  - key: title
+    label: Game title
+    sourceSetting: games
+    types: [text, select]
+    default: title
+    legacy: fields.games.title
+  - key: cover
+    label: Cover image
+    sourceSetting: games
+    types: [image, url, text]
+    default: image
+    legacy: fields.games.image
+  - key: categories
+    label: Categories
+    sourceSetting: games
+    types: [list]
+    default: categories
+    legacy: fields.games.categories
+  - key: min_players
+    label: Minimum players
+    sourceSetting: games
+    types: [number]
+    default: min_players
+    legacy: fields.games.minPlayers
+  - key: max_players
+    label: Maximum players
+    sourceSetting: games
+    types: [number]
+    default: max_players
+    legacy: fields.games.maxPlayers
+  - key: availability
+    label: Availability
+    sourceSetting: games
+    types: [boolean]
+    default: available
+    legacy: fields.games.available
+  - key: duration
+    label: Playing time (minutes)
+    sourceSetting: games
+    types: [number]
+    default: playing_time
+    legacy: fields.games.duration
+  - key: min_duration
+    label: Minimum duration (minutes)
+    sourceSetting: games
+    types: [number]
+    default: min_time
+    legacy: fields.games.minDuration
+  - key: max_duration
+    label: Maximum duration (minutes)
+    sourceSetting: games
+    types: [number]
+    default: max_time
+    legacy: fields.games.maxDuration
+  - key: play_game
+    label: Played game
+    sourceSetting: plays
+    types: [reference]
+    referenceSourceSetting: games
+    default: game_id
+    legacy: fields.plays.game
+  - key: play_date
+    label: Play date
+    sourceSetting: plays
+    types: [date]
+    default: date
+    legacy: fields.plays.date
+  - key: play_players
+    label: Players in session
+    sourceSetting: plays
+    types: [number]
+    default: players
+    legacy: fields.plays.players

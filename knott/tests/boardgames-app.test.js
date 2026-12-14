@@ -758,3 +758,14 @@ test('contextual Played retains the draft and reports a missing Direct Push key'
   await until(()=>button(hooks.played,'Push')?.hidden===false);await button(hooks.played,'Push').fire('click');
   assert.match(hooks.played.textContent,/Failed: No access key/);assert.equal(client.changes().length,1);assert.equal((await client.get('plays')).at(-1).players,4);
 });
+
+test('Boardgame Shelf applies explicit theme contract overrides, mapped duration and custom Thread while preserving Played',async t=>{
+ const contract=await readFile(new URL('../../fabric/themes/boardgames/theme.yaml',import.meta.url),'utf8');
+ const saved=[...structuredClone(weaves),{...connectedFilters,thread:'evening'},{id:'matching-games',name:'Matches',type:'counter',source:'games',fromThread:'evening'}];
+ const {doc,hooks,client}=await mount(t,{extraWeave:'matching-games',prepare:({files})=>{
+  withDurations(files,saved);files.set('fabric/themes/boardgames/theme.yaml',contract);const manifest=parse(files.get('knott.yaml'));manifest.fabric.themeSettings={boardgames:{settings:{title:'Configured shelf',thread:'evening',filters:'shelf-filters'},roles:{duration:'minutes'}}};files.set('knott.yaml',stringify(manifest));
+ }});
+ assert.equal(doc.title,'Configured shelf');assert.equal(hooks.title.textContent,'Configured shelf');const host=doc.querySelector('.bg-connected-filter');assert.equal(host.hidden,false);assert.deepEqual(shelfNames(hooks),['Azul','Root','Solo','Spare','Unknown range']);
+ const time=host.querySelector('[aria-label="Time"]');time.value='30';await time.fire('input');assert.deepEqual(shelfNames(hooks),['Solo','Spare']);assert.match(hooks.collection.textContent,/30m/);
+ await logButton(hooks,'Solo').fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);await button(hooks.played,'Played').fire('click');assert.equal((await client.get('plays')).length,4);
+});
