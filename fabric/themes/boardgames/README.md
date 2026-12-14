@@ -1,10 +1,14 @@
 # Boardgames theme
 
-**01.10 · Knott 04.12.3 · 2026-12-14**
+**01.10.1 · Knott 04.12.3 · 2026-12-14**
 
 The website theme for **Boardgame Shelf**: a compact cover shelf and table, a game picker, play logging and light/dark appearance. Knott supplies the collections, browser drafts and reusable weaves.
 
 Use the [walkthrough](docs/WALKTHROUGH.md) to connect your collection and Loom weaves. Use [Knott’s theming guide](../../../docs/fabric.md) to understand or adapt the theme. Changes are recorded in the [theme changelog](docs/CHANGELOG.md).
+
+## Contextual play logging (01.10.1)
+
+Keep the existing Played Button or enable a Players form through Loom. See [Play logging](docs/PLAY-LOGGING.md) for setup, optional field mapping, validation and recent play history. Existing Play history records need no migration.
 
 ## Connected catalogue (01.10)
 
@@ -74,7 +78,7 @@ Keep your configuration in `settings.js`. The archive deliberately leaves this f
 | --- | --- |
 | `weaves.filters` | Optional Filter using Games and the theme Thread (`shelf` by default) |
 | `weaves.picker` | A Randomiser using Games |
-| `weaves.played` | Input → Button → Play history → Add entry |
+| `weaves.played` | Input → Button → Add entry, or Form → Add knot with Players only |
 
 Copy the saved IDs from Loom’s embed code. For Played, bind the Game reference to a named Page value and Date to Today. The theme supplies the current game using that saved page-value name. Choosing a game does not write a play; pressing its Played input does.
 
@@ -95,7 +99,7 @@ fields: {
     minDuration: 'min_time',
     maxDuration: 'max_time'
   },
-  plays: { game: 'game_id', date: 'date' }
+  plays: { game: 'game_id', date: 'date', players: 'players' }
 }
 ```
 

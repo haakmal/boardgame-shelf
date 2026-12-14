@@ -7,7 +7,7 @@ const defaults = Object.freeze({
     categories: 'categories', available: 'available', image: 'image',
     duration: 'playing_time', minDuration: 'min_time', maxDuration: 'max_time'
   }),
-  plays: Object.freeze({game: 'game_id', date: 'date'})
+  plays: Object.freeze({game: 'game_id', date: 'date', players: 'players'})
 });
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
   && [Object.prototype, null].includes(Object.getPrototypeOf(value));

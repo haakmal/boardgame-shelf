@@ -4,11 +4,11 @@ import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
 import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
-import {playStats, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10';
-import {resolveFields} from './fields.js?v=boardgames-01.10';
-import {settings} from '../settings.js?v=boardgames-01.10';
-import {icon} from './icons.js?v=boardgames-01.10';
-import {prepareLayout} from './layout.js?v=boardgames-01.10';
+import {playStats, orderedPlays, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10.1';
+import {resolveFields} from './fields.js?v=boardgames-01.10.1';
+import {settings} from '../settings.js?v=boardgames-01.10.1';
+import {icon} from './icons.js?v=boardgames-01.10.1';
+import {prepareLayout} from './layout.js?v=boardgames-01.10.1';
 import {mountAppearance} from './appearance.js?v=boardgames-01.9.1';
 
 const siteRoot = new URL('../../../../', import.meta.url);
@@ -19,7 +19,9 @@ const dateLabel = value => value ? dates.format(new Date(`${value}T00:00:00Z`)) 
 function checkPlayedWeave(config, schema, source, fields) {
   if (config.type !== 'form') throw new Error('Played: choose Type → Input in Loom.');
   if (config.source !== source) throw new Error(`Played: choose the Play history String (${source}) in Loom.`);
-  if (config.control !== 'button') throw new Error('Played: choose Control → Button in Loom.');
+  const countField = fields.plays.players;
+  const contextual = config.control === 'form' || (![fields.plays.game, fields.plays.date].includes(countField) && !!config.values?.[countField]?.context);
+  if (config.control !== 'button' && !(config.control === 'form' && config.fields?.length === 1 && config.fields[0] === countField)) throw new Error('Played: choose Control → Button, or Form with only the Players field in Loom.');
   if ((config.mode || 'create') !== 'create') throw new Error('Played: choose Action → Add entry in Loom.');
   validateWeave(config, schema);
   const label = name => schema.fields.find(field => field.name === name)?.label || name;
@@ -27,10 +29,24 @@ function checkPlayedWeave(config, schema, source, fields) {
   if (!gameKey) throw new Error(`Played: set Values → ${label(fields.plays.game)} to Page value, with a name such as gameId.`);
   if (config.values?.[fields.plays.date]?.preset !== 'today') throw new Error(`Played: set Values → ${label(fields.plays.date)} to Today.`);
   for (const [field, value] of Object.entries(config.values || {})) {
+    if (field === countField && contextual) {
+      if (value?.context === gameKey || config.control === 'form') throw new Error('Played: Players must be entered separately from Game. For a Form leave Players without a supplied value.');
+      continue;
+    }
     if (field !== fields.plays.game && value?.context && value.context !== gameKey) {
-      throw new Error(`Played: the theme supplies Game only. Set ${field} to a fixed value or remove its page value.`);
+      throw new Error(`Played: the theme supplies Game and can prompt for Players only. Set ${field} to a fixed value or remove its page value.`);
     }
   }
+  if (!contextual) return config;
+  const count = schema.fields.find(field => field.name === countField);
+  if (count?.type !== 'number' || [fields.plays.game, fields.plays.date].includes(countField)) throw new Error('Played: map Players to a separate Number field in Play history.');
+  if (count.visibleWhen?.length) throw new Error('Played: the contextual Players field must be unconditionally visible.');
+  // Adapt a saved Page value button into a visible Input form for this placement only.
+  // All writes, validation feedback, completion state and Push receipts remain Knott-owned.
+  const values = {...config.values}; delete values[countField];
+  const form = {...config, control:'form', fields:[countField], values};
+  validateWeave(form, schema);
+  return form;
 }
 
 /** Kept exportable so the actual page controller can be checked without a server. */
@@ -69,7 +85,7 @@ export async function mountBoardgames({
   const listeners = [];
   let alive = true, loading = 0, inputTicket = 0, inputKey = null;
   let disposeInput = () => {}, disposeExtras = () => {}, extrasStarted = false;
-  let manifest, games = [], stats = new Map(), schema, picker, played, pickerError = '', playedError = '', chosen = null, choiceTrigger = null;
+  let manifest, games = [], history = [], stats = new Map(), schema, picker, played, pickerError = '', playedError = '', chosen = null, choiceTrigger = null;
   let pickerPending = !!options.weaves?.picker, playedPending = !!options.weaves?.played;
   let catalogSnapshot = null, pendingPlayedFocus = null;
   let view = 'shelf', order = 'title', renderedKey = null, hasDuration = false;
@@ -291,7 +307,25 @@ export async function mountBoardgames({
     section.dataset.knottWeave = id;
     section.dataset.knottContext = JSON.stringify(context);
     host.replaceChildren(section);
-    const dispose = await mountWeave(section, {knott: client, writer: client, config: played, context, basePath});
+    const contextual = played.control === 'form';
+    if (contextual) section.className += ' bg-play-context';
+    // Validate the new session only; historical records may legitimately have
+    // unknown counts or counts from before a game's supported range was edited.
+    const writer = contextual ? {...client, async add(source, values) {
+      const count = values[fields.plays.players];
+      if (source !== options.plays || values[fields.plays.game] !== game.id) throw new Error('The selected game changed. Reopen Played.');
+      const latest = await client.get(options.games, game.id);
+      if (!latest) throw new Error('This game no longer exists.');
+      if (count !== null && count !== undefined) {
+        if (!Number.isSafeInteger(count) || count < 1) throw new Error('Players must be a positive whole number.');
+        const min = latest[fields.games.minPlayers], max = latest[fields.games.maxPlayers];
+        const known = n => Number.isSafeInteger(n) && n > 0;
+        if (known(min) && known(max) && min > max) throw new Error('Review this game’s invalid player range in Workbench, or leave Players blank.');
+        if ((known(min) && count < min) || (known(max) && count > max)) throw new Error(`Players must fit the supported range (${playerLabel(latest, modelOptions)}).`);
+      }
+      return client.add(source, values);
+    }} : client;
+    const dispose = await mountWeave(section, {knott: client, writer, config: played, context, basePath});
     if (!alive || ticket !== inputTicket) dispose();
     else disposeInput = dispose;
   }
@@ -316,7 +350,7 @@ export async function mountBoardgames({
     await bindPlayed(game);
     if (focus && chosen?.id === game.id) {
       if (playedPending) pendingPlayedFocus = {id: game.id, trigger};
-      else $('played')?.querySelector('button, a')?.focus();
+      else ($('played')?.querySelector('input') || $('played')?.querySelector('button, a'))?.focus();
     }
   }
   function chooseButton(game) {
@@ -431,7 +465,20 @@ export async function mountBoardgames({
       const item = make('div'); item.append(make('dt', label), make('dd', value)); list.append(item);
     }
     const state = make('p', undefined, 'bg-meta'); state.append(badge(game)); if (game[fields.games.available] === false) state.append(make('span', ' · Unavailable'));
-    $('stats').replaceChildren(list, state);
+    const recent = orderedPlays(history.filter(play => play[fields.plays.game] === game.id), modelOptions).slice(0, 5);
+    const recentPanel = make('details', undefined, 'bg-recent-plays');
+    recentPanel.open = $('stats').querySelector('.bg-recent-plays')?.open || false;
+    recentPanel.append(make('summary', 'Recent plays'));
+    if (recent.length) {
+      const sessions = make('ul');
+      for (const play of recent) {
+        const count = play[fields.plays.players], row = make('li');
+        row.append(make('span', dateLabel(play[fields.plays.date])), make('span', Number.isSafeInteger(count) && count > 0 ? plural(count, 'player') : 'Players not recorded'));
+        sessions.append(row);
+      }
+      recentPanel.append(sessions);
+    } else recentPanel.append(make('p', 'No recorded plays yet.', 'bg-meta'));
+    $('stats').replaceChildren(list, state, recentPanel);
     // The existing safe renderer keeps Notes/links in step with this browser's
     // drafts. Generated HTML remains the no-JavaScript/error fallback.
     $('static').innerHTML = content;
@@ -459,7 +506,7 @@ export async function mountBoardgames({
       const [nextGames, plays] = await Promise.all([client.get(options.games), client.get(options.plays)]);
       const nextStats = playStats(nextGames, plays, options.recentPlays, modelOptions);
       if (!alive || ticket !== loading) return;
-      manifest = config; games = nextGames; stats = nextStats;
+      manifest = config; games = nextGames; history = plays; stats = nextStats;
       $('status').textContent = ''; draftStatus();
       let detailContext = {};
       if (page === 'catalog') {
@@ -522,7 +569,7 @@ export async function mountBoardgames({
           if (!next) throw new Error('The saved Played weave could not be found.');
           const structure = await playSchemaTask;
           if (structure.error) throw structure.error;
-          checkPlayedWeave(next, structure.value, options.plays, fields);
+          next = checkPlayedWeave(next, structure.value, options.plays, fields);
         } catch (error) { problem = error.message; next = null; }
         if (!alive || ticket !== loading) return;
         played = next; playedError = problem; playedPending = false;
@@ -533,7 +580,7 @@ export async function mountBoardgames({
           if (focus?.id === game.id && chosen?.id === game.id && alive && ticket === loading) {
             pendingPlayedFocus = null;
             // Do not steal focus if the user has already moved to another control.
-            if (!doc.activeElement || doc.activeElement === doc.body || doc.activeElement === focus.trigger) $('played')?.querySelector('button, a')?.focus();
+            if (!doc.activeElement || doc.activeElement === doc.body || doc.activeElement === focus.trigger) ($('played')?.querySelector('input') || $('played')?.querySelector('button, a'))?.focus();
           }
         }
       };

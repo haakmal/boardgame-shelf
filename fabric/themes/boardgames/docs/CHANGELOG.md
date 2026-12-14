@@ -1,3 +1,10 @@
+# Boardgame Shelf 01.10.1 — Contextual play logging
+
+- Retain the original Played Button recipe and add an optional Input Form with only the mapped Players field. A Button binding Players to a named Page value also opens that form in Boardgame Shelf, without changing its saved configuration.
+- Supply Game and Today through the existing Knott Input runtime. Validate the newly entered player count as a positive whole number within the game's known bounds; allow an empty count for an optional field. Do not copy the catalogue's filter into Play history. Existing data and defaults are untouched.
+- Keep draft saving, completed-state protection, New entry, direct Push receipts, counters and Thread updates. The game detail view includes a collapsed Recent plays list (up to five sessions), with explicit unknown player counts.
+- Add optional `fields.plays.players` mapping, setup guidance and regression coverage. No Knott core, authored homepage, saved Weaves, schema, settings or data migration.
+
 # Boardgame Shelf 01.10 — Connected catalogue
 
 - Adopt the page-local Thread registry and shared Filter contributions for catalogue, extra Weaves and headless Randomiser. Add optional `thread` and `weaves.filters` settings, with diagnostics and backward-compatible built-in filters.

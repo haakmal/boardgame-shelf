@@ -376,7 +376,7 @@ test('Played identifies incompatible settings without changing a weave or saving
     {name: 'action', edit: item => { item.mode = 'update'; }, message: /Action → Add entry/},
     {name: 'fixed Game', edit: item => { item.values.game_id = 'azul'; }, message: /Values → Game to Page value/},
     {name: 'fixed Date', edit: item => { item.values.date = '2000-01-01'; }, message: /Values → Date to Today/},
-    {name: 'extra page value', edit: item => { item.values.players = {context: 'playerCount'}; }, message: /supplies Game only.*players/}
+    {name: 'colliding page value', edit: item => { item.values.players = {context: 'gameId'}; }, message: /Players must be entered separately/}
   ];
   for (const entry of cases) await t.test(entry.name, async child => {
     const saved = structuredClone(weaves); entry.edit(saved[1]);
@@ -691,4 +691,70 @@ test('fixed saved Filter conditions survive clearing and presentation-only updat
  const host=doc.querySelector('.bg-connected-filter');assert.deepEqual(shelfNames(hooks),['Azul','Solo','Spare','Unknown range']);const time=host.querySelector('[aria-label="Time"]');time.value='30';await time.fire('input');assert.deepEqual(shelfNames(hooks),['Solo','Spare']);
  await client.stageFile('fabric/weaves/saved.yaml',stringify([...weaves,{...fixed,presentation:'inline'}]));await until(()=>!hooks.pick.disabled||hooks['picker-status'].textContent.includes('No eligible games'));assert.equal(host.querySelector('[aria-label="Time"]'),time);assert.equal(time.value,'30');
  await doc.querySelector('[data-bg-reset]').fire('click');await until(()=>shelfNames(hooks).length===4);assert.ok(!shelfNames(hooks).includes('Root'));assert.equal(client.changes().length,1);
+});
+
+
+const contextualRecipe = () => ({...structuredClone(weaves[1]),control:'form',fields:['players']});
+const withPlayed = (files, recipe) => files.set('fabric/weaves/saved.yaml', stringify([weaves[0],recipe,weaves[2]]));
+const contextualReady = hooks => button(hooks.played,'Save draft')?.disabled === false;
+
+test('contextual Played prompts for actual count independently of catalogue filters, checks bounds and keeps draft and completed state', async t => {
+  const {hooks,doc,client,create,subscriptions,dispose} = await mount(t,{extraWeave:'test-total',prepare:({files})=>withPlayed(files,contextualRecipe())});
+  await change(hooks,'players','4');
+  await logButton(hooks,'Azul').fire('click'); await until(()=>contextualReady(hooks));
+  const section=hooks.played.querySelector('[data-knott-weave]'), input=section.querySelector('input'), form=section.querySelector('form');
+  assert.equal(input.name,'players'); assert.equal(input.value,''); assert.equal(doc.activeElement,input);
+  assert.equal(client.changes().length,0); assert.equal((await client.get('plays')).length,3);
+  for (const value of ['0','2.5','5','1']) {
+    input.value=value; await input.fire('input'); await form.fire('submit');
+    assert.match(section.querySelector('.knott-weave-status').textContent,/whole number|supported range|at least/);
+    assert.equal(input.value,value); assert.equal((await client.get('plays')).length,3);
+  }
+  input.value='3'; await input.fire('input'); await Promise.all([form.fire('submit'),form.fire('submit')]);
+  await until(()=>hooks['selected-meta'].textContent.includes('3 plays') && hooks['extra-weaves'].querySelector('.knott-weave-count')?.textContent==='4');
+  const stored=await client.get('plays'); assert.equal(stored.length,4); assert.equal(stored.at(-1).players,3); assert.equal(stored.at(-1).game_id,'azul');
+  const now=new Date(); assert.equal(stored.at(-1).date,`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`);
+  assert.deepEqual(stored.slice(0,3),plays); assert.equal(hooks.played.querySelector('[data-knott-weave]'),section);
+  assert.equal(input.disabled,true); assert.equal(button(section,'Save draft').disabled,true);
+  assert.equal((await create({storage:null}).get('plays')).length,3);
+  await button(section,'New entry').fire('click'); await until(()=>contextualReady(hooks));
+  assert.equal(section.querySelector('input').value,''); await form.fire('submit');
+  await until(()=>hooks['selected-meta'].textContent.includes('4 plays'));
+  assert.equal((await client.get('plays')).at(-1).players,null);
+  dispose(); assert.equal(subscriptions(),0);
+});
+
+test('mapped player Page value button becomes a contextual form without rewriting saved configuration', async t=>{
+  const saved=structuredClone(weaves[1]); saved.values.party_size={context:'partySize'};
+  const {hooks,client}=await mount(t,{settings:{...options,fields:{plays:{players:'party_size'}}},prepare:({files})=>{
+    const schema=parse(files.get('data/schemas/plays.yaml')); schema.fields.find(f=>f.name==='players').name='party_size';schema.presentation.secondary=['date','party_size'];
+    files.set('data/schemas/plays.yaml',stringify(schema));withPlayed(files,saved);
+  }});
+  await logButton(hooks,'Root').fire('click');await until(()=>contextualReady(hooks));
+  const input=hooks.played.querySelector('input');assert.equal(input.name,'party_size');input.value='4';await input.fire('input');await hooks.played.querySelector('form').fire('submit');
+  const history=await client.get('plays');assert.equal(history.at(-1).party_size,4);assert.equal(history.at(-1).game_id,'root');assert.equal(history.at(-1).players,undefined);
+  assert.deepEqual(parse(await client.readFile('fabric/weaves/saved.yaml'))[1],saved);
+});
+
+test('detail contextual Played refreshes recent sessions with known and unknown counts',async t=>{
+  const {hooks,client}=await mount(t,{page:'detail',path:'fabric/themes/boardgames/knot.html?game=azul',prepare:({files})=>withPlayed(files,contextualRecipe())});
+  await until(()=>contextualReady(hooks));const panel=hooks.stats.querySelector('.bg-recent-plays'); assert.match(panel.textContent,/Players not recorded/);panel.open=true;
+  const input=hooks.played.querySelector('input');input.value='2';await input.fire('input');await hooks.played.querySelector('form').fire('submit');
+  await until(()=>hooks.stats.querySelector('.bg-recent-plays')?.textContent.includes('2 players'));
+  assert.equal(hooks.stats.querySelector('.bg-recent-plays').open,true);assert.equal(hooks.stats.querySelector('.bg-recent-plays').querySelectorAll('li').length,3);
+  assert.equal((await client.get('plays')).at(-1).players,2);assert.equal(input.disabled,true);
+});
+
+test('contextual Played retains the draft and reports a missing Direct Push key',async t=>{
+  const {directPublishingPreference}=await import('../core/site-publisher.js');
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage'), data=new Map();
+  const browser={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  Object.defineProperty(globalThis,'localStorage',{value:browser,configurable:true});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;});
+  directPublishingPreference(new URL('../../',import.meta.url).href,browser).set({owner:'owner',repo:'shelf',branch:'main'});
+  const {hooks,client}=await mount(t,{prepare:({files})=>withPlayed(files,contextualRecipe())});
+  await logButton(hooks,'Azul').fire('click');await until(()=>contextualReady(hooks));
+  const input=hooks.played.querySelector('input');input.value='4';await input.fire('input');await hooks.played.querySelector('form').fire('submit');
+  await until(()=>button(hooks.played,'Push')?.hidden===false);await button(hooks.played,'Push').fire('click');
+  assert.match(hooks.played.textContent,/Failed: No access key/);assert.equal(client.changes().length,1);assert.equal((await client.get('plays')).at(-1).players,4);
 });

@@ -300,3 +300,13 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bg-draw-count,.bg-presentation-controls select { max-width:100%; }
 .bg-filter-panel .knott-filter-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.8rem; }
 .bg-filter-panel .knott-filter-fields fieldset { min-width:0; }
+
+/* Contextual Played form: one field, no duplicate heading or explanatory panel. */
+.bg-play-context .knott-weave-note { display: none; }
+.bg-play-context .knott-weave-fields { max-width: 10rem; }
+.bg-play-context input[type="number"] { width: 100%; min-width: 0; }
+.bg-recent-plays { border-top: 1px solid var(--line); padding: .6rem 0; font-size: .8rem; }
+.bg-recent-plays summary { cursor: pointer; }
+.bg-recent-plays ul { list-style: none; padding: 0; margin: .5rem 0 0; }
+.bg-recent-plays li { display: flex; gap: 1rem; justify-content: space-between; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.bg-recent-plays li span:last-child { color: var(--muted); text-align: right; }

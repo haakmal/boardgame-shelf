@@ -1,6 +1,6 @@
 # Build your board-game catalogue
 
-Current release: Knott **04.12.3** and **Boardgame Shelf 01.10**. See [Connected catalogue](CONNECTED-WEAVES.md) for the current Filter, Thread, duration mapping and multi-result picker workflow. The historical installation steps below retain the original starter setup. You will make a game picker and a Played button in Loom, connect their saved IDs, add a cover image and publish a play. The theme update leaves your current data, saved weaves and `settings.js` intact.
+Current release: Knott **04.12.3** and **Boardgame Shelf 01.10.1**. See [Play logging](PLAY-LOGGING.md) for optional player counts and recent session history. See [Connected catalogue](CONNECTED-WEAVES.md) for the current Filter, Thread, duration mapping and multi-result picker workflow. The historical installation steps below retain the original starter setup. You will make a game picker and a Played button in Loom, connect their saved IDs, add a cover image and publish a play. The theme update leaves your current data, saved weaves and `settings.js` intact.
 
 ## 1. Install in your fork
 
@@ -131,7 +131,7 @@ values:
 
 The theme reads and writes through the mapped roles and supplies the selected game's ID as `selectedGame`. For this example, use **selectedGame** in Preview values below. The mapping does not create or rename schema fields or existing records. Knott's Strings, knots and generic Input weave remain the same; this theme supplies their board-game purpose.
 
-Players is optional in the starter schema, so leave it out for now. The catalogue's player filter decides which games fit your group; it does not claim the size of a session you log. You can add that detail later in Play history, or use a full Input form when you want to enter it every time.
+Players is optional in the starter schema. Keep this recipe for a quick one-click log without counts, or follow [Play logging](PLAY-LOGGING.md) to enable the contextual Players control. The catalogue's player filter never supplies the actual size of a logged session.
 
 In **Preview values**, enter `azul` for `gameId`, then try the button. Preview validates or simulates the action without creating a Play history record. The preview value is temporary and is not saved in the weave.
 
@@ -158,7 +158,7 @@ Search by name, or open **Filters** to choose players, type, duration (when mapp
 
 **Neglected** means that the game does not appear among the latest five logged plays. These are play records, not five different games or five calendar days. Dates determine their order; a later array position wins a same-date tie. Never-played games are eligible, including when fewer than five plays have been recorded. For example, five recent Azul entries occupy all five positions, so other available games remain eligible.
 
-Choose the **+** button beside a game; its accessible label and tooltip identify it as **Log play**. This selects the game and reveals its Played control without saving anything. You can also open the game’s details. Choose **Played** once to record the play. The Input creates one Play history draft with that game's ID and today's local calendar date. The theme shares its draft reader with the Input, so its visible play count and recent-play status update in this browser. Use **New entry** for an intentional repeat; the Input's completed state prevents a quick second click from accidentally creating the same submission again.
+Choose the **+** button beside a game; its accessible label and tooltip identify it as **Log play**. This selects the game and reveals its Played control without saving anything. You can also open the game’s details. Choose **Played** once to record the play (or **Save draft** in the optional contextual Players form). The Input creates one Play history draft with that game's ID and today's local calendar date. The theme shares its draft reader with the Input, so its visible play count and recent-play status update in this browser. Use **New entry** for an intentional repeat; the Input's completed state prevents a quick second click from accidentally creating the same submission again.
 
 Use **Clear selection** to close the selected-game row when you are finished. Return to **Workbench → Play history** and inspect the new record before publishing. To undo a mistaken play, remove that record through Workbench. The total is derived, so you do not need a decrement button or a second correction to the Games record.
 
@@ -275,7 +275,7 @@ HTML placement and `settings.js` edits are ordinary Git changes. They do not app
 | --- | --- |
 | Played asks for setup | Fill `settings.weaves.played` with the saved Input's actual ID, then reload. |
 | A weave cannot be found | Save it in Loom on the same project URL, or publish/export its YAML to the files being served. Keep the manifest's configured weave file. |
-| Played reports a configuration problem | Follow the setting named in the message. Use **Input → Button → Add entry**, the mapped Play history String, its Game-reference field from a named **Page value**, and its Date field from **Today**. Check any `settings.fields` overrides against the actual schema. The theme supplies the current game under that saved page-value name. It rejects fixed Game values and Update actions. |
+| Played reports a configuration problem | Follow the setting named in the message. Use **Input → Button → Add entry**, the mapped Play history String, its Game-reference field from a named **Page value**, and its Date field from **Today**. Check any `settings.fields` overrides against the actual schema. The theme supplies the current game under that saved page-value name. It rejects fixed Game values and Update actions. For the optional contextual Form or Players Page value, see [Play logging](PLAY-LOGGING.md). |
 | A weave appears in Loom but not in YAML on disk | It is a browser draft. Save in Loom to test it on this site; export drafts and extract the TAR when you want the local files to change. |
 | The browser tab shows `knott:title` markers | Apply the updates in order, use the stable `boot.js` reference above and keep the homepage's plain `<title data-knott-title>` form. |
 | Links go to `localhost/fabric/` or `localhost/knott/` | The root homepage must come from **home.html**, not the theme's preview index. Keep its paths relative to the project root and open the project URL with a final slash. |
