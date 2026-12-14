@@ -5,7 +5,7 @@ export const settings = {
   games: "games",
   plays: "plays",
   recentPlays: 5,
-  thread: shelf,
+  thread: "shelf",
   weaves: {
     picker: "available-game-picker",
     played: "record-a-play",
