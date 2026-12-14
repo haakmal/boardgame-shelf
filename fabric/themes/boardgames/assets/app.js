@@ -3,7 +3,7 @@ import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
-import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.1';
+import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
 import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.9.1';
 import {resolveFields} from './fields.js?v=boardgames-01.9.1';
 import {settings} from '../settings.js?v=boardgames-01.9.1';
@@ -445,7 +445,8 @@ export async function mountBoardgames({
     listen($('pick'), 'click', () => {
       if (!picker || !candidates().length) return;
       // Loom's saved conditions/selection apply within the current theme filters.
-      const result = runWeave(picker, visibleGames());
+      // This custom picker still displays a single selected game.
+      const result = runWeave({...picker, resultCount: 1}, visibleGames());
       if (result.result) showChoice(result.result, false, $('pick')).catch(showError);
     });
   }

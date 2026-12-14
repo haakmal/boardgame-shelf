@@ -994,3 +994,12 @@ await test('connected Randomiser settings round-trip and preview several unique 
   await view.edit('weave','game-count','change');await view.edit('weave',saved.id,'change');assert.equal(view.input('fromThread').value,'shelf');assert.equal(view.input('resultCount').value,'3');
   await view.edit('resultCount','0');assert.equal(view.byId('loom-save').disabled,true);await view.edit('resultCount','1');await view.edit('fromThread','');assert.equal(view.byId('loom-save').disabled,false);view.controller.destroy();
 });
+
+await test('Loom presentation previews and saves independently of behaviour, Block remains the legacy default',async()=>{
+  const view=await setup();assert.equal(view.input('presentation').value,'block');assert.equal(view.controller.isDirty(),false);
+  await view.edit('presentation','inline','change');assert.equal(view.byId('loom-preview').querySelector('.knott-weave').dataset.knottPresentationResolved,'inline');
+  const before=view.knott.changes();await view.click('Pick a game');assert.deepEqual(view.knott.changes(),before);
+  await view.click('Save');assert.equal((await view.saved())[0].presentation,'inline');assert.equal((await view.saved())[0].type,initial[0].type);
+  await view.edit('weave','game-count','change');assert.equal(view.input('presentation').value,'block');await view.edit('weave','game-picker','change');assert.equal(view.input('presentation').value,'inline');
+  await view.edit('presentation','block','change');await view.click('Save');assert.equal(Object.hasOwn((await view.saved())[0],'presentation'),false);assert.deepEqual((await view.saved())[0],initial[0]);view.controller.destroy();
+});

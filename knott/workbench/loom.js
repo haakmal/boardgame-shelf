@@ -8,7 +8,7 @@ import { assertField } from '../core/validation.js?v=04.7';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.2';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 const copy = value => structuredClone(value);
@@ -675,6 +675,15 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     configPane.append(field('Type', typeSelect, 'Randomiser picks one or more matching records. Filtered list shows every match. Counter counts matches. Filter provides live Thread controls. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
     const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
     configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
+    const presentation = el('select'); presentation.name = 'presentation';
+    for (const mode of weavePresentations) presentation.append(option(mode, mode[0].toUpperCase()+mode.slice(1)));
+    presentation.value = current.presentation ?? 'block';
+    presentation.addEventListener('change', async () => {
+      if (!alive || busy || refreshing || sourceLoading || !weavePresentations.includes(presentation.value)) { presentation.value = current.presentation ?? 'block'; return; }
+      if (presentation.value === 'block') delete current.presentation; else current.presentation = presentation.value;
+      await changed();
+    });
+    configPane.append(field('Presentation', presentation, 'Block retains the default layout. Inline fits a toolbar; Compact reduces spacing. Themes may override presentation per placement. Headless is available through the read-only developer API.'));
     const sourceSelect = el('select'); sourceSelect.name = 'source';
     if (!Object.keys(manifest.strings).length) sourceSelect.append(option('', 'No Strings available'));
     else if (!Object.hasOwn(manifest.strings, current.source)) sourceSelect.append(option(current.source || '', 'Choose a String'));

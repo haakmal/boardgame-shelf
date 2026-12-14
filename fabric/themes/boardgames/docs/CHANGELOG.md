@@ -1,3 +1,11 @@
+# Boardgame Shelf 01.9.4 — Weave presentation compatibility
+
+- Refresh the runtime and theme application entry for Knott 04.12.3. Extra placed Weaves can use Inline or Compact presentation. The built-in catalogue, picker, Played, Direct Push, templates and settings remain unchanged. Full Thread adoption remains 01.10.
+
+# Boardgame Shelf 01.9.3 — Connected Weave compatibility
+
+- Use Knott 04.12.2 runtime and versioned application entry. The theme’s custom picker explicitly retains one result even when a saved Randomiser specifies multiple results. Ordinary placed Weaves can use Threads; the existing shelf and custom picker remain independent until 01.10. No changes to authored templates, settings, data or Played.
+
 # Boardgames 01.9.2 — Filter Weave compatibility
 
 - Use Knott 04.12.1 Weave runtime so the saved list may contain the new `filter-controls` type without rejecting the existing picker or Played configuration.

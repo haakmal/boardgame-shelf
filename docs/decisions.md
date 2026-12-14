@@ -57,3 +57,7 @@ Knott's wordmark uses live typography and letter spacing with a rounded scribble
 ## 04.12.2 — Connected Weaves
 
 Opt-in read consumers use `fromThread` to avoid activating previously dormant Filter `thread` settings. The interface calls both Thread. The standard embed loader owns one published-only registry and optionally connects Fabric collection markup; custom controllers share their own registry. Multiple random results are opt-in; the old one-result return contract remains unchanged. Fields can already be accessed individually from ordinary record objects without a new template language or data endpoint. See [Connected Weaves and Fabric](connected-weaves.md). The design charter is unchanged.
+
+## 04.12.3 — Weave presentation
+
+Presentation is optional and independent of behaviour. Block is the unchanged default, Inline and Compact are CSS-based modes, and headless is a read-only developer integration with explicit result/status callbacks and draw. No new Widget object, hidden Input or arbitrary HTML generation. A placement can override the saved visual mode. Preserve mounted controls on style-only configuration updates. See [Weave presentation](weave-presentation.md).

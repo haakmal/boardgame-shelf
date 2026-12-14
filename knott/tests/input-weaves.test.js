@@ -469,3 +469,13 @@ test('enabled direct publishing displays Push and a missing access key leaves th
     await enter(preview,'game_id','azul');await enter(preview,'date','2026-12-09');await submit(preview);assert.equal(button(preview,'Push').hidden,true);
   }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage;}
 });
+
+test('presentation-only changes retain live Input values, validation and the existing draft writer',async()=>{
+  const {store}=await inputProject(),node=root();const config={...createConfig,id:'play-style',presentation:'inline'};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));node.dataset.knottWeave=config.id;
+  const stop=await mountWeaves(node,{knott:store,writer:store});assert.equal(node.dataset.knottPresentationResolved,'inline');
+  const original=control(node,'players');await enter(node,'game_id','azul');await enter(node,'date','2026-12-06');await enter(node,'players','0');await submit(node);assert.match(message(node),/at least 1/);
+  config.presentation='compact';await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));
+  await new Promise(resolve=>setImmediate(resolve));assert.equal(node.dataset.knottPresentationResolved,'compact');assert.equal(control(node,'players'),original);assert.equal(original.value,'0');assert.match(message(node),/at least 1/);
+  const count=(await store.get('plays')).length;await enter(node,'players','4');await submit(node);assert.equal((await store.get('plays')).length,count+1);assert.equal((await store.get('plays')).at(-1).players,4);assert.match(message(node),/Draft saved/);stop();
+});

@@ -110,3 +110,7 @@ Use the stable Knot ID, not necessarily its published slug. A missing ID returns
 To resolve the current published Knot instead of hard-coding an ID, use `pageKnotContext(knott, location.pathname, basePath)` from `knott/core/routes.js`, then `knott.get(context.stringId, context.knotId)` when both exist. Supply the project root path, including its hosting prefix. Source previews and non-record pages require an explicit ID or another context supplied by your theme. A Thread subscriber already receives matching records, so read their Fields directly without additional `get()` calls. Selecting properties in JavaScript is a presentation choice, not network field projection: the collection's underlying YAML or compiled snapshot still loads as a whole. No new templating language, API endpoint or mandatory markup binding is introduced.
 
 See the [design charter](principles.md), [Threads](threads.md), [Filter Weaves](filter-weaves.md) and [capability baseline](capability-baseline.md).
+
+## Presentation and headless consumption
+
+04.12.3 adds optional visual modes and the read-only `mountHeadlessWeave` developer integration. See [Weave presentation](weave-presentation.md) for a custom result layout using individual Fields and shared Threads.

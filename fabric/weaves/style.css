@@ -121,3 +121,55 @@
 .knott-filter-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
 .knott-filter-range label { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
 .knott-filter-options { display:flex; flex-direction:column; gap:.4rem; max-height:12rem; overflow:auto; padding:.35rem; border:1px solid var(--border,var(--line,currentColor)); }
+
+/* Presentation is opt-in per Weave or placement. Block (the default) keeps
+   its original layout. Titles, accessible labels, validation and feedback
+   remain visible in every mode; a theme owns any further decoration. */
+.knott-weave[data-knott-presentation-resolved="inline"],
+.knott-weave[data-knott-presentation-resolved="compact"] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  gap: .5rem;
+  width: auto;
+}
+.knott-weave[data-knott-presentation-resolved="inline"] {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.knott-weave[data-knott-presentation-resolved="inline"] > .knott-weave-output {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
+}
+.knott-weave[data-knott-presentation-resolved="inline"] > .knott-weave-status,
+.knott-weave[data-knott-presentation-resolved="inline"] > .knott-weave-note {
+  flex: 1 0 100%;
+}
+.knott-weave[data-knott-presentation-resolved="inline"] > .knott-filter-fields {
+  flex: 1 1 16rem;
+  width: auto;
+  grid-template-columns: repeat(auto-fit,minmax(min(8rem,100%),1fr));
+  gap: .5rem;
+}
+.knott-weave[data-knott-presentation-resolved="inline"] > .knott-weave-form:not(.knott-filter-fields) {
+  flex: 1 1 14rem;
+  width: auto;
+}
+.knott-weave[data-knott-presentation-resolved="compact"] .knott-weave-fields,
+.knott-weave[data-knott-presentation-resolved="compact"] .knott-weave-form,
+.knott-weave[data-knott-presentation-resolved="compact"] .knott-filter-fields {
+  gap: .5rem;
+}
+.knott-weave[data-knott-presentation-resolved="inline"] .knott-weave-count,
+.knott-weave[data-knott-presentation-resolved="inline"] .knott-weave-selection,
+.knott-weave[data-knott-presentation-resolved="compact"] .knott-weave-count,
+.knott-weave[data-knott-presentation-resolved="compact"] .knott-weave-selection {
+  font-size: 1.25rem;
+  letter-spacing: normal;
+}
+.knott-weave[data-knott-presentation-resolved="compact"] .knott-weave-list li + li {
+  margin-top: .2rem;
+}

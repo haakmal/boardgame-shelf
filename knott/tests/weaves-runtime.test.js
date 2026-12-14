@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createKnott} from '../core/knott.js';
 import {parse, stringify} from '../core/yaml.js';
-import {loadWeaves, validateWeave, generateEmbed, mountWeave, mountWeaves} from '../../fabric/weaves/runtime.js';
+import {loadWeaves, validateWeave, generateEmbed, mountWeave, mountWeaves, mountHeadlessWeave, createThreadRegistry} from '../../fabric/weaves/runtime.js';
 
 class Element {
   constructor(tag, ownerDocument) { this.tagName=tag.toUpperCase(); this.ownerDocument=ownerDocument; this.children=[]; this.dataset={}; this.attributes={}; this.events=new Map(); this._text=''; this.className=''; }
@@ -326,4 +326,56 @@ test('previously inactive Filter settings on a legacy read weave stay inactive',
   const controls=[{id:'search',label:'Search',kind:'search',field:'title'}];
   await store.stageFile('fabric/weaves/saved.yaml',stringify([{id:'filter',type:'filter-controls',source:'games',thread:'shelf',controls},{id:'count',type:'counter',source:'games',thread:'shelf',controls}]));
   const stop=await mountWeaves(node,{knott:store});await until(()=>b.querySelector('.knott-weave-count')?.textContent==='6');const input=a.querySelector('input');input.value='Azul';await input.fire('input');assert.equal(b.querySelector('.knott-weave-count').textContent,'6');stop();
+});
+
+test('presentation is optional, placement overrides saved presentation and saved changes do not change data',async()=>{
+  const {store}=await project(),page=root(),a=embed('count'),b=embed('count'),c=embed('count');page.append(a,b,c);b.dataset.knottPresentation='inline';c.dataset.knottPresentation='block';
+  const config={id:'count',type:'counter',source:'games',presentation:'compact'};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));const before=store.changes();
+  const stop=await mountWeaves(page,{knott:store});
+  assert.equal(a.dataset.knottPresentationResolved,'compact');assert.equal(b.dataset.knottPresentationResolved,'inline');assert.equal(c.dataset.knottPresentationResolved,undefined);
+  for(const n of [a,b,c]){assert.equal(n.querySelector('.knott-weave-count').textContent,'6');assert.match(n.querySelector('.knott-weave-status').textContent,/6 matching knots/);}
+  assert.deepEqual(store.changes(),before);assert.equal((await loadWeaves(store))[0].presentation,'compact');
+  delete config.presentation;await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));await until(()=>a.dataset.knottPresentationResolved===undefined&&a.querySelector('.knott-weave-count')?.textContent==='6');
+  assert.equal(b.dataset.knottPresentationResolved,'inline');stop();assert.equal(b.dataset.knottPresentationResolved,undefined);assert.equal(b.dataset.knottPresentation,'inline');
+  assert.match(generateEmbed('count',{presentation:'compact'}),/data-knott-presentation="compact"/);assert.doesNotMatch(generateEmbed('count'),/data-knott-presentation/);
+  assert.throws(()=>generateEmbed('count',{presentation:'headless'}),/Headless/);assert.throws(()=>validateWeave({...config,presentation:'invalid'}),/presentation/);
+  const invalid=embed('count');invalid.dataset.knottPresentation='invalid';const clear=await mountWeaves(invalid,{knott:store});assert.match(invalid.textContent,/presentation/);clear();
+});
+
+test('headless reads share a Thread without DOM or extra source reads, and draws never widen the pool',async()=>{
+  const {store}=await project(),observed=observe(store);let gets=0,schemas=0;
+  const client={...observed.knott,get(...args){gets++;return store.get(...args);},schema(...args){schemas++;return store.schema(...args);}};
+  const threads=createThreadRegistry({knott:client});const thread=threads.open('shelf','games');
+  let count,list,pick;const states=[];const base={knott:client,threads,onStatus:value=>states.push(value.status)};
+  const config={source:'games',fromThread:'shelf'};
+  const stopCount=await mountHeadlessWeave({...base,config:{...config,type:'counter'},onResult:v=>count=v});
+  const stopList=await mountHeadlessWeave({...base,config:{...config,type:'filter'},onResult:v=>list=v});
+  const stopPick=await mountHeadlessWeave({...base,config:{...config,type:'randomiser',resultCount:3},onResult:v=>pick=v});
+  assert.equal(count.result,6);assert.equal(list.result.length,6);assert.equal(pick.result,null);assert.equal(gets,1);assert.equal(schemas,1);
+  const drawn=await stopPick.draw();assert.equal(drawn.result.length,3);assert.equal(new Set(drawn.result.map(x=>x.id)).size,3);
+  thread.setFilters('title',[{field:'title',operator:'eq',value:'Azul'}]);await until(()=>count.result===1&&list.result.length===1&&pick.matchingCount===1);
+  assert.equal(pick.result,null);assert.equal(list.result[0].title,'Azul');assert.equal((await stopPick.draw()).result.length,1);
+  thread.setFilters('title',[{field:'title',operator:'eq',value:'not a game'}]);await until(()=>count.result===0&&pick.matchingCount===0);assert.deepEqual((await stopPick.draw()).result,[]);assert.equal(gets,1);assert.equal(schemas,1);assert.equal(store.changes().length,0);
+  assert.ok(states.includes('ready'));stopCount();stopList();stopPick();assert.equal(await stopPick.draw(),undefined);threads.dispose();assert.equal(observed.count(),0);
+});
+
+test('headless validation, failures and disposal are explicit; author owns error rendering',async()=>{
+  const {store}=await project();const statuses=[];let calls=0;
+  const broken={...store,get:async()=>{throw new Error('source unavailable');}};
+  const options={knott:broken,config:{type:'counter',source:'games'},onResult:()=>calls++,onStatus:status=>statuses.push(status)};
+  const stop=await mountHeadlessWeave(options);assert.deepEqual(statuses,[{status:'loading'},{status:'error',error:'source unavailable'}]);assert.equal(calls,0);stop();
+  await assert.rejects(mountHeadlessWeave({...options,config:{type:'form',source:'games'}}),/read|Randomiser/);
+  await assert.rejects(mountHeadlessWeave({...options,onStatus:undefined}),/callbacks/);
+  const watched=observe(store);let release;let waiting=false;const delayed={...watched.knott,get:async(...args)=>{if(waiting)await new Promise(r=>release=r);return store.get(...args);}};
+  const changes=[];const dispose=await mountHeadlessWeave({knott:delayed,config:{type:'randomiser',source:'games'},onStatus:()=>{},onResult:r=>changes.push(r)});waiting=true;const draw=dispose.draw();await until(()=>!!release);dispose();release();await draw;assert.equal(changes.length,1);assert.equal(watched.count(),0);
+});
+
+test('restyling a mounted Filter and connected picker preserves active conditions and eligibility',async()=>{
+  const {store}=await project(),page=root(),a=embed('players'),b=embed('pick');page.append(a,b);
+  const config=[{id:'players',source:'games',type:'filter-controls',thread:'shelf',presentation:'inline',controls:[{id:'players',label:'Players',kind:'range-contains',minField:'min_players',maxField:'max_players'}]},{id:'pick',source:'games',type:'randomiser',fromThread:'shelf'}];
+  await store.stageFile('fabric/weaves/saved.yaml',stringify(config));const stop=await mountWeaves(page,{knott:store});
+  await until(()=>a.querySelector('input')&&b.querySelector('button')?.disabled===false);const input=a.querySelector('input');input.value='1';await input.fire('input');await until(()=>b.textContent.includes('2 matching knots'));await b.querySelector('button').fire('click');const result=b.querySelector('.knott-weave-selection').textContent;assert.notEqual(result,'Ready to pick.');
+  config[0].presentation='compact';config[1].presentation='inline';await store.stageFile('fabric/weaves/saved.yaml',stringify(config));await until(()=>a.dataset.knottPresentationResolved==='compact'&&b.dataset.knottPresentationResolved==='inline');
+  assert.equal(a.querySelector('input'),input);assert.equal(input.value,'1');assert.match(a.textContent,/2 matching knots/);assert.match(b.textContent,/2 matching knots/);await b.querySelector('button').fire('click');assert.ok(['Wingspan','Cascadia'].includes(b.querySelector('.knott-weave-selection').textContent));stop();
 });

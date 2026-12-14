@@ -12,6 +12,15 @@ import { operators, validateConditions, select, conditionContextKeys } from '../
 export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+export const weavePresentations = Object.freeze(['block', 'inline', 'compact']);
+function resolvePresentation(value = 'block') {
+  if (!weavePresentations.includes(value)) throw new Error('Choose Block, Inline or Compact presentation. Headless Weaves use the developer API.');
+  return value;
+}
+function applyPresentation(root, mode) {
+  if (mode === 'block') delete root.dataset.knottPresentationResolved;
+  else root.dataset.knottPresentationResolved = mode;
+}
 const readTypes = new Set(['randomiser', 'filter', 'counter']);
 const validThread = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value) && !['constructor','prototype','__proto__'].includes(value);
 const connected = config => readTypes.has(config?.type) && config.fromThread !== undefined;
@@ -28,6 +37,7 @@ export function validateWeave(config, schema) {
   for (const key of ['name', 'display', 'buttonLabel']) {
     if (config[key] !== undefined && typeof config[key] !== 'string') throw new Error(`${key} must be text.`);
   }
+  resolvePresentation(config.presentation);
   if (config.selectedIds !== undefined && (!Array.isArray(config.selectedIds) || config.selectedIds.some(id => typeof id !== 'string' || !id))) throw new Error('Selected knots must be a list of IDs.');
   if (config.filters !== undefined && !Array.isArray(config.filters)) throw new Error('Conditions must be a list.');
   if (config.type === FILTER_WEAVE) return validateFilterControls(config, schema);
@@ -128,14 +138,35 @@ const inlineConfigs = new WeakMap();
 const siteBasePath = new URL('../../', import.meta.url).pathname;
 
 /** Mount a weave. Input forms require an explicit writer, or preview: true. */
-export async function mountWeave(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, basePath = siteBasePath, linkTarget, observe = true, threads}) {
+export async function mountWeave(root, options) {
+  return mount(root, options, false);
+}
+
+/** Headless read-only mount: no DOM, explicit status and result callbacks, same selection lifecycle. */
+export async function mountHeadlessWeave(options) {
+  if (!readTypes.has(options?.config?.type)) throw new Error('Headless presentation supports Randomiser, Counter and Filtered list.');
+  if (typeof options.onResult !== 'function' || typeof options.onStatus !== 'function') throw new Error('Headless Weaves require onResult and onStatus callbacks.');
+  validateWeave(options.config);
+  return mount({}, options, true);
+}
+
+async function mount(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, onStatus = () => {}, basePath = siteBasePath, linkTarget, observe = true, threads, presentation}, headless) {
   let alive = true, ticket = 0;
   const doc = root.ownerDocument || globalThis.document, make = (...args) => element(doc, ...args);
+  const mode = resolvePresentation(presentation === undefined ? config?.presentation : presentation);
   const owner = {}; renderOwners.set(root, owner);
-  root.hidden = false;
+  function clearOwned() {
+    if (renderOwners.get(root) !== owner) return;
+    renderOwners.delete(root);
+    if (!headless) { delete root.dataset.knottPresentationResolved; root.replaceChildren(); }
+  }
+  if (!headless) {
+    applyPresentation(root, mode);
+    root.hidden = false;
+  }
   if (config?.type === FILTER_WEAVE) {
     const dispose = mountFilterWeave(root, {knott, config, context, preview, threads, onResult, isCurrent: () => alive && renderOwners.get(root) === owner});
-    return () => { if(!alive)return;alive=false;dispose();if(renderOwners.get(root)===owner){renderOwners.delete(root);root.replaceChildren();} };
+    return () => { if(!alive)return;alive=false;dispose();clearOwned(); };
   }
   if (config?.type === 'form') {
     const dispose = await mountInputWeave(root, {knott, config, writer, context, preview, onResult, basePath,
@@ -143,21 +174,24 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
     return () => {
       if (!alive) return;
       alive = false; dispose();
-      if (renderOwners.get(root) === owner) { renderOwners.delete(root); root.replaceChildren(); }
+      clearOwned();
     };
   }
-  const title = make('h3', config?.name || 'Untitled weave', 'knott-weave-title');
-  const output = make('div', undefined, 'knott-weave-output');
-  output.setAttribute('aria-live', 'polite');
-  const status = make('p', 'Loading…', 'knott-weave-status');
-  const action = make('button', undefined, 'knott-weave-action');
-  const actionIcon = make('span', undefined, 'icon');
-  actionIcon.dataset.icon = 'shuffle'; actionIcon.setAttribute('aria-hidden', 'true');
-  action.append(actionIcon, make('span', config?.buttonLabel || 'Pick a knot'));
-  action.type = 'button';
-  action.disabled = true;
-  root.replaceChildren(title, output, status);
-  if (config?.type === 'randomiser') root.append(action);
+  let output, status, action;
+  if (!headless) {
+    const title = make('h3', config?.name || 'Untitled weave', 'knott-weave-title');
+    output = make('div', undefined, 'knott-weave-output');
+    output.setAttribute('aria-live', 'polite');
+    status = make('p', 'Loading…', 'knott-weave-status');
+    action = make('button', undefined, 'knott-weave-action');
+    const actionIcon = make('span', undefined, 'icon');
+    actionIcon.dataset.icon = 'shuffle'; actionIcon.setAttribute('aria-hidden', 'true');
+    action.append(actionIcon, make('span', config?.buttonLabel || 'Pick a knot'));
+    action.type = 'button';
+    action.disabled = true;
+    root.replaceChildren(title, output, status);
+    if (config?.type === 'randomiser') root.append(action);
+  }
 
   function labelFor(record, manifest, display) {
     const value = own(record, display), label = textValue(empty(value) ? record.id : value);
@@ -173,9 +207,15 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
 
   let registry, thread, stopThread, ownsRegistry = false;
   let manifestPromise, pendingRender;
+  // Observer errors must not prevent the owner from receiving its disposer.
+  function reportStatus(value) {
+    try { onStatus(value); } catch (error) { console.error('Headless Weave status callback failed:', error); }
+  }
   async function render(pick = false) {
+    if (!alive || renderOwners.get(root) !== owner) return;
     const current = ++ticket;
-    action.disabled = true;
+    if (action) action.disabled = true;
+    if (headless) reportStatus({status: 'loading'});
     try {
       validateWeave(config);
       let knots, manifest, schema;
@@ -190,67 +230,77 @@ export async function mountWeave(root, {knott, config, writer, context = {}, pre
         if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
         const snapshot = thread.snapshot();
         if (snapshot.status === 'loading') {
-          output.replaceChildren(); status.textContent = 'Loading Thread…'; return;
+          if (!headless) { output.replaceChildren(); status.textContent = 'Loading Thread…'; }
+          return;
         }
         if (snapshot.status === 'error') throw new Error(snapshot.error);
         knots = snapshot.records; schema = thread.sourceSnapshot().schema;
-        manifest = await (manifestPromise ||= knott.config().catch(error=>{manifestPromise=undefined;throw error;}));
-      } else [knots, manifest, schema] = await Promise.all([knott.get(config.source), knott.config(), knott.schema(config.source)]);
+        if (!headless) manifest = await (manifestPromise ||= knott.config().catch(error=>{manifestPromise=undefined;throw error;}));
+      } else [knots, manifest, schema] = await Promise.all([knott.get(config.source), headless ? undefined : knott.config(), knott.schema(config.source)]);
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
       validateWeave(config, schema);
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
-      output.replaceChildren();
+      if (!headless) output.replaceChildren();
       let result;
       if (config.type === 'randomiser' && !pick) {
         const matches=select(knots,config,{context,schema});
         result={inputCount:knots.length,matchingCount:matches.length,matches,result:null};
       } else result=runWeave(config,knots,{context,schema});
       const {matches}=result;
-      status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
-      if (config.type === 'randomiser') {
-        const selection = make('p', undefined, 'knott-weave-selection');
-        if (Array.isArray(result.result) && result.result.length) {
-          const list = make('ol', undefined, 'knott-weave-list');
-          for (const knot of result.result) {const item = make('li');item.append(labelFor(knot, manifest, display));list.append(item);}
-          output.append(list);
-        } else {
-          if (result.result && !Array.isArray(result.result)) selection.append(labelFor(result.result, manifest, display));
-          else selection.textContent = matches.length ? 'Ready to pick.' : 'No matching knots.';
-          output.append(selection);
+      if (!headless) {
+        status.textContent = `${matches.length} matching ${matches.length === 1 ? 'knot' : 'knots'} of ${knots.length}`;
+        if (config.type === 'randomiser') {
+          const selection = make('p', undefined, 'knott-weave-selection');
+          if (Array.isArray(result.result) && result.result.length) {
+            const list = make('ol', undefined, 'knott-weave-list');
+            for (const knot of result.result) {const item = make('li');item.append(labelFor(knot, manifest, display));list.append(item);}
+            output.append(list);
+          } else {
+            if (result.result && !Array.isArray(result.result)) selection.append(labelFor(result.result, manifest, display));
+            else selection.textContent = matches.length ? 'Ready to pick.' : 'No matching knots.';
+            output.append(selection);
+          }
+        } else if (config.type === 'counter') {
+          output.append(make('p', String(result.result), 'knott-weave-count'));
+        } else if (config.type === 'filter') {
+          if (!matches.length) output.append(make('p', 'No matching knots.'));
+          else {
+            const list = make('ul', undefined, 'knott-weave-list');
+            for (const knot of matches) { const item = make('li'); item.append(labelFor(knot, manifest, display)); list.append(item); }
+            output.append(list);
+          }
         }
-      } else if (config.type === 'counter') {
-        output.append(make('p', String(result.result), 'knott-weave-count'));
-      } else if (config.type === 'filter') {
-        if (!matches.length) output.append(make('p', 'No matching knots.'));
-        else {
-          const list = make('ul', undefined, 'knott-weave-list');
-          for (const knot of matches) { const item = make('li'); item.append(labelFor(knot, manifest, display)); list.append(item); }
-          output.append(list);
-        }
+        root.hidden = !preview && config.type === 'filter' && config.hideEmpty === true && !matches.length;
+        action.disabled = !matches.length;
       }
-      root.hidden = !preview && config.type === 'filter' && config.hideEmpty === true && !matches.length;
-      action.disabled = !matches.length;
       onResult(result);
+      if (headless && alive && current === ticket) reportStatus({status: 'ready'});
+      return result;
     } catch (error) {
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
-      root.hidden = false;
-      output.replaceChildren(make('p', 'Unable to load this weave.'));
-      status.textContent = error.message;
-      action.disabled = true;
+      if (headless) reportStatus({status: 'error', error: error?.message || String(error)});
+      else {
+        root.hidden = false;
+        output.replaceChildren(make('p', 'Unable to load this weave.'));
+        status.textContent = error.message;
+        action.disabled = true;
+      }
     }
   }
   const pick = () => render(true);
-  action.addEventListener('click', pick);
+  action?.addEventListener('click', pick);
   const unsubscribe = connected(config)
     ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*') {manifestPromise=undefined;render(false);} })
     : observe ? knott.subscribe?.('*', () => render(false)) : null;
   await render(false);
   if (thread) { await thread.ready().catch(()=>{}); if(pendingRender)await pendingRender; }
-  return () => {
+  const dispose = () => {
     if (!alive) return;
-    alive = false; ticket++; unsubscribe?.(); stopThread?.(); if (ownsRegistry) registry?.dispose(); action.removeEventListener?.('click', pick);
-    if (renderOwners.get(root) === owner) { renderOwners.delete(root); root.replaceChildren(); }
+    alive = false; ticket++; unsubscribe?.(); stopThread?.(); if (ownsRegistry) registry?.dispose(); action?.removeEventListener?.('click', pick);
+    clearOwned();
   };
+  if (headless && config.type === 'randomiser') dispose.draw = pick;
+  return dispose;
 }
 
 /** Saved-ID embeds follow their YAML; older inline configuration remains supported. */
@@ -289,10 +339,14 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         if (!state.alive || ticket !== state.ticket) return;
         if (!config) throw new Error(id ? `Weave not found: ${id}. Check its saved ID in Loom.` : 'This weave is missing its configuration.');
         if (root.dataset.knottThread !== undefined && (readTypes.has(config.type) || config.type === FILTER_WEAVE)) config = {...config, [config.type===FILTER_WEAVE?'thread':'fromThread']: root.dataset.knottThread};
+        if (root.dataset.knottPresentation !== undefined) config = {...config, presentation: resolvePresentation(root.dataset.knottPresentation)};
         // Data changes must not erase a person's partially completed form. A changed
         // saved configuration still takes effect, while Reload entry refreshes data.
-        const formConfig = (['form', FILTER_WEAVE].includes(config.type) || connected(config)) ? JSON.stringify([config, values]) : null;
-        if (formConfig && state.formConfig === formConfig && state.dispose) return;
+        const {presentation, ...behaviour} = config;
+        const mode = resolvePresentation(presentation);
+        const formConfig = (['form', FILTER_WEAVE].includes(config.type) || connected(config)) ? JSON.stringify([behaviour, values]) : null;
+        // Styling alone must not discard unfinished Input or live Filter values.
+        if (formConfig && state.formConfig === formConfig && state.dispose) { applyPresentation(root, mode); return; }
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
         const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id, threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
@@ -300,7 +354,7 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         state.dispose = dispose;
       } catch (error) {
         if (!state.alive || ticket !== state.ticket) return;
-        state.dispose?.(); state.dispose = null; state.formConfig = null; renderOwners.delete(root);
+        state.dispose?.(); state.dispose = null; state.formConfig = null; renderOwners.delete(root); delete root.dataset.knottPresentationResolved;
         const message = element(doc, 'p', error.message, 'knott-weave-status');
         message.setAttribute('role', 'status'); root.hidden = false; root.replaceChildren(message);
       }
@@ -309,7 +363,7 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
     disposers.push(() => {
       if (!state.alive) return;
       state.alive = false; state.ticket++; unsubscribe?.(); state.dispose?.();
-      if (mountedRoots.get(root) === state) { mountedRoots.delete(root); delete root.dataset.knottMounted; renderOwners.delete(root); root.replaceChildren(); }
+      if (mountedRoots.get(root) === state) { mountedRoots.delete(root); delete root.dataset.knottMounted; delete root.dataset.knottPresentationResolved; renderOwners.delete(root); root.replaceChildren(); }
     });
     await refresh();
   }
@@ -335,10 +389,11 @@ function contextAttribute(context) {
   return Object.keys(values).length ? ` data-knott-context="${attribute(JSON.stringify(values))}"` : '';
 }
 
-export function generateEmbed(id, {basePath = './', context} = {}) {
+export function generateEmbed(id, {basePath = './', context, presentation} = {}) {
   if (typeof id !== 'string' || !weaveId.test(id)) throw new Error('Save the weave with a valid ID before copying its embed.');
   const prefix = embedPrefix(basePath);
-  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"${contextAttribute(context)}></section>\n<script type="module" src="${attribute(`${prefix}fabric/weaves/embed.js`)}"></script>`;
+  const mode = presentation === undefined ? '' : ` data-knott-presentation="${resolvePresentation(presentation)}"`;
+  return `<link rel="stylesheet" href="${attribute(`${prefix}fabric/weaves/style.css`)}">\n<section class="knott-weave" data-knott-weave="${id}"${mode}${contextAttribute(context)}></section>\n<script type="module" src="${attribute(`${prefix}fabric/weaves/embed.js`)}"></script>`;
 }
 
 /** Standalone snapshot configuration for existing hand-written integrations. */

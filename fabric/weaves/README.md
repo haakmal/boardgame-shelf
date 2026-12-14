@@ -111,3 +111,7 @@ Optional styling uses the outer `.knott-weave`, shared `.knott-weave-form`, `.kn
 `generateSnippet(config, {basePath:'./'})` keeps the original copied-configuration format. Its `data-knott-config` JSON is a snapshot: later saved configuration edits do not update it. Named and inline sections may share a page. That legacy generator's inline imports resolve from the served page; use the external `generateEmbed()` loader for generated templates instead.
 
 Saved-ID snippets copied before 03C.2 also contained inline imports. Working snippets on ordinary pages can remain. Replace the complete old block with newly generated code when using a template that publishes at a different URL depth.
+
+## Presentation (04.12.3)
+
+Optional `presentation: inline` or `presentation: compact` changes layout only; Block remains the default. `data-knott-presentation` overrides a saved mode per placement. `mountHeadlessWeave` shares the read lifecycle without DOM output and supports explicit status/result callbacks, disposal and Randomiser `draw()`. See [Weave presentation](../../docs/weave-presentation.md) for the complete API and examples.

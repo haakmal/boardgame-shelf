@@ -35,3 +35,5 @@ Threads are runtime views, not relations, collections, persistent filters or wri
 Retain Form, Button, Number, Text area and Toggle as Input controls. The distinct Filter type must not reinterpret existing Filtered list configurations. Inline, block, compact and headless describe Weave presentation (planned), not new kinds of stored objects. Widget can be used as an ordinary descriptive word, not a second object or manager. Keep familiar actions such as Search, Filter, Sort, Save, Publish, Commit, Preview and Reset in plain language.
 
 See [design charter](principles.md), [Threads](threads.md) and [capability baseline](capability-baseline.md).
+
+**Weave presentation** — Block, Inline or Compact describes the visual arrangement of the same Weave. Headless describes an explicit developer-owned read integration, not another data entity or saved mode. Retain Weave rather than Widget as the canonical term. See [Weave presentation](weave-presentation.md).

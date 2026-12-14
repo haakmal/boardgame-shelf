@@ -100,3 +100,9 @@ test('unknown guide parameters never fetch arbitrary files and load failures ret
   assert.equal(failed.nodes['guide-source'].hidden, false);
   assert.equal(failed.nodes['guide-source'].href, `${base}getting-started.md`);
 });
+
+test('Weave presentation guide and release notes are discoverable through the fixed guide map',()=>{
+  assert.equal(guideFor('weave-presentation').path,'weave-presentation.md');
+  assert.equal(guideFor('knott-04-12-3').path,'../knott/updates/04.12.3.md');
+  assert.equal(resolveGuideLink('weave-presentation.md','loom',base),`${base}?guide=weave-presentation`);
+});

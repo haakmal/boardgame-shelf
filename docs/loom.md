@@ -176,3 +176,7 @@ Input still saves a browser draft first. A connected editor can opt into direct 
 ## Connected Weaves (04.12.2)
 
 Randomisers, Counters and Filtered lists have an optional **Thread** field; leave it blank for the established independent behaviour. Use the same source String and name as a Filter. Randomisers have **Results per draw**, defaulting to one. Individual Loom previews apply local conditions to the full String; placed Weaves share the page’s Thread. See [Connected Weaves and Fabric](connected-weaves.md). Input remains independent.
+
+## Weave presentation (04.12.3)
+
+Choose Block (default), Inline or Compact in Presentation. Save and publish to update placed embeds; HTML can override a single placement. See [Weave presentation](weave-presentation.md) for CSS hooks and the headless developer API. Existing behaviour and Input feedback are unchanged.

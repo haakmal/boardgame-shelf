@@ -623,3 +623,18 @@ test('new Filter configurations coexist with the existing picker, Played and cat
   await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');await button(hooks.played,'Played').fire('click');await until(()=>hooks['selected-meta'].textContent.includes('3 plays'));assert.equal((await client.get('plays')).length,4);
   dispose();assert.equal(subscriptions(),0);
 });
+
+test('a saved multi-result connected Randomiser still supplies one game to the legacy theme picker',async t=>{
+  const updated=structuredClone(weaves);updated[0].resultCount=3;updated[0].fromThread='shelf';
+  const {hooks,client}=await mount(t,{prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify(updated))});
+  assert.equal(hooks.pick.disabled,false);await hooks.pick.fire('click');await until(()=>hooks['selected-title'].textContent==='Azul');assert.equal(client.changes().length,0);
+});
+
+test('a compact extra Weave uses the new presentation while the legacy picker and Played remain available',async t=>{
+  const updated=structuredClone(weaves);updated[2].presentation='compact';
+  const {hooks,client,subscriptions,dispose}=await mount(t,{extraWeave:'test-total',prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify(updated))});
+  const section=hooks['extra-weaves'].querySelector('[data-knott-weave]');assert.equal(section.dataset.knottPresentationResolved,'compact');assert.equal(section.querySelector('.knott-weave-count').textContent,'3');
+  const before=shelfNames(hooks);await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');
+  await button(hooks.played,'Played').fire('click');await until(()=>section.querySelector('.knott-weave-count')?.textContent==='4');assert.equal((await client.get('plays')).length,4);assert.deepEqual(shelfNames(hooks),before);
+  dispose();assert.equal(subscriptions(),0);
+});

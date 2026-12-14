@@ -17,6 +17,8 @@ export const GUIDES = Object.freeze([
   ['terminology', 'Terminology', 'terminology.md'],
   ['threads', 'Threads', 'threads.md'],
   ['filter-weaves', 'Filter Weaves', 'filter-weaves.md'],
+  ['weave-presentation', 'Weave presentation', 'weave-presentation.md'],
+  ['knott-04-12-3', 'Knott 04.12.3 changes', '../knott/updates/04.12.3.md'],
   ['connected-weaves', 'Connected Weaves and Fabric', 'connected-weaves.md'],
   ['knott-04-12-2', 'Knott 04.12.2 changes', '../knott/updates/04.12.2.md'],
   ['knott-04-12-1', 'Knott 04.12.1 changes', '../knott/updates/04.12.1.md'],

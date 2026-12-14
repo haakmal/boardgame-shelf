@@ -78,6 +78,6 @@ All Threads using a source within a registry share one read of its records and s
 
 ## Integration boundaries
 
-04.12.1 adds contributing Filter Weaves. 04.12.2 adds opt-in consuming Randomisers, Counters, Filtered lists (`fromThread`) and standard Fabric views (`data-knott-thread`). Input remains independent. The standard loader shares one published-only registry. See [Connected Weaves and Fabric](connected-weaves.md) for full placement and API examples. 04.12.3 will establish presentation conventions. Boardgame Shelf adopts Threads in 01.10, then player-count logging in 01.10.1. No cross-String or chained Threads.
+04.12.1 adds contributing Filter Weaves. 04.12.2 adds opt-in consuming Randomisers, Counters, Filtered lists (`fromThread`) and standard Fabric views (`data-knott-thread`). Input remains independent. The standard loader shares one published-only registry. See [Connected Weaves and Fabric](connected-weaves.md) for full placement and API examples. 04.12.3 establishes [presentation conventions](weave-presentation.md), including headless consuming Weaves. Boardgame Shelf adopts Threads in 01.10, then player-count logging in 01.10.1. No cross-String or chained Threads.
 
 See [terminology](terminology.md), [design charter](principles.md), [capability baseline](capability-baseline.md) and [Data API](api.md).
