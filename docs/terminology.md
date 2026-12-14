@@ -37,3 +37,5 @@ Retain Form, Button, Number, Text area and Toggle as Input controls. The distinc
 See [design charter](principles.md), [Threads](threads.md) and [capability baseline](capability-baseline.md).
 
 **Weave presentation** — Block, Inline or Compact describes the visual arrangement of the same Weave. Headless describes an explicit developer-owned read integration, not another data entity or saved mode. Retain Weave rather than Widget as the canonical term. See [Weave presentation](weave-presentation.md).
+
+A **Theme contract** is optional declarative metadata for a theme. A **Field role** maps a presentation purpose to an existing Field; it neither creates nor renames a Field. A **Thread declaration** advertises a name and source, not a persistent runtime Thread. See [Theme contracts](theme-contracts.md).

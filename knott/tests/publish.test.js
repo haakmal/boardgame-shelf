@@ -482,3 +482,11 @@ test('connected Fabric markup retains the static fallback inside its live collec
   await publish({root,baseURL:'https://example.test/renamed/'});const output=await read(root,'dist/games/index.html');
   assert.match(output,/data-knott-thread="shelf"/);assert.match(output,/<div id="knots"><ul class="knot-list">/);assert.match(output,/href="\/renamed\/games\/azul\/"/);assert.match(output,/src="\/renamed\/fabric\/weaves\/embed.js"/);assert.equal(await read(root,src),html);
 });
+
+test('publisher validates active theme contracts and explicit mappings without altering the last good build',async t=>{
+ const {root,config}=await fixture(t);const contract={format:1,name:'Index',roles:[{key:'players',label:'Players',source:'games',types:['number']}]};
+ await write(root,'fabric/themes/index/theme.yaml',contract);config.fabric.themeSettings={index:{roles:{players:'players'}}};await write(root,'knott.yaml',config);
+ await publish({root,baseURL:'https://example.test/project/'});const before=await read(root,'dist/index.html');assert.match(await read(root,'dist/fabric/themes/index/theme.yaml'),/format: 1/);
+ config.fabric.themeSettings.index.roles.players='title';await write(root,'knott.yaml',config);await assert.rejects(publish({root,baseURL:'https://example.test/project/'}),/compatible Field/);assert.equal(await read(root,'dist/index.html'),before);
+ delete config.fabric.themeSettings;await write(root,'knott.yaml',config);await write(root,'fabric/themes/index/theme.yaml',{format:2,name:'Invalid'});await assert.rejects(publish({root,baseURL:'https://example.test/project/'}),/unsupported format/);assert.equal(await read(root,'dist/index.html'),before);
+});

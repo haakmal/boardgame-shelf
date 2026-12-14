@@ -6,6 +6,7 @@ import { relocatePath, relocateManifest, sameData } from './layout.js';
 import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { fieldDefaults } from './field-values.js';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=04.13';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 
@@ -288,7 +289,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (found) throw new Error(`This knot is referenced by ${other} (${found.id}). Remove or change that reference first.`);
     }
   }
-  async function validateConfiguration(previous, next, getRecords = get) {
+  async function validateConfiguration(previous, next, getRecords = get, getSchema = schema) {
     assertConfigurationLayout(previous, next);
     if (next.project !== undefined && (!isObject(next.project) || (next.project.name !== undefined && typeof next.project.name !== 'string'))) throw new Error('Project settings must be a mapping with a text name.');
     if (next.publishing !== undefined) assertPublishing(next.publishing);
@@ -297,7 +298,13 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (next.fabric.theme !== undefined && !validKey(next.fabric.theme)) throw new Error('Use a simple theme folder name.');
       if (next.fabric.themes !== undefined) assertThemeList(next.fabric.themes);
       if (next.fabric.string !== undefined && !Object.hasOwn(next.strings, next.fabric.string)) throw new Error('Choose an existing home string.');
-      if ((next.fabric.theme || 'index') !== (previous.fabric?.theme || 'index')) await checkTheme({readFile}, next.fabric.theme || 'index');
+      const activeTheme = next.fabric.theme || 'index';
+      assertThemeSettingsShape(next.fabric.themeSettings);
+      const themeChanged = activeTheme !== (previous.fabric?.theme || 'index');
+      if (themeChanged) { await checkTheme({readFile}, activeTheme); await loadThemeContract({readFile}, activeTheme, {fresh:true}); }
+      for (const id of Object.keys(next.fabric.themeSettings || {})) {
+        if ((themeChanged && id===activeTheme) || !sameData(next.fabric.themeSettings[id],previous.fabric?.themeSettings?.[id])) await validateThemeOverrides({readFile,schema:getSchema},next,id,{fresh:true});
+      }
     }
     for (const [name, def] of Object.entries(next.strings)) {
       if (!validKey(name) || !isObject(def)) throw new Error('Invalid String definition.');
@@ -472,11 +479,17 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   }
   async function setFabric(patch) {
     return locked(async () => {
-      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes'].includes(key))) throw new Error('Unknown fabric setting.');
+      if (!isObject(patch) || Object.keys(patch).some(key => !['theme', 'string', 'themes', 'themeSettings'].includes(key))) throw new Error('Unknown fabric setting.');
       const manifest = await config(), next = { ...manifest.fabric, ...copy(patch) };
+      if (Object.hasOwn(patch,'themeSettings')) {
+        const merged=mergeThemeSettings(manifest.fabric?.themeSettings,patch.themeSettings);
+        if(Object.keys(merged).length)next.themeSettings=merged;else delete next.themeSettings;
+        for(const id of Object.keys(patch.themeSettings))await validateThemeOverrides({readFile,schema},{...manifest,fabric:next},id,{fresh:true});
+      }
       if (next.theme !== undefined && !validKey(next.theme)) throw new Error('Use a simple theme folder name.');
       if (next.themes !== undefined) assertThemeList(next.themes);
       if (next.string !== undefined && !Object.hasOwn(manifest.strings, next.string)) throw new Error('Choose an existing home string.');
+      if (next.theme!==manifest.fabric?.theme && next.themeSettings?.[next.theme] && !Object.hasOwn(patch.themeSettings||{},next.theme)) await validateThemeOverrides({readFile,schema},{...manifest,fabric:next},next.theme,{fresh:true});
       manifest.fabric = next;
       await stageMany([{ path: 'knott.yaml', source: stringify(manifest) }], '*'); return copy(next);
     });
@@ -568,7 +581,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       await assertRelationSchemas([...schemas.keys()],name=>schemas.get(name));
       await Promise.all([...records].map(([name, data]) => assertRecords(data, schemas.get(name), other => records.get(other))));
       await assertPageRoutes(manifest, null, null, name => records.get(name));
-      if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name));
+      if (resolved.has('knott.yaml')) await validateConfiguration(await config(), manifest, name => records.get(name), name => schemas.get(name));
       if (manifest.weaves !== undefined && typeof manifest.weaves !== 'string') throw new Error('The weaves setting must be a repository path.');
       const weavePath = manifest.weaves || 'fabric/weaves/saved.yaml', weaves = await candidate(weavePath, true);
       if (weaves !== null && !Array.isArray(weaves)) throw new Error('Saved weaves must be a list.');

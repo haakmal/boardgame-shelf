@@ -2,10 +2,10 @@
 import {filterKinds, filterFields, initialFilterControl} from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import {el, button, helpHint} from './dom.js';
 
-export function renderFilterEditor(section, {config, schema, field, option, textControl, changed}) {
+export function renderFilterEditor(section, {config, schema, field, option, textControl, changed, threadControl}) {
   section.replaceChildren();
-  const thread=textControl('thread',config.thread||'',value=>{config.thread=value;});thread.placeholder='e.g. shelf';
-  section.append(field('Thread',thread,'Choose a name for this page-local view. Filters using the same Thread and String can share their conditions. No data is saved when someone filters.'));
+  if(threadControl)section.append(threadControl());
+  else {const thread=textControl('thread',config.thread||'',value=>{config.thread=value;});thread.placeholder='e.g. shelf';section.append(field('Thread',thread,'Choose a page-local Thread name.'));}
   const head=el('div',null,'field-head loom-section-head');head.append(el('h3','Controls'),helpHint('Each control adds a restriction to the Thread. Multiple controls match together. Multiple values within one selection match any selected value. Clear removes visitor restrictions, not saved conditions.','Help: Filter controls'));section.append(head);
   const rows=el('div',null,'loom-rules');section.append(rows);
   const available=Object.keys(filterKinds).filter(kind=>filterFields(schema,kind).length >= (kind==='range-contains'?2:1));

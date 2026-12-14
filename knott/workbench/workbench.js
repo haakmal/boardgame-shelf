@@ -1,8 +1,8 @@
-import {directPublishingPreference} from '../core/site-publisher.js?v=04.11';
+import {directPublishingPreference} from '../core/site-publisher.js?v=04.13';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.11';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.13';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.11';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.13';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
@@ -14,7 +14,7 @@ import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.13';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.10.1';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
@@ -171,7 +171,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.12.3').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.13').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -812,7 +812,7 @@ function appearance() {
   save.id = 'appearance-save'; save.disabled = true;
   current.save = saveAppearance;
   website = mountSiteAppearance({
-    host: $('project-detail'), knott, fabric: manifest.fabric, projectRoot,
+    host: $('project-detail'), knott, fabric: manifest.fabric, manifest, projectRoot,
     isCurrent: () => projectEditor === current,
     onChange: ({dirty, checking}) => {
       if (projectEditor !== current) return;

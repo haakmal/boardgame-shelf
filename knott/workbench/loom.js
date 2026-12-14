@@ -1,5 +1,7 @@
+import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.13';
+import {threadChoice} from './thread-choice.js?v=04.13';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
-import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.12.1';
+import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';
 import { referenceChoices } from '../core/references.js';
 import { toggle } from './forms.js';
 import { conditionContextKeys } from '../core/conditions.js';
@@ -8,7 +10,7 @@ import { assertField } from '../core/validation.js?v=04.7';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.13';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 const copy = value => structuredClone(value);
@@ -53,6 +55,7 @@ function makeId(name, saved) {
 export async function mountLoom({ host, knott, notify = () => {}, onDirty = () => {}, active = true, isVisible = () => true }) {
   let alive = true, busy = false, refreshing = false, sourceLoading = false, pendingRefresh = false;
   let manifest = { strings: {} }, saved = [], current = null, selected = '', clean = '', baselineRecord = null;
+  let themeContext=null, threadDiscoveryError='', knownThreads=[];
   let schema = { fields: [] }, references = new Map(), filePath = '', sourceError = '', loadError = '';
   let previewTicket = 0, sourceTicket = 0, previewDispose, previewFingerprint = '', embedPath = './';
   let previewContext = {}, contextFingerprint = '';
@@ -707,12 +710,10 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if (current.type === FILTER_WEAVE) {
       const filterSection = el('section', null, 'loom-conditions');
       configPane.append(filterSection);
-      renderFilterEditor(filterSection, {config: current, schema, field, option, textControl, changed});
+      renderFilterEditor(filterSection, {config: current, schema, field, option, textControl, changed, threadControl:()=>threadChoice({config:current,key:'thread',choices:knownThreads,field,option,textControl,changed,discoveryError:threadDiscoveryError})});
     }
     const threadSlot = el('div');
-    const threadName = textControl('fromThread', current.fromThread || '', value => { if(value.trim())current.fromThread=value.trim();else delete current.fromThread; });
-    threadName.placeholder='Independent';
-    threadSlot.append(field('Thread',threadName,'Optional. Use the same Thread name and String as a Filter Weave on your page. This preview uses the full String with this weave’s own conditions.'));
+    threadSlot.append(threadChoice({config:current,key:'fromThread',choices:knownThreads,field,option,textControl,changed,discoveryError:threadDiscoveryError}));
     if(current.type!==FILTER_WEAVE)configPane.append(threadSlot);
     const buttonSlot = el('div');
     function renderButtonText() {
@@ -913,6 +914,15 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const latest = await loadWeaves(knott);
       if (!alive) return;
       if(event && !visible()){defer(event);return;}
+      const oldThreads=serialise([knownThreads,threadDiscoveryError]);
+      if (!event || event.string==='*' || serialise(manifest.fabric)!==serialise(nextManifest.fabric)) {
+        try {themeContext=await loadThemeContext(knott,nextManifest);threadDiscoveryError='';}
+        catch(error){themeContext=null;threadDiscoveryError=error.message;}
+      }
+      if(!alive)return;
+      if(event&&!visible()){defer(event);return;}
+      knownThreads=discoverThreads(nextManifest,latest,themeContext);
+      const threadsChanged=serialise([knownThreads,threadDiscoveryError])!==oldThreads;
       manifest = nextManifest; saved = latest; loadError = '';
       if (!current) {
         filePath = manifest.weaves || 'fabric/weaves/saved.yaml';
@@ -924,14 +934,14 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
         else {
           const before = serialise(schema), previousReferences = serialise([...references]), previousSource = sourceError;
           await readSchema();
-          if (stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references]) || previousSource !== sourceError) renderConfig();
+          if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references]) || previousSource !== sourceError) renderConfig();
           await readRecords({reload: true});
           updateOptions(); await updatePreview();
         }
       } else {
         const before = serialise(schema), previousReferences = serialise([...references]);
         await readSchema();
-        if (stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references])) renderConfig();
+        if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references])) renderConfig();
         await readRecords({reload: true});
         updateOptions(); await updatePreview();
       }

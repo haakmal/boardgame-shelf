@@ -180,3 +180,7 @@ Randomisers, Counters and Filtered lists have an optional **Thread** field; leav
 ## Weave presentation (04.12.3)
 
 Choose Block (default), Inline or Compact in Presentation. Save and publish to update placed embeds; HTML can override a single placement. See [Weave presentation](weave-presentation.md) for CSS hooks and the headless developer API. Existing behaviour and Input feedback are unchanged.
+
+## Discover Threads
+
+The Thread chooser shows compatible declared Threads from the active theme and saved Weaves. Custom names remain possible; declarations do not establish a persistent Thread or guarantee a live page placement. See [Theme contracts](theme-contracts.md).

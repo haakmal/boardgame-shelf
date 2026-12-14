@@ -1003,3 +1003,14 @@ await test('Loom presentation previews and saves independently of behaviour, Blo
   await view.edit('weave','game-count','change');assert.equal(view.input('presentation').value,'block');await view.edit('weave','game-picker','change');assert.equal(view.input('presentation').value,'inline');
   await view.edit('presentation','block','change');await view.click('Save');assert.equal(Object.hasOwn((await view.saved())[0],'presentation'),false);assert.deepEqual((await view.saved())[0],initial[0]);view.controller.destroy();
 });
+
+await test('Loom discovers theme and saved Threads by source and retains manual naming',async()=>{
+ const view=await setup({items:[...initial,{id:'other',name:'Sessions',type:'counter',source:'plays',fromThread:'sessions'}]});
+ const contract={format:1,name:'Reference shelf',threads:[{id:'shelf',label:'Catalogue',source:'games'}]};
+ view.files.set('fabric/themes/index/theme.yaml',stringify(contract));
+ // Reopen with a fresh client to avoid a previously cached missing contract.
+ view.controller.destroy();await view.knott.readFile('fabric/themes/index/theme.yaml',{fresh:true});view.controller=await mountLoom({host:view.host,knott:view.knott});
+ const choices=view.input('fromThread-choice');assert.ok(choices);assert.ok(choices.children.some(o=>o.value==='shelf'&&o.textContent.includes('Reference shelf')));assert.ok(!choices.children.some(o=>o.value==='sessions'));
+ await view.edit('fromThread-choice','shelf','change');assert.equal(view.input('fromThread').value,'shelf');assert.match(view.host.textContent,/Reference shelf \(theme\)/);assert.equal(view.controller.isDirty(),true);
+ await view.edit('fromThread-choice',':custom','change');await view.edit('fromThread','tonight');assert.equal(view.input('fromThread').value,'tonight');await view.byId('loom-save').fire('click');await settle();assert.equal((await view.saved()).find(w=>w.id==='game-picker').fromThread,'tonight');view.controller.destroy();
+});

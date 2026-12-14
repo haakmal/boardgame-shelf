@@ -81,3 +81,7 @@ All Threads using a source within a registry share one read of its records and s
 04.12.1 adds contributing Filter Weaves. 04.12.2 adds opt-in consuming Randomisers, Counters, Filtered lists (`fromThread`) and standard Fabric views (`data-knott-thread`). Input remains independent. The standard loader shares one published-only registry. See [Connected Weaves and Fabric](connected-weaves.md) for full placement and API examples. 04.12.3 establishes [presentation conventions](weave-presentation.md), including headless consuming Weaves. Boardgame Shelf adopts Threads in 01.10, then player-count logging in 01.10.1. No cross-String or chained Threads.
 
 See [terminology](terminology.md), [design charter](principles.md), [capability baseline](capability-baseline.md) and [Data API](api.md).
+
+## Discoverable declarations
+
+From 04.13 Loom discovers Thread names and sources from optional theme contracts and saved Weaves. This is authoring metadata only; runtime Threads remain page-local, isolated and non-persistent. See [Theme contracts](theme-contracts.md).

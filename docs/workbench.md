@@ -176,3 +176,7 @@ Set a field's type to Markdown (not Textarea) to enable the formatting toolbar i
 On mobile, Loom keeps the Weave selector and New weave action on the first row, with Save, Discard, Delete and Help as labelled icon controls on the second row. The configuration and preview scroll separately beneath the fixed toolbar. The String Actions control uses the Lucide line-squiggle and sits next to the Knots/Fields switch. Its label is visible on desktop and hidden at compact widths. The project menu uses a hamburger. The inspector header orders its controls as menu, width, close (left to right); its width button is hidden on mobile.
 
 Toolbar controls are borderless at rest, with neutral hover and selected feedback. Primary creation and save actions use a solid treatment where labelled; standalone secondary controls and inputs can retain their borders. Destructive actions, including close, discard, remove, delete, disconnect and sign out, use a red hover/focus treatment in either appearance. Existing confirmation and unsaved-change guards remain unchanged.
+
+## Theme settings and Field roles
+
+Appearance → Website shows optional schema-driven configuration from the selected theme contract. Save stages explicit overrides in the project manifest, not in the legacy JavaScript settings file. See [Theme contracts](theme-contracts.md).

@@ -61,3 +61,7 @@ Opt-in read consumers use `fromThread` to avoid activating previously dormant Fi
 ## 04.12.3 — Weave presentation
 
 Presentation is optional and independent of behaviour. Block is the unchanged default, Inline and Compact are CSS-based modes, and headless is a read-only developer integration with explicit result/status callbacks and draw. No new Widget object, hidden Input or arbitrary HTML generation. A placement can override the saved visual mode. Preserve mounted controls on style-only configuration updates. See [Weave presentation](weave-presentation.md).
+
+## 04.13: Optional theme contracts
+
+[Theme contracts](theme-contracts.md) describe settings, Field roles and Thread declarations without executing theme code. Project overrides are per theme, merged into the existing manifest draft. Legacy themes and JavaScript settings remain valid. Declarations are not runtime Thread instances. HTML bindings, layouts and composition are separate future work.

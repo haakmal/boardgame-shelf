@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
+import {loadThemeContract, assertThemeSettingsShape, validateThemeOverrides} from './core/theme-contract.js';
 import { assertRelationSchemas } from './core/relations.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
@@ -211,6 +212,11 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     const selected = config.fabric?.string ?? Object.keys(config.strings)[0];
     if (selected !== undefined && !Object.hasOwn(config.strings, selected)) throw new Error(`The fabric string ${selected} does not exist.`);
     const themePath = `fabric/themes/${theme}`;
+    // Optional contract, without evaluating theme JavaScript during publication.
+    const themeReader={readFile:async file=>await exists(path.join(root,file))?readSource(root,file):null,schema:async name=>schemas[name]};
+    assertThemeSettingsShape(config.fabric?.themeSettings);
+    await loadThemeContract(themeReader,theme);
+    await validateThemeOverrides(themeReader,config,theme);
     const homeTemplate = (await readSource(root, 'index.html')).replace(/<link\b[^>]*\bid=['"]theme-style['"][^>]*>/gi, tag => tag.replace(/\bhref=(['"])[^'"]*\1/i, `href="fabric/themes/${theme}/style.css"`));
     const indexTemplate = await readSource(root, `${themePath}/index.html`);
     const knotTemplate = await readSource(root, `${themePath}/knot.html`);

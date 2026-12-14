@@ -26,3 +26,5 @@ For Threads, test source isolation and per-client read policy, one shared source
 See the [design charter](principles.md) for release gates and [Threads](threads.md) for the current API.
 
 04.12.3 protects the legacy Block default, opt-in presentation and placement overrides, labels/feedback, preservation of active Filter and Input controls across style-only updates, headless read results and explicit random draws, error/status delivery and teardown. No hidden write controls or new data writes.
+
+04.13 protects the three-file theme default, optional validated contracts, existing settings.js, per-theme atomic overrides and reset, compatible Field role selection, draft-aware source previews, active-theme and saved-Weave Thread discovery, manual names, and non-executing metadata inspection. The publisher rejects invalid explicit mappings before replacing the last good build.

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {stringify} from '../core/yaml.js';
 import {spawnSync} from 'node:child_process';
 import {issueUrl} from '../project.js';
 import {recordView, fieldsTable, observeTableValues} from '../workbench/records.js';
@@ -950,7 +951,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   await edit('notes','Record text not included in this commit');const note=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
   await $('loom-view').fire('click');const name=$('loom-workspace').querySelectorAll('input').find(node=>node.name==='name');
   name.value='Weave text not included in this commit';await name.fire('input');
-  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.11');
+  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.13');
   const originalCommit=GitHubRepository.prototype.commit,originalFetch=globalThis.fetch;let committed;
   GitHubRepository.prototype.commit=async files=>{committed=structuredClone(files);return {sha:'d'.repeat(40)};};
   globalThis.fetch=async(url,options)=>String(url).startsWith('https://api.github.com/')?{ok:true,status:200,json:async()=>({object:{sha:'c'.repeat(40)}})}:originalFetch(url,options);
@@ -975,7 +976,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   restored.checked=true;await restored.fire('change');await click($('project-actions'),'Save');
 });
 const {parse:parseYAML,stringify:stringifyYAML}=await import('../core/yaml.js');
-const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.11');
+const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.13');
 const settleUI=async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>setImmediate(resolve));};
 async function withRepositoryUI(overrides,action){
   const originals=Object.fromEntries(['connect','review','commit','publication'].map(name=>[name,GitHubRepository.prototype[name]]));
@@ -1357,4 +1358,22 @@ await test('project-wide publishing controls remain current while Workbench data
   assert.equal($('commit-label').textContent,settings.enabled?'Commit':'Publish');assert.equal($('records').children[0],before);
   await knott.setPublishing(settings);await settleUI();await $('workbench-view').fire('click');
   assert.equal($('commit-label').textContent,settings.enabled?'Publish':'Commit');
+});
+
+await test('Appearance stages contract settings and compatible Field mappings together, without changing legacy source',async()=>{
+ const id='contract-theme';await mockTheme(id);
+ const path=`fabric/themes/${id}/theme.yaml`, legacyPath=`fabric/themes/${id}/settings.js`;
+ const contract={format:1,name:'Contract theme',settings:[{key:'title',label:'Site title',type:'text',default:'Default',legacy:'title'},{key:'count',label:'Recent plays',type:'number',min:1,integer:true,default:5}],roles:[{key:'players',label:'Player maximum',source:'games',types:['number'],default:'max_players'}]};
+ const legacy="export const settings = {title:'Legacy title'};";
+ fixtureOverrides.set(path,stringify(contract));fixtureOverrides.set(legacyPath,legacy);
+ try{
+  await $('appearance').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');
+  for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(projectField('theme-setting-title').value,'Legacy title');
+  const roles=projectField('theme-role-players');assert.ok(roles.children.some(o=>o.value==='min_players'));assert.ok(!roles.children.some(o=>o.value==='title'));
+  await edit('theme-setting-title','Project title');await edit('theme-setting-count','8');await chooseProject('theme-role-players','min_players');assert.equal(knott.changes().length,0);
+  await click($('project-actions'),'Save');assert.equal($('project-dialog').open,false);assert.deepEqual((await knott.config()).fabric.themeSettings[id],{settings:{title:'Project title',count:8},roles:{players:'min_players'}});assert.deepEqual(knott.changes().map(x=>x.path),['knott.yaml']);assert.equal(await knott.readFile(legacyPath),legacy);
+  await $('appearance').fire('click');for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));assert.equal(projectField('theme-setting-title').value,'Project title');
+  const resets=$('project-detail').querySelectorAll('button').filter(b=>b.textContent==='Use theme value'&&!b.hidden);assert.ok(resets.length>=3);await resets[0].fire('click');assert.equal(projectField('theme-setting-title').value,'Legacy title');await click($('project-actions'),'Save');assert.equal((await knott.config()).fabric.themeSettings[id].settings.title,undefined);
+ }finally{confirmAnswer=true;if($('project-dialog').open)await $('project-close').fire('click');await knott.resetDrafts();clearMockTheme(id);fixtureOverrides.delete(path);fixtureOverrides.delete(legacyPath);}
 });

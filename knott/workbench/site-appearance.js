@@ -1,17 +1,20 @@
+import {mountThemeConfiguration} from './theme-configuration.js?v=04.13';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.13';
 import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5';
 import { el, button, icon, helpHint } from './dom.js';
 import { formField } from './forms.js';
 
 /** Website settings stay pending here until the project dialog saves them. */
-export function mountSiteAppearance({host, knott, fabric = {}, projectRoot, isCurrent, onChange, onError}) {
+export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabric,strings:{}}, projectRoot, isCurrent, onChange, onError}) {
   const originalTheme = fabric.theme || 'index';
   let selected = originalTheme, ids = themeIds(fabric), checking = false, request = 0;
   const additions = new Set();
-  const dirty = () => selected !== originalTheme || additions.size > 0;
+  let configuration;
+  const dirty = () => selected !== originalTheme || additions.size > 0 || !!configuration?.dirty;
   const heading = el('div', null, 'section-heading');
   heading.append(el('h3', 'Website'), helpHint('Choose the website theme, then Save and Publish. This setting belongs to the project; Workbench mode and density stay in this browser.', 'Help: Website appearance'));
   const theme = formField('Theme', selected, value => {
-    request++; checking = false; selected = value; update();
+    request++; checking = false; selected = value; update(); return configuration.show(selected);
   }, {options: ids, hint: 'The selected theme supplies website styles and page templates. Preview opens its source page without saving this choice.'});
   theme.input.name = 'website-theme';
   const preview = el('a', null, 'button quiet'); preview.id = 'theme-preview';
@@ -29,10 +32,11 @@ export function mountSiteAppearance({host, knott, fabric = {}, projectRoot, isCu
     checking = true; update();
     try {
       await checkTheme(knott, id);
+      await loadThemeContract(knott,id,{fresh:true});
       if (!isCurrent() || ticket !== request) return;
       if (!ids.includes(id)) { ids = [...ids, id]; additions.add(id); }
       selected = id; folder.input.value = ''; addArea.open = false;
-      renderOptions();
+      renderOptions(); await configuration.show(selected);
     } catch (error) {
       if (isCurrent() && ticket === request) onError(error);
     } finally {
@@ -41,7 +45,10 @@ export function mountSiteAppearance({host, knott, fabric = {}, projectRoot, isCu
   }, 'quiet', 'plus');
   add.id = 'theme-add';
   addArea.append(folder.wrapper, add);
-  host.append(heading, theme.wrapper, previewRow, addArea);
+  const details=el('div');
+  host.append(heading, theme.wrapper, previewRow, addArea,details);
+  configuration=mountThemeConfiguration({host:details,knott,manifest,isCurrent,onChange:()=>update(),onError});
+  void configuration.show(selected);
 
   function renderOptions() {
     theme.input.replaceChildren(...ids.map(id => {
@@ -72,8 +79,10 @@ export function mountSiteAppearance({host, knott, fabric = {}, projectRoot, isCu
       checking = true; update();
       try {
         await checkTheme(knott, choice);
+        await loadThemeContract(knott,choice,{fresh:true});
         if (!isCurrent() || ticket !== request) return null;
         const patch = {};
+        if(configuration.dirty)patch.themeSettings=configuration.patch();
         if (choice !== originalTheme) patch.theme = choice;
         if (additions.size) {
           // Registration is append-only. Preserve themes another editor added
