@@ -1,3 +1,10 @@
+# Boardgame Shelf 01.10 — Connected catalogue
+
+- Adopt the page-local Thread registry and shared Filter contributions for catalogue, extra Weaves and headless Randomiser. Add optional `thread` and `weaves.filters` settings, with diagnostics and backward-compatible built-in filters.
+- Add optional mapped numeric duration or duration range, conservative time budget, duration metadata, Unplayed and Availability filters, active restrictions, clear action, independent sorting and a separate collection presentation toolbar.
+- Preserve single-result picking; support optional distinct multi-result shortlists and a visitor draw-count choice. Keep existing Played, Direct Push, appearance, relations, routes, fallback publication and author-owned data/settings.
+- Preserve the progressive shelf render and retain unchanged catalogue DOM. Add coverage for connected consumers, no extra reads on filter changes, source failure, fixed conditions and presentation-only updates. No Knott core replacement or data migration.
+
 # Boardgame Shelf 01.9.4 — Weave presentation compatibility
 
 - Refresh the runtime and theme application entry for Knott 04.12.3. Extra placed Weaves can use Inline or Compact presentation. The built-in catalogue, picker, Played, Direct Push, templates and settings remain unchanged. Full Thread adoption remains 01.10.

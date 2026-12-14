@@ -6,6 +6,7 @@ const shapes = {
     ['path', {d: 'M3 20v-2a6 6 0 0 1 12 0v2M17 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2'}]
   ],
   plays: [['path', {d: 'M4 8a9 9 0 1 1-1 7M4 3v5h5M12 7v5l3 2'}]],
+  clock: [['circle', {cx: 12, cy: 12, r: 9}], ['path', {d: 'M12 6v6l4 2'}]],
   neglected: [
     ['circle', {cx: 12, cy: 12, r: 9}],
     ['path', {d: 'M12 6v6l4 2'}]

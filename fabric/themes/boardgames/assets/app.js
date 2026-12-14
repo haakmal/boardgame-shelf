@@ -3,12 +3,12 @@ import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
-import {loadWeaves, validateWeave, select, runWeave, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
-import {playStats, filterGames, playerLabel, resolveGame} from './model.js?v=boardgames-01.9.1';
-import {resolveFields} from './fields.js?v=boardgames-01.9.1';
-import {settings} from '../settings.js?v=boardgames-01.9.1';
-import {icon} from './icons.js?v=boardgames-01.9.1';
-import {prepareLayout} from './layout.js?v=boardgames-01.9.1';
+import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.12.3';
+import {playStats, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10';
+import {resolveFields} from './fields.js?v=boardgames-01.10';
+import {settings} from '../settings.js?v=boardgames-01.10';
+import {icon} from './icons.js?v=boardgames-01.10';
+import {prepareLayout} from './layout.js?v=boardgames-01.10';
 import {mountAppearance} from './appearance.js?v=boardgames-01.9.1';
 
 const siteRoot = new URL('../../../../', import.meta.url);
@@ -72,7 +72,36 @@ export async function mountBoardgames({
   let manifest, games = [], stats = new Map(), schema, picker, played, pickerError = '', playedError = '', chosen = null, choiceTrigger = null;
   let pickerPending = !!options.weaves?.picker, playedPending = !!options.weaves?.played;
   let catalogSnapshot = null, pendingPlayedFocus = null;
-  let view = 'shelf';
+  let view = 'shelf', order = 'title', renderedKey = null, hasDuration = false;
+  const threads = createThreadRegistry({knott: client});
+  let localContribution = false;
+  let thread, stopThread = () => {}, filterDispose = () => {}, filterKey = null, connectedFilter = false, filterPending = page==='catalog' && !!options.weaves?.filters;
+  let pickerMount = null, pickerKey = null, pickerEpoch = 0, drawEpoch = 0, drawCount = 1, shortlist = [], filterFixed = false, filterEpoch = 0;
+  const threadName = options.thread || 'shelf';
+  const controls = {};
+  function control(name, tag, label, parent) {
+    const node=make(tag); node.dataset[`bg${name[0].toUpperCase()}${name.slice(1)}`]='';
+    node.setAttribute('aria-label',label); parent?.append(node); controls[name]=node; return node;
+  }
+  function optionList(node, items) {for(const [value,label] of items){const item=make('option',label);item.value=value;node.append(item);}}
+  if(page==='catalog') {
+    const panel=layout.filters?.querySelector('.bg-filter-panel') || layout.filters || $('catalog');
+    const field=(name,label,tag='input')=>{const wrapper=make('label',undefined,'bg-field bg-new-filter');wrapper.append(make('span',label));const node=control(name,tag,label,wrapper);panel.append(wrapper);return node;};
+    const duration=field('duration','Time available (min)');duration.type='number';duration.min='1';duration.step='1';duration.placeholder='Any';duration.parentElement.hidden=true;
+    const history=field('history','Play history','select');optionList(history,[['','All games'],['unplayed','Unplayed only']]);history.value='';
+    const availability=field('availability','Availability','select');optionList(availability,[['','All games'],['yes','Available only']]);availability.value='';
+    controls.filterHost=make('section',undefined,'knott-weave bg-connected-filter');controls.filterHost.hidden=true;panel.append(controls.filterHost);
+    controls.filterMessage=make('p',filterPending?'Loading saved filters…':'','bg-note bg-filter-message');controls.filterMessage.setAttribute('role','status');panel.append(controls.filterMessage);
+    controls.reset=control('reset','button','Clear filters',panel);controls.reset.type='button';controls.reset.textContent='Clear filters';controls.reset.className='bg-button bg-button-quiet';
+    const heading=$('summary')?.closest('.bg-list-heading') || $('summary')?.parentElement;
+    const presentation=make('div',undefined,'bg-presentation-controls');
+    const sort=control('sort','select','Sort games',presentation);optionList(sort,[['title','Alphabetical'],['shortest','Shortest'],['longest','Longest'],['least','Least played'],['most','Most played'],['recent','Recently played'],['unplayed','Never played first']]);sort.value='title';
+    const switcher=main.querySelector('.bg-view-switch');if(switcher)presentation.append(switcher);
+    if(heading?.className?.includes('bg-list-heading'))heading.append(presentation);else $('summary')?.after(presentation);
+    controls.active=make('div',undefined,'bg-active-filters');if(heading?.className?.includes('bg-list-heading'))heading.after(controls.active);else $('summary')?.after(controls.active);
+    const count=control('drawCount','select','Games per draw');count.className='bg-draw-count';count.hidden=true;$('pick')?.after(count);
+    controls.shortlist=make('section',undefined,'bg-shortlist');controls.shortlist.hidden=true;controls.shortlist.setAttribute('aria-label','Random game shortlist');$('selection')?.after(controls.shortlist);
+  }
   const preferenceKey = `knott:boardgames:view:${base.href}`;
   try { storage ??= globalThis.localStorage; if (storage?.getItem(preferenceKey) === 'table') view = 'table'; } catch {}
 
@@ -126,14 +155,112 @@ export async function mountBoardgames({
     return node;
   }
   function filters() {
-    return {query: $('search')?.value || '', players: $('players')?.value || '', category: $('category')?.value || '', neglected: !!$('neglected')?.checked};
+    return {query: $('search')?.value || '', players: connectedFilter?'':$('players')?.value || '', category: connectedFilter?'':$('category')?.value || '', neglected: !!$('neglected')?.checked,
+      duration:connectedFilter?'':controls.duration?.value||'', unplayed:controls.history?.value==='unplayed', available:!connectedFilter&&controls.availability?.value==='yes'};
+  }
+  function localMatches() {
+    const values=filters();
+    if(values.players && (!Number.isInteger(Number(values.players)) || Number(values.players)<1))return [];
+    return filterGames(games,stats,values,modelOptions);
+  }
+  function applyLocalFilters() {
+    if(!thread)return;
+    const values=filters();
+    if(!Object.values(values).some(Boolean)) {localContribution=false;thread.clearFilters('boardgame-shelf');return;}
+    const ids=localMatches().map(g=>({field:'id',operator:'eq',value:g.id}));
+    // Explicit inclusion preserves exact legacy search and history semantics. A
+    // new source record cannot match until its play history has been evaluated.
+    const rules=ids.length?[{any:ids}]:[{field:'id',operator:'empty'}];
+    localContribution=true;thread.setFilters('boardgame-shelf',rules);
+  }
+  function threadFallback(snapshot) {
+    // A schema read failure must not hide an otherwise usable legacy shelf.
+    // Never bypass a configured or contributed external restriction.
+    return snapshot?.status==='error' && !thread.sourceSnapshot() && !options.weaves?.filters && snapshot.contributionCount<=(localContribution?1:0);
   }
   function visibleGames() {
-    const values = filters();
-    if (values.players && (!Number.isInteger(Number(values.players)) || Number(values.players) < 1)) return [];
-    return filterGames(games, stats, values, modelOptions);
+    const snapshot=thread?.snapshot();
+    if(snapshot?.status==='error'&&!threadFallback(snapshot))return [];
+    if(snapshot?.status==='ready') {
+      const ids=new Set(snapshot.records.map(g=>g.id));
+      return sortGames(games.filter(g=>ids.has(g.id)),stats,order,modelOptions);
+    }
+    return sortGames(localMatches(),stats,order,modelOptions);
   }
-  function candidates() { return picker ? select(visibleGames(), picker) : []; }
+  function candidates(records=visibleGames()) {try{return picker ? select(records,picker,{schema:thread?.sourceSnapshot()?.schema}) : [];}catch(error){pickerError=error.message;return [];}}
+  function clearShortlist(){drawEpoch++;shortlist=[];if(controls.shortlist){controls.shortlist.hidden=true;controls.shortlist.replaceChildren();}}
+  function updateFilterVisibility(){
+    for(const node of [$('players'),$('category'),controls.duration,controls.availability]){
+      if(!node)continue;const wrapper=node.closest('label')||node;wrapper.hidden=connectedFilter||(node===controls.duration&&!hasDuration);
+    }
+  }
+  function connectedLabels(){
+    if(!connectedFilter)return [];
+    return [...controls.filterHost.querySelectorAll('fieldset')].flatMap(group=>{
+      const label=group.querySelector('legend')?.textContent||'Filter';
+      const values=[...group.querySelectorAll('input, select')].flatMap(node=>{
+        if(node.type==='checkbox')return node.checked?[node.parentElement?.textContent?.trim()||node.value||'Yes']:[];
+        return node.value?[node.value]:[];
+      });
+      return values.length?[`${label}: ${values.join(' / ')}`]:[];
+    });
+  }
+  function filterSummary(){
+    if(!controls.active)return;
+    const values=filters(), labels=[];
+    const add=(label,clear)=>{const b=make('button',label+' ×','bg-button bg-button-quiet');b.type='button';b.addEventListener('click',()=>{clear();changeFilters();});labels.push(b);};
+    if(values.players)add(`${values.players} players`,()=>{$('players').value='';});
+    if(values.category)add(values.category,()=>{$('category').value='';});
+    if(values.duration)add(`Up to ${values.duration}m`,()=>{controls.duration.value='';});
+    if(values.neglected)add('Neglected',()=>{$('neglected').checked=false;});
+    if(values.unplayed)add('Unplayed',()=>{controls.history.value='';});
+    if(values.available)add('Available',()=>{controls.availability.value='';});
+    for(const label of connectedLabels())labels.push(make('span',label,'bg-active-label'));
+    if(filterFixed)labels.push(make('span','Saved filter conditions active','bg-note'));
+    if(filterPending)labels.push(make('span','Loading saved filters…','bg-note'));
+    if(thread?.snapshot().status==='error')labels.push(make('span',`Thread unavailable: ${thread.snapshot().error}${threadFallback(thread.snapshot())?' Built-in catalogue only; picker unavailable.':''}`,'bg-note'));
+    if(controls.filterMessage.textContent&&!filterPending)labels.push(make('span',controls.filterMessage.textContent,'bg-note'));
+    controls.active.replaceChildren(...labels);controls.active.hidden=!labels.length;
+    if(layout.count){const current=filters(),active=[current.players,current.category,current.neglected,current.duration,current.unplayed,current.available,...connectedLabels()].filter(Boolean).length;layout.count.textContent=String(active);layout.count.hidden=!active;layout.summary?.setAttribute('aria-label',active?`Filters, ${active} active`:'Filters');}
+  }
+  function changeFilters(){
+    if(!manifest)return;
+    clearChoice();clearShortlist();
+    const revision=thread?.snapshot().revision;
+    applyLocalFilters();
+    if(thread?.snapshot().revision===revision)renderCatalog();
+  }
+  async function bindFilter(saved,structure,ticket){
+    if(page!=='catalog'||!options.weaves?.filters)return;
+    let next,problem='';
+    try{if(saved.error)throw saved.error;if(structure.error)throw structure.error;next=saved.value.find(w=>w.id===options.weaves.filters);
+      if(!next||next.type!=='filter-controls'||next.source!==options.games||next.thread!==threadName)throw new Error(`Choose a Filter using ${options.games} and Thread ${threadName}.`);
+      validateWeave(next,structure.value);
+    }catch(error){problem=error.message;next=null;}
+    if(!alive||ticket!==loading)return;
+    const {presentation: ignoredPresentation,...behaviour}=next||{};const key=JSON.stringify([behaviour,problem]);if(key===filterKey)return;filterKey=key;filterPending=!!next;
+    const epoch=++filterEpoch;filterDispose();filterDispose=()=>{};connectedFilter=!!next;filterFixed=!!next?.filters?.length;controls.filterHost.hidden=!next;controls.filterMessage.textContent=problem?`${problem} Using built-in filters.`:'';
+    updateFilterVisibility();applyLocalFilters();
+    if(next){try{const stop=await mountWeave(controls.filterHost,{knott:client,config:next,threads,basePath,presentation:'compact',onResult:()=>{if(alive)filterSummary();}});
+      if(!alive||epoch!==filterEpoch){stop();return;}filterDispose=stop;const reset=controls.filterHost.querySelector('button');if(reset)reset.hidden=true;
+    }catch(error){if(!alive||epoch!==filterEpoch)return;connectedFilter=false;filterFixed=false;controls.filterHost.hidden=true;controls.filterMessage.textContent=`${error.message} Using built-in filters.`;updateFilterVisibility();applyLocalFilters();}}
+    if(alive&&epoch===filterEpoch){filterPending=false;renderCatalog();}
+  }
+  async function bindPicker(){
+    const epoch=++pickerEpoch;pickerMount?.();pickerMount=null;renderPicker();
+    if(!picker||!thread)return;
+    try{const stop=await mountHeadlessWeave({knott:client,threads,config:{...picker,fromThread:threadName,resultCount:drawCount},onResult:()=>{},onStatus:state=>{if(!alive||epoch!==pickerEpoch)return;if(state.status==='error'){pickerError=state.error;$('pick').disabled=true;$('picker-status').textContent=state.error;}else if(state.status==='ready'){pickerError='';renderPicker();}}});
+      if(!alive||epoch!==pickerEpoch){stop();return;}pickerMount=stop;renderPicker();
+    }catch(error){if(alive&&epoch===pickerEpoch){pickerError=error.message;renderPicker();}}
+  }
+  function showShortlist(records){
+    clearChoice();shortlist=records;controls.shortlist.hidden=false;
+    const heading=make('h2',`${plural(records.length,'game')} selected`),close=make('button','Close','bg-button bg-button-quiet');close.type='button';close.addEventListener('click',()=>{clearShortlist();$('pick').focus();});
+    const header=make('div',undefined,'bg-shortlist-heading');header.append(heading,close);
+    const rows=records.map(g=>{const row=make('div',undefined,'bg-shortlist-row'),copy=make('div');copy.append(gameTitle(g),make('p',`${playerLabel(g,modelOptions)} players${hasDuration?` · ${durationLabel(g,modelOptions)}`:''} · ${plural(stats.get(g.id).count,'play')}`,'bg-meta'));
+      const choose=make('button','Choose','bg-button');choose.type='button';choose.addEventListener('click',()=>{if(!shortlist.includes(g))return;clearShortlist();showChoice(g,true,$('pick')).catch(showError);});row.append(cover(g),copy,choose);return row;});
+    controls.shortlist.replaceChildren(header,...rows);
+  }
   function draftStatus() {
     const state = client.status();
     const node = $('drafts'); if (!node) return;
@@ -183,7 +310,7 @@ export async function mountBoardgames({
     const record = stats.get(game.id);
     $('selection').hidden = false;
     $('selected-title').textContent = titleOf(game);
-    $('selected-meta').textContent = `${playerLabel(game, modelOptions)} players · ${plural(record.count, 'play')} · ${record.lastPlayed ? `Last ${dateLabel(record.lastPlayed)}` : 'Not yet played'}`;
+    $('selected-meta').textContent = `${playerLabel(game, modelOptions)} players${hasDuration ? ` · ${durationLabel(game, modelOptions)}` : ''} · ${plural(record.count, 'play')} · ${record.lastPlayed ? `Last ${dateLabel(record.lastPlayed)}` : 'Not yet played'}`;
     const link = $('selected-link'), href = hrefFor(game);
     link.hidden = !href; if (href) link.href = href;
     await bindPlayed(game);
@@ -196,7 +323,7 @@ export async function mountBoardgames({
     const button = make('button', undefined, 'bg-button bg-button-quiet bg-log-play');
     button.type = 'button'; button.setAttribute('aria-label', `Log a play of ${titleOf(game)}`); button.title = `Log a play of ${titleOf(game)}`;
     button.append(icon(doc, 'plus'));
-    button.addEventListener('click', () => { showChoice(game, true, button).catch(showError); });
+    button.addEventListener('click', () => { clearShortlist();showChoice(game, true, button).catch(showError); });
     return button;
   }
   function statistic(symbol, value, description) {
@@ -219,7 +346,9 @@ export async function mountBoardgames({
       const state = record.unplayed ? 'Unplayed' : record.neglected ? 'Neglected' : 'Recent';
       const total = statistic(record.neglected && !record.unplayed ? 'neglected' : 'plays', String(record.count), `${plural(record.count, 'play')} · ${state}${record.lastPlayed ? ` · Last played ${dateLabel(record.lastPlayed)}` : ''}`);
       total.dataset.state = state.toLowerCase();
-      meta.append(statistic('players', playerLabel(game, modelOptions), `${playerLabel(game, modelOptions)} players`), total);
+      meta.append(statistic('players', playerLabel(game, modelOptions), `${playerLabel(game, modelOptions)} players`));
+      if(hasDuration)meta.append(statistic('clock',durationLabel(game,modelOptions),`Playing time ${durationLabel(game,modelOptions)}`));
+      meta.append(total);
       if (game[fields.games.available] === false) {
         const unavailable = statistic('unavailable', '', 'Unavailable');
         unavailable.setAttribute('class', 'bg-stat bg-card-availability'); meta.append(unavailable);
@@ -235,14 +364,14 @@ export async function mountBoardgames({
     wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Games table; scroll horizontally for all columns');
     const caption = make('caption', 'Board-game catalog', 'bg-sr-only');
     const head = make('thead'), headings = make('tr');
-    for (const label of ['Game', 'Players', 'Type', 'Plays', 'Last played', 'Status', 'Play']) {
+    for (const label of ['Game', 'Players', ...(hasDuration?['Time']:[]), 'Type', 'Plays', 'Last played', 'Status', 'Play']) {
       const cell = make('th', label); cell.scope = 'col'; headings.append(cell);
     }
     head.append(headings);
     const body = make('tbody');
     for (const game of records) {
       const record = stats.get(game.id), row = make('tr'), title = make('th'); title.scope = 'row'; title.append(gameTitle(game)); row.append(title);
-      for (const value of [playerLabel(game, modelOptions), typesOf(game).join(' / ') || '—', String(record.count), dateLabel(record.lastPlayed)]) row.append(make('td', value));
+      for (const value of [playerLabel(game, modelOptions), ...(hasDuration?[durationLabel(game,modelOptions)]:[]), typesOf(game).join(' / ') || '—', String(record.count), dateLabel(record.lastPlayed)]) row.append(make('td', value));
       const state = make('td'); state.append(badge(game)); if (game[fields.games.available] === false) state.append(make('span', 'Unavailable', 'bg-meta')); row.append(state);
       const action = make('td'); action.append(chooseButton(game)); row.append(action); body.append(row);
     }
@@ -250,25 +379,22 @@ export async function mountBoardgames({
   }
   function renderCatalog() {
     const records = visibleGames(), root = $('collection');
-    root.replaceChildren(records.length ? (view === 'table' ? renderTable(records) : renderShelf(records)) : make('p', 'No games match these filters.', 'bg-empty'));
+    const key=JSON.stringify([view,hasDuration,records,records.map(g=>stats.get(g.id)),manifest,thread?.snapshot().status==='error']);
+    if(key!==renderedKey){renderedKey=key;root.replaceChildren(records.length ? (view === 'table' ? renderTable(records) : renderShelf(records)) : make('p', thread?.snapshot().status==='error'?'Shared filters could not be evaluated.': 'No games match these filters.', 'bg-empty'));}
+    filterSummary();
     $('summary').textContent = `${records.length} of ${plural(games.length, 'game')}`;
     for (const button of doc.querySelectorAll('[data-bg-view]')) button.setAttribute('aria-pressed', String(button.dataset.bgView === view));
-    if (layout.count) {
-      const current = filters(), active = [current.players, current.category, current.neglected].filter(Boolean).length;
-      layout.count.textContent = String(active); layout.count.hidden = !active;
-      layout.summary?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
-    }
     renderPicker(records);
   }
   function renderPicker(records = visibleGames()) {
-    const eligible = picker ? select(records, picker) : [];
-    $('pick').disabled = !eligible.length;
-    $('picker-status').setAttribute('class', `bg-note bg-picker-status${picker && eligible.length ? ' bg-sr-only' : ''}`);
+    const eligible = candidates(records);
+    $('pick').disabled = !eligible.length || !pickerMount || !!pickerError || filterPending || thread?.snapshot().status!=='ready';
+    $('picker-status').setAttribute('class', 'bg-note bg-picker-status');
     if (picker) {
       const icon = $('pick').querySelector('svg');
       const label = picker.buttonLabel || 'Pick a game';
       if ($('pick').textContent !== label) $('pick').replaceChildren(...(icon ? [icon] : []), make('span', label));
-      $('picker-status').textContent = eligible.length ? `${plural(eligible.length, 'eligible game')}` : 'No eligible games. Adjust the filters or the picker’s conditions.';
+      $('picker-status').textContent = pickerError || (thread?.snapshot().status==='error'?`Thread unavailable: ${thread.snapshot().error}`:filterPending?'Loading saved filters…':eligible.length ? `${plural(eligible.length, 'eligible game')}` : 'No eligible games. Adjust the filters or the picker’s conditions.');
     } else if (pickerPending) {
       $('picker-status').textContent = 'Loading picker…';
     } else {
@@ -326,8 +452,9 @@ export async function mountBoardgames({
       // supplementary failures must never hide an otherwise usable shelf.
       const settled = promise => Promise.resolve(promise).then(value => ({value}), error => ({error}));
       const needsPicker = page === 'catalog' && !!options.weaves?.picker;
-      const schemaTask = settled(page === 'detail' || needsPicker ? client.schema(options.games) : Promise.resolve(null));
-      const weaveTask = settled(needsPicker || options.weaves?.played ? loadWeaves(client) : Promise.resolve([]));
+      const needsFilter = page === 'catalog' && !!options.weaves?.filters;
+      const schemaTask = settled(page === 'detail' || needsPicker || needsFilter ? client.schema(options.games) : Promise.resolve(null));
+      const weaveTask = settled(needsPicker || needsFilter || options.weaves?.played ? loadWeaves(client) : Promise.resolve([]));
       const playSchemaTask = settled(options.weaves?.played ? client.schema(options.plays) : Promise.resolve(null));
       const [nextGames, plays] = await Promise.all([client.get(options.games), client.get(options.plays)]);
       const nextStats = playStats(nextGames, plays, options.recentPlays, modelOptions);
@@ -343,15 +470,19 @@ export async function mountBoardgames({
         $('title').textContent = siteTitle;
         const hint = $('help')?.querySelector('p');
         if (hint) hint.textContent = `Not played in the last ${options.recentPlays} recorded plays across this collection. Never-played games are included.`;
+        hasDuration=games.some(g=>durationLabel(g,modelOptions)!=='—');updateFilterVisibility();
+        for(const item of controls.sort.options)if(['shortest','longest'].includes(item.value))item.disabled=!hasDuration;
         const snapshot = JSON.stringify([config, nextGames, plays]);
         if (snapshot !== catalogSnapshot || $('catalog').hidden) {
           const selectedCategory = $('category').value;
           $('category').replaceChildren(); const any = make('option', 'All types'); any.value = ''; $('category').append(any);
           for (const value of [...new Set(games.flatMap(typesOf))].sort((a, b) => a.localeCompare(b))) { const option = make('option', value); option.value = value; $('category').append(option); }
           $('category').value = [...$('category').options].some(item => item.value === selectedCategory) ? selectedCategory : '';
-          renderCatalog(); catalogSnapshot = snapshot;
+          applyLocalFilters();renderCatalog(); catalogSnapshot = snapshot;
         }
         $('catalog').hidden = false; $('static').hidden = true;
+        if(!thread){thread=threads.open(threadName,options.games);applyLocalFilters();stopThread=thread.subscribe(state=>{if(!alive||!manifest)return;clearShortlist();renderCatalog();},{immediate:false});}
+        await thread.ready();if(!alive||ticket!==loading)return;applyLocalFilters();renderCatalog();
         if (chosen) { const current = games.find(game => game.id === chosen.id); if (current) await showChoice(current); else clearChoice(); }
       } else {
         const gameSchema = await schemaTask;
@@ -376,9 +507,11 @@ export async function mountBoardgames({
           if (!next) throw new Error('The saved picker could not be found.');
           if (next.type !== 'randomiser' || next.source !== options.games) throw new Error('Choose a Randomiser using the Games String.');
           validateWeave(next, structure.value);
+          if(next.fromThread && next.fromThread!==threadName)throw new Error(`Picker must use Thread ${threadName}, or leave Thread blank.`);
         } catch (error) { problem = error.message; next = null; }
         if (!alive || ticket !== loading) return;
-        picker = next; pickerError = problem; pickerPending = false; renderPicker();
+        const key=JSON.stringify([next,problem]);picker=next;pickerError=problem;pickerPending=false;
+        if(key!==pickerKey){pickerKey=key;drawCount=next?.resultCount||1;controls.drawCount.replaceChildren();optionList(controls.drawCount,[...new Set([1,3,5,drawCount])].sort((a,b)=>a-b).map(n=>[String(n),`${plural(n,'game')}`]));controls.drawCount.value=String(drawCount);controls.drawCount.hidden=!next;clearShortlist();await bindPicker();}else renderPicker();
       };
       const playedReady = async () => {
         let next = null, problem = '';
@@ -409,18 +542,18 @@ export async function mountBoardgames({
         if (!alive || ticket !== loading || extrasStarted || !extras || (page === 'detail' && !detailContext.knotId)) return;
         extrasStarted = true;
         try {
-          const dispose = await mountWeaves(extras, {knott: client, writer: client, basePath, context:detailContext});
+          const dispose = await mountWeaves(extras, {knott: client, writer: client, basePath, context:detailContext,threads});
           if (alive) disposeExtras = dispose; else dispose();
         } catch (error) { extrasStarted = false; if (ticket === loading) showError(error); }
       };
-      await Promise.all([pickerReady(), playedReady(), extrasReady()]);
+      await Promise.all([pickerReady(), playedReady(), extrasReady(), needsFilter?Promise.all([weaveTask,schemaTask]).then(([saved,structure])=>bindFilter(saved,structure,ticket)):Promise.resolve()]);
     } catch (error) {
       if (!alive || ticket !== loading) return;
       showError(error); catalogSnapshot = null; manifest = null;
-      picker = null; played = null; pickerPending = !!options.weaves?.picker; playedPending = !!options.weaves?.played;
+      pickerEpoch++;pickerMount?.();pickerMount=null;pickerKey=null;picker = null; played = null; pickerPending = !!options.weaves?.picker; playedPending = !!options.weaves?.played;
       if (page === 'catalog') clearChoice(); else { inputKey = null; inputTicket++; disposeInput(); disposeInput = () => {}; $('played')?.replaceChildren(); }
       if ($('pick')) $('pick').disabled = true;
-      if ($('catalog')) $('catalog').hidden = true;
+      if ($('catalog')) $('catalog').hidden = true;renderedKey=null;
       if ($('detail')) $('detail').hidden = true;
       $('static').hidden = false;
     }
@@ -436,23 +569,28 @@ export async function mountBoardgames({
     });
     for (const [hook, event] of [['search', 'input'], ['players', 'input'], ['category', 'change'], ['neglected', 'change']]) listen($(hook), event, () => {
       if (!manifest) return;
-      clearChoice(); renderCatalog();
+      changeFilters();
     });
+    for(const node of [controls.duration,controls.history,controls.availability])listen(node,node===controls.duration?'input':'change',changeFilters);
+    listen(controls.sort,'change',()=>{order=controls.sort.value;renderCatalog();});
+    listen(controls.reset,'click',()=>{for(const node of [$('players'),$('category'),controls.duration,controls.history,controls.availability])if(node)node.value='';$('neglected').checked=false;const reset=controls.filterHost.querySelector('button');if(reset&&!reset.disabled){reset.click();}changeFilters();});
+    listen(controls.drawCount,'change',async()=>{drawCount=Number(controls.drawCount.value);clearShortlist();await bindPicker();});
     for (const button of doc.querySelectorAll('[data-bg-view]')) listen(button, 'click', () => {
       view = button.dataset.bgView; try { storage?.setItem(preferenceKey, view); } catch {}
       if (manifest) renderCatalog();
     });
-    listen($('pick'), 'click', () => {
-      if (!picker || !candidates().length) return;
-      // Loom's saved conditions/selection apply within the current theme filters.
-      // This custom picker still displays a single selected game.
-      const result = runWeave({...picker, resultCount: 1}, visibleGames());
-      if (result.result) showChoice(result.result, false, $('pick')).catch(showError);
+    listen($('pick'),'click',async()=>{
+      if(!pickerMount||filterPending||!candidates().length)return;
+      const epoch=++drawEpoch, mount=pickerMount;const result=await mount.draw();
+      if(!alive||epoch!==drawEpoch||mount!==pickerMount||!result?.result)return;
+      const picked=(Array.isArray(result.result)?result.result:[result.result]).map(g=>games.find(current=>current.id===g.id)).filter(Boolean);
+      if(picked.length===1&&drawCount===1){clearShortlist();await showChoice(picked[0],false,$('pick'));}
+      else if(picked.length)showShortlist(picked);
     });
   }
   const unsubscribe = client.subscribe('*', refresh);
   await refresh();
-  return () => { alive = false; loading++; inputTicket++; unsubscribe(); disposeInput(); disposeExtras(); disposeAppearance(); listeners.forEach(dispose => dispose()); };
+  return () => { alive = false; loading++; inputTicket++; unsubscribe();stopThread();filterEpoch++;pickerEpoch++;pickerMount?.();filterDispose();disposeInput(); disposeExtras();threads.dispose();disposeAppearance(); listeners.forEach(dispose => dispose()); };
 }
 
 if (typeof document !== 'undefined' && document.querySelector('[data-bg-page]')) {

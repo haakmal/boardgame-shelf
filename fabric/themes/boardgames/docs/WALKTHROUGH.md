@@ -1,6 +1,6 @@
 # Build your board-game catalogue
 
-This walkthrough uses Knott **04.3** and **Boardgames theme 01.4**. You will make a game picker and a Played button in Loom, connect their saved IDs, add a cover image and publish a play. The theme update leaves your current data, saved weaves and `settings.js` intact.
+Current release: Knott **04.12.3** and **Boardgame Shelf 01.10**. See [Connected catalogue](CONNECTED-WEAVES.md) for the current Filter, Thread, duration mapping and multi-result picker workflow. The historical installation steps below retain the original starter setup. You will make a game picker and a Played button in Loom, connect their saved IDs, add a cover image and publish a play. The theme update leaves your current data, saved weaves and `settings.js` intact.
 
 ## 1. Install in your fork
 
@@ -88,7 +88,7 @@ weaves: {
 
 Use the real ID shown by Loom, including any generated suffix. The example above shows the `weaves` property inside the existing settings object; keep the rest of that file.
 
-The theme already places this picker. For this connection, take the saved ID rather than pasting a second copy of the picker into the HTML. Its custom layout calls Knott's generic weave operation with your saved conditions and the current page filters. Later edits in Loom continue to change those saved rules.
+The theme already places this picker. For this connection, take the saved ID rather than pasting a second copy of the picker into the HTML. Its custom layout consumes a headless Randomiser through the shared Shelf Thread, using your saved conditions and the current page filters. Later edits in Loom continue to change those saved rules.
 
 ## 4. Make the Played button
 
@@ -154,7 +154,7 @@ Open the appearance button beside **Workbench** and try **Light**, **Dark**, the
 
 Switch between **Shelf** and **Table**. Shelf uses covers where available, short names, icon-labelled player/play counts and a small **+** action. Full names remain available through accessible labels, tooltips and the detail view. The neutral surfaces leave the game covers to provide colour. Categories and full play statistics stay in Table and the game details. Table retains its named columns on small screens and scrolls horizontally.
 
-Search by name, or open **Filters** to choose players, type or Neglected only. Then choose **Pick a game** in the toolbar. The picker combines your saved weave's restrictions with the current theme filters; it does not silently widen an empty selection. Picking alone never changes Play history.
+Search by name, or open **Filters** to choose players, type, duration (when mapped), availability or play history. For additional controls use a [connected Filter](CONNECTED-WEAVES.md). Then choose **Pick a game** in the toolbar. The picker combines your saved weave's restrictions with the current theme filters; it does not silently widen an empty selection. Picking alone never changes Play history.
 
 **Neglected** means that the game does not appear among the latest five logged plays. These are play records, not five different games or five calendar days. Dates determine their order; a later array position wins a same-date tie. Never-played games are eligible, including when fewer than five plays have been recorded. For example, five recent Azul entries occupy all five positions, so other available games remain eligible.
 

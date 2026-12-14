@@ -225,7 +225,7 @@ test('Filters reports active controls, closes on Escape or outside press, and pr
   menu.open = true;
   await doc.documentElement.fire('pointerdown', {target: hooks.players}); assert.equal(menu.open, true);
   await doc.documentElement.fire('pointerdown', {target: hooks.pick}); assert.equal(menu.open, false);
-  assert.match(hooks['picker-status'].className, /bg-sr-only/);
+  assert.match(hooks['picker-status'].textContent, /eligible game/);
   await change(hooks, 'search', 'no such game');
   assert.doesNotMatch(hooks['picker-status'].className, /bg-sr-only/);
   assert.match(hooks['picker-status'].textContent, /No eligible games/);
@@ -614,20 +614,20 @@ test('detail cover uses eager loading while shelf covers remain lazy', async t =
   const image=hooks.cover.querySelector('img');assert.equal(image.loading,'eager');assert.equal(image.decoding,'async');
 });
 
-test('new Filter configurations coexist with the existing picker, Played and catalogue',async t=>{
+test('extra Filter on the shared Thread restricts the catalogue and picker without writing data',async t=>{
   const extra={id:'game-filters',name:'Game filters',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'players',label:'Players',kind:'range-contains',minField:'min_players',maxField:'max_players'}]};
   const state=await mount(t,{extraWeave:'game-filters',prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify([...weaves,extra]))});
   const {hooks,client,dispose,subscriptions}=state;await until(()=>hooks['extra-weaves'].querySelector('.knott-filter-fields')?.querySelector('input'));
   const before=shelfNames(hooks);assert.equal(hooks.pick.textContent,'Choose tonight');const input=hooks['extra-weaves'].querySelector('.knott-filter-fields').querySelector('input');input.value='1';await input.fire('input');
-  assert.deepEqual(shelfNames(hooks),before,'Consumer connection is deferred; the existing shelf is untouched.');assert.equal(hooks.pick.disabled,false);assert.equal(client.changes().length,0);
+  assert.deepEqual(shelfNames(hooks),['Solo']);assert.equal(hooks.pick.disabled,true);assert.equal(client.changes().length,0);input.value='';await input.fire('input');assert.deepEqual(shelfNames(hooks),before);assert.equal(hooks.pick.disabled,false);
   await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');await button(hooks.played,'Played').fire('click');await until(()=>hooks['selected-meta'].textContent.includes('3 plays'));assert.equal((await client.get('plays')).length,4);
   dispose();assert.equal(subscriptions(),0);
 });
 
-test('a saved multi-result connected Randomiser still supplies one game to the legacy theme picker',async t=>{
+test('a saved multi-result connected Randomiser supplies a shortlist and choosing does not log',async t=>{
   const updated=structuredClone(weaves);updated[0].resultCount=3;updated[0].fromThread='shelf';
-  const {hooks,client}=await mount(t,{prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify(updated))});
-  assert.equal(hooks.pick.disabled,false);await hooks.pick.fire('click');await until(()=>hooks['selected-title'].textContent==='Azul');assert.equal(client.changes().length,0);
+  const {hooks,client,doc}=await mount(t,{prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify(updated))});
+  assert.equal(hooks.pick.disabled,false);await hooks.pick.fire('click');const shortlist=doc.querySelector('.bg-shortlist');assert.equal(shortlist.hidden,false);assert.equal(shortlist.querySelectorAll('.bg-shortlist-row').length,1);assert.equal(hooks.selection.hidden,true);await button(shortlist,'Choose').fire('click');await until(()=>hooks['selected-title'].textContent==='Azul');assert.equal(client.changes().length,0);
 });
 
 test('a compact extra Weave uses the new presentation while the legacy picker and Played remain available',async t=>{
@@ -637,4 +637,58 @@ test('a compact extra Weave uses the new presentation while the legacy picker an
   const before=shelfNames(hooks);await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');
   await button(hooks.played,'Played').fire('click');await until(()=>section.querySelector('.knott-weave-count')?.textContent==='4');assert.equal((await client.get('plays')).length,4);assert.deepEqual(shelfNames(hooks),before);
   dispose();assert.equal(subscriptions(),0);
+});
+
+
+const connectedFilters={id:'shelf-filters',name:'Game filters',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'players',label:'Players',kind:'range-contains',minField:'min_players',maxField:'max_players'},{id:'time',label:'Time',kind:'maximum',field:'minutes'},{id:'type',label:'Type',kind:'multiselect',field:'categories'}]};
+function withDurations(files, saved=weaves){const structure=parse(files.get('data/schemas/games.yaml'));structure.fields.push({name:'minutes',label:'Minutes',type:'number'});files.set('data/schemas/games.yaml',stringify(structure));files.set('data/strings/games.yaml',stringify(games.map((g,i)=>({...g,...(i===4?{}:{minutes:[45,90,20,30][i]})}))));files.set('fabric/weaves/saved.yaml',stringify(saved));}
+test('mapped numeric duration filter and sorting work without a saved Filter; unknown times stay last',async t=>{
+  const {doc,hooks,client}=await mount(t,{settings:{...options,fields:{games:{duration:'minutes'}}},prepare:({files})=>withDurations(files)});
+  const duration=doc.querySelector('[data-bg-duration]'),sort=doc.querySelector('[data-bg-sort]');assert.equal(duration.parentElement.hidden,false);assert.match(hooks.collection.textContent,/45m/);
+  sort.value='shortest';await sort.fire('change');assert.deepEqual(shelfNames(hooks),['Solo','Spare','Azul','Root','Unknown range']);
+  duration.value='30';await duration.fire('input');assert.deepEqual(shelfNames(hooks),['Solo','Spare']);assert.equal(hooks.pick.disabled,true);
+  await doc.querySelector('[data-bg-view="table"]').fire('click');assert.ok(hooks.collection.querySelector('thead').textContent.includes('Time'));assert.deepEqual(tableNames(hooks),['Solo','Spare']);
+  duration.value='';await duration.fire('input');assert.deepEqual(tableNames(hooks),['Solo','Spare','Azul','Root','Unknown range']);assert.equal(client.changes().length,0);
+});
+test('configured Filter and connected Counter share the Shelf Thread with the catalogue and multi-result picker',async t=>{
+ const updated=structuredClone(weaves);updated[0].selectedIds=[];updated[0].resultCount=3;updated.push(connectedFilters,{id:'matching-games',name:'Matches',type:'counter',source:'games',fromThread:'shelf'});
+ const {doc,hooks,client,dispose,subscriptions}=await mount(t,{settings:{...options,fields:{games:{duration:'minutes'}},weaves:{...options.weaves,filters:'shelf-filters'}},extraWeave:'matching-games',prepare:({files})=>withDurations(files,updated)});
+ const host=doc.querySelector('.bg-connected-filter');assert.equal(host.hidden,false);assert.equal(hooks.players.hidden,true);const player=host.querySelector('[aria-label="Players"]'),time=host.querySelector('[aria-label="Time"]');assert.ok(player&&time);player.value='3';await player.fire('input');time.value='45';await time.fire('input');
+ await until(()=>hooks['extra-weaves'].querySelector('.knott-weave-count')?.textContent==='2');assert.deepEqual(shelfNames(hooks),['Azul','Spare']);await hooks.pick.fire('click');assert.equal(doc.querySelectorAll('.bg-shortlist-row').length,2);assert.equal(client.changes().length,0);
+ await doc.querySelector('[data-bg-reset]').fire('click');await until(()=>shelfNames(hooks).length===5);assert.equal(doc.querySelector('.bg-shortlist').hidden,true);dispose();assert.equal(subscriptions(),0);
+});
+test('invalid configured Filter reports the mismatch and preserves the built-in controls',async t=>{
+ const {doc,hooks}=await mount(t,{settings:{...options,weaves:{...options.weaves,filters:'wrong'}},prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify([...weaves,{...connectedFilters,id:'wrong',thread:'different'}]))});
+ assert.match(doc.querySelector('.bg-filter-message').textContent,/Using built-in filters/);assert.equal(hooks.players.hidden,false);await change(hooks,'players','1');assert.deepEqual(shelfNames(hooks),['Solo']);
+});
+
+
+test('filter interactions reuse the Thread snapshot without fresh collection/schema reads',async t=>{
+  const state=await project(), {doc,hooks}=boardgameDocument({extraWeave:'matching-games'}), counters={get:0,schema:0};
+  const updated=[...weaves,connectedFilters,{id:'matching-games',name:'Matches',type:'counter',source:'games',fromThread:'shelf'}];withDurations(state.files,updated);
+  const original=parse(state.files.get('data/strings/games.yaml'));state.files.set('data/strings/games.yaml',stringify([...original,...Array.from({length:72},(_,i)=>({id:`long-${i}`,title:`Long ${i}`,min_players:1,max_players:5,categories:['Strategy'],available:true,minutes:120}))]));
+  const client={...state.client,get(...args){counters.get++;return state.client.get(...args);},schema(...args){counters.schema++;return state.client.schema(...args);}};
+  const dispose=await mountBoardgames({document:doc,location:{href:base.href},base,client,storage:state.storage,options:{...options,weaves:{...options.weaves,filters:'shelf-filters'}}});t.after(dispose);
+  const before={...counters},host=doc.querySelector('.bg-connected-filter'),time=host.querySelector('[aria-label="Time"]');time.value='30';await time.fire('input');await until(()=>hooks['extra-weaves'].querySelector('.knott-weave-count')?.textContent==='2');
+  await change(hooks,'search','Solo');await until(()=>hooks['extra-weaves'].querySelector('.knott-weave-count')?.textContent==='1');assert.deepEqual(counters,before);assert.deepEqual(shelfNames(hooks),['Solo']);assert.equal(client.changes().length,0);
+});
+test('playing an unplayed game refreshes the shared history contribution without losing the completed Played input',async t=>{
+ const {doc,hooks,client}=await mount(t);const history=doc.querySelector('[data-bg-history]');history.value='unplayed';await history.fire('change');assert.deepEqual(shelfNames(hooks),['Solo','Spare','Unknown range']);
+ await logButton(hooks,'Solo').fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);const played=button(hooks.played,'Played');await played.fire('click');await until(()=>!shelfNames(hooks).includes('Solo'));assert.equal(hooks.selection.hidden,false);assert.equal(button(hooks.played,'Played'),played);assert.equal((await client.get('plays')).length,4);
+});
+
+
+test('an unavailable Games schema leaves the legacy catalogue usable with a visible Thread error',async t=>{
+ const state=await project(),{doc,hooks}=boardgameDocument();const client={...state.client,schema(name){if(name==='games')return Promise.reject(new Error('Schema unavailable'));return state.client.schema(name);}};
+ const dispose=await mountBoardgames({document:doc,location:{href:base.href},base,client,options,storage:state.storage});t.after(dispose);
+ assert.deepEqual(shelfNames(hooks),['Azul','Root','Solo','Spare','Unknown range']);assert.match(doc.querySelector('.bg-active-filters').textContent,/Thread unavailable/);assert.equal(hooks.pick.disabled,true);await change(hooks,'players','1');assert.deepEqual(shelfNames(hooks),['Solo']);
+});
+
+
+test('fixed saved Filter conditions survive clearing and presentation-only updates retain active controls',async t=>{
+ const fixed={...connectedFilters,filters:[{field:'available',operator:'eq',value:true}]};const saved=[...weaves,fixed];
+ const {doc,hooks,client}=await mount(t,{settings:{...options,weaves:{...options.weaves,filters:fixed.id}},prepare:({files})=>withDurations(files,saved)});
+ const host=doc.querySelector('.bg-connected-filter');assert.deepEqual(shelfNames(hooks),['Azul','Solo','Spare','Unknown range']);const time=host.querySelector('[aria-label="Time"]');time.value='30';await time.fire('input');assert.deepEqual(shelfNames(hooks),['Solo','Spare']);
+ await client.stageFile('fabric/weaves/saved.yaml',stringify([...weaves,{...fixed,presentation:'inline'}]));await until(()=>!hooks.pick.disabled||hooks['picker-status'].textContent.includes('No eligible games'));assert.equal(host.querySelector('[aria-label="Time"]'),time);assert.equal(time.value,'30');
+ await doc.querySelector('[data-bg-reset]').fire('click');await until(()=>shelfNames(hooks).length===4);assert.ok(!shelfNames(hooks).includes('Root'));assert.equal(client.changes().length,1);
 });

@@ -4,7 +4,8 @@ import {validKey} from '../../../../knott/core/validation.js';
 const defaults = Object.freeze({
   games: Object.freeze({
     title: 'title', minPlayers: 'min_players', maxPlayers: 'max_players',
-    categories: 'categories', available: 'available', image: 'image'
+    categories: 'categories', available: 'available', image: 'image',
+    duration: 'playing_time', minDuration: 'min_time', maxDuration: 'max_time'
   }),
   plays: Object.freeze({game: 'game_id', date: 'date'})
 });

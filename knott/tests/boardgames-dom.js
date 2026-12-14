@@ -96,6 +96,7 @@ export class BoardgameElement {
     for (const listener of this.events.get(type) || []) await listener(event);
     return event;
   }
+  click() { return this.fire('click'); }
   focus() { this.ownerDocument.activeElement = this; }
   reportValidity() { return true; }
 }

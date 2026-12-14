@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {orderedPlays, playStats, filterGames, playerLabel, resolveGame} from '../../fabric/themes/boardgames/assets/model.js';
+import {orderedPlays, playStats, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from '../../fabric/themes/boardgames/assets/model.js';
 import {resolveFields} from '../../fabric/themes/boardgames/assets/fields.js';
 
 const games = [
@@ -145,4 +145,12 @@ test('explicit source previews accept a stable ID without overriding published r
   assert.equal(resolveGame(config, records, '/renamed-fork/shelf/games/tile-night/', {...options, previewId: undefined}), null);
   assert.equal(resolveGame(config, records, '/any/', {...options, previewId: 'root'}), null);
   assert.equal(resolveGame(config, records, '/any/', {...options, previewId: 'missing'}), null);
+});
+
+
+test('duration ranges use the upper bound, retain unknown values when unrestricted and never guess text',()=>{
+ const records=[{id:'a',title:'A',min_time:15,max_time:30},{id:'b',title:'B',min_time:20,max_time:60},{id:'c',title:'C',min_time:20},{id:'d',title:'D',playing_time:'30–60'},{id:'e',title:'E',playing_time:45},{id:'f',title:'F',min_time:90,max_time:30}];const stats=playStats(records,[]);
+ assert.equal(durationLabel(records[0]),'15–30m');assert.equal(durationLabel(records[2]),'20m+');assert.equal(durationLabel(records[3]),'—');assert.equal(durationLabel(records[5]),'—');
+ assert.deepEqual(filterGames(records,stats,{duration:'45'}).map(g=>g.id),['a','e']);assert.equal(filterGames(records,stats).length,6);
+ assert.deepEqual(sortGames(records,stats,'longest').map(g=>g.id),['b','e','a','c','d','f']);assert.deepEqual(filterGames(records,stats,{duration:'Infinity'}),[]);
 });

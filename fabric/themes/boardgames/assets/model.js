@@ -1,7 +1,7 @@
 /** Board-game presentation rules. All persistent writes remain Knott weaves. */
 import {assertField} from '../../../../knott/core/validation.js';
 import {knotHref} from '../../../../knott/core/routes.js';
-import {resolveFields} from './fields.js?v=boardgames-01.9.1';
+import {resolveFields} from './fields.js?v=boardgames-01.10';
 
 const dateField = {label: 'Play date', type: 'date', required: true};
 const folded = value => String(value).trim().toLocaleLowerCase();
@@ -52,21 +52,25 @@ export function playStats(games, plays, recentLimit = 5, {fields} = {}) {
 }
 
 /** Filters affect the catalog; availability remains a saved picker condition. */
-export function filterGames(games, stats, {query = '', players = '', category = '', neglected = false} = {}, {fields} = {}) {
+export function filterGames(games, stats, {query = '', players = '', category = '', neglected = false, unplayed = false, available = false, duration = ''} = {}, {fields} = {}) {
   const keys = resolveFields(fields).games;
-  const search = folded(query), group = folded(category);
+  const search = folded(query), groups = (Array.isArray(category) ? category : [category]).map(folded).filter(Boolean);
   const selected = typeof players === 'number' ? players : typeof players === 'string' && /^\d+$/.test(players.trim()) ? Number(players) : NaN;
   const hasPlayers = Number.isInteger(selected) && selected > 0;
-  return games.filter(game => {
+  const matches = games.filter(game => {
     if (search && !folded([title(game, keys), ...categories(game, keys)].join(' ')).includes(search)) return false;
-    if (group && !categories(game, keys).some(value => folded(value) === group)) return false;
+    if (groups.length && !categories(game, keys).some(value => groups.includes(folded(value)))) return false;
+    if (available && game[keys.available] !== true) return false;
+    if (unplayed && stats.get(game.id)?.unplayed !== true) return false;
+    if (duration !== '' && (!Number.isFinite(Number(duration)) || !(Number(duration) > 0) || durationBounds(game, keys).max === null || durationBounds(game, keys).max > Number(duration))) return false;
     if (hasPlayers) {
       const min = bound(game[keys.minPlayers]), max = bound(game[keys.maxPlayers]);
       // An unknown range cannot confirm that a game supports the chosen group.
       if (min === null || max === null || selected < min || selected > max) return false;
     }
     return neglected !== true || stats.get(game.id)?.neglected === true;
-  }).sort((a, b) => String(title(a, keys)).localeCompare(String(title(b, keys)), undefined, {sensitivity: 'base', numeric: true}) || a.id.localeCompare(b.id));
+  });
+  return sortGames(matches, stats, 'title', {fields});
 }
 
 export function playerLabel(game, {fields} = {}) {
@@ -90,4 +94,26 @@ export function resolveGame(config, games, pathname, {
     } else if (pathname === href || pathname === `${href}index.html`) return game;
   }
   return null;
+}
+
+// Explicit numeric roles; partial ranges display but do not claim an upper bound.
+function durationBounds(game, keys) {
+  const single = bound(game[keys.duration]), min = bound(game[keys.minDuration]), max = bound(game[keys.maxDuration]);
+  if (min !== null || max !== null) return min !== null && max !== null && min > max ? {min:null,max:null} : {min,max};
+  return {min:single,max:single};
+}
+export function durationLabel(game, {fields} = {}) {
+  const {min,max}=durationBounds(game,resolveFields(fields).games);
+  return min===null ? max===null?'—':`Up to ${max}m` : max===null?`${min}m+`:min===max?`${min}m`:`${min}–${max}m`;
+}
+export function sortGames(games, stats, order='title', {fields}={}) {
+  const keys=resolveFields(fields).games;
+  const alphabet=(a,b)=>title(a,keys).localeCompare(title(b,keys),undefined,{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id);
+  const duration=(a,b)=>{const x=durationBounds(a,keys).max,y=durationBounds(b,keys).max;return x===null?y===null?0:1:y===null?-1:(order==='longest'?y-x:x-y);};
+  return [...games].sort((a,b)=>{const x=stats.get(a.id),y=stats.get(b.id);let n=0;
+    if(order==='shortest'||order==='longest') n=duration(a,b);
+    if(order==='least'||order==='most') n=(order==='most'?-1:1)*((x?.count??0)-(y?.count??0));
+    if(order==='recent') n=(y?.lastPlayed||'').localeCompare(x?.lastPlayed||'');
+    if(order==='unplayed') n=Number(!!y?.unplayed)-Number(!!x?.unplayed);
+    return n||alphabet(a,b);});
 }

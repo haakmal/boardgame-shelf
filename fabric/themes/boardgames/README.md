@@ -1,10 +1,14 @@
 # Boardgames theme
 
-**01.9 · Knott 04.10.2 · 2026-12-10**
+**01.10 · Knott 04.12.3 · 2026-12-14**
 
 The website theme for **Boardgame Shelf**: a compact cover shelf and table, a game picker, play logging and light/dark appearance. Knott supplies the collections, browser drafts and reusable weaves.
 
 Use the [walkthrough](docs/WALKTHROUGH.md) to connect your collection and Loom weaves. Use [Knott’s theming guide](../../../docs/fabric.md) to understand or adapt the theme. Changes are recorded in the [theme changelog](docs/CHANGELOG.md).
+
+## Connected catalogue (01.10)
+
+The catalogue, optional Filter Weave, picker and connected extra Weaves share a named Thread. See the [Connected catalogue guide](docs/CONNECTED-WEAVES.md) for setup, duration role mapping, sorting and multiple random results. The update preserves the existing homepage, settings and data.
 
 ## Theme performance (01.9)
 
@@ -68,6 +72,7 @@ Keep your configuration in `settings.js`. The archive deliberately leaves this f
 
 | Setting | Saved weave |
 | --- | --- |
+| `weaves.filters` | Optional Filter using Games and the theme Thread (`shelf` by default) |
 | `weaves.picker` | A Randomiser using Games |
 | `weaves.played` | Input → Button → Play history → Add entry |
 
@@ -85,7 +90,10 @@ fields: {
     maxPlayers: 'max_players',
     categories: 'categories',
     available: 'available',
-    image: 'image'
+    image: 'image',
+    duration: 'playing_time',
+    minDuration: 'min_time',
+    maxDuration: 'max_time'
   },
   plays: { game: 'game_id', date: 'date' }
 }
