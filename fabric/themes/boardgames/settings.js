@@ -5,10 +5,11 @@ export const settings = {
   games: "games",
   plays: "plays",
   recentPlays: 5,
+  thread: shelf,
   weaves: {
     picker: "available-game-picker",
     played: "record-a-play",
     expansions: "owned-expansions",
-    filter: "game-fiilter",
+    filters: "game-fiilter",
   },
 };

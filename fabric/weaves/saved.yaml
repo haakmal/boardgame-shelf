@@ -73,4 +73,16 @@
       kind: maximum
       label: Play time (min)
       field: play_time
+    - id: control-4
+      kind: toggle
+      label: Available only
+      field: available
+    - id: control-5
+      kind: maximum
+      label: Difficulty
+      field: complexity
+    - id: control-6
+      kind: toggle
+      label: Is expansion?
+      field: expansion
   id: game-fiilter
