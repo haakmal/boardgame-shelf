@@ -1,3 +1,4 @@
+import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
 import {structuredSchemaEditor} from './structured-editor.js';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
@@ -19,12 +20,12 @@ import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.13.2';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.14.1';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.14.2';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.14.1';
+import { recordFields, fieldTypes } from './fields.js?v=04.14.2';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -422,7 +423,9 @@ function renderRecords() {
   // replace the snapshot, so search and display never reuse an old revision.
   const dependencies=[knots,schema,referenceLabels,relationLabels];
   if (!recordSnapshot || dependencies.some((value,index)=>value!==recordSnapshot.dependencies[index])) {
-    recordSnapshot={dependencies,index:createRecordIndex(knots,[...Object.keys(referenceLabels),...relationLabels.keys()],fieldValue)};
+    const summary=createReferenceSummaries(schema,referenceLabels);
+    const referenceKeys=schema.fields.filter(field=>field.type==='markdown'&&field.internalReferences).map(field=>field.name);
+    recordSnapshot={dependencies,summary,index:createRecordIndex(knots,[...Object.keys(referenceLabels),...relationLabels.keys(),...referenceKeys],(record,key)=>{const parts=summary(record,key);return parts?summaryText(parts):fieldValue(record,key);})};
   }
   const query = $('search').value.trim().toLowerCase();
   const layout=editor?.kind==='schema'&&editor.openField==='columns'?editor.data:schema;
@@ -442,7 +445,7 @@ function renderRecords() {
     replaceRecords(empty);renderedKnots={snapshot:recordSnapshot,key,root:null};return;
   }
   const root=recordView({schema:layout,records,selected,view,fullDetails,label,
-    fieldValue:recordSnapshot.index.value,onOpen:safe(openRecord),sort,onSort:changeSort});
+    fieldValue:recordSnapshot.index.value,referenceSummary:recordSnapshot.summary,onOpen:safe(openRecord),sort,onSort:changeSort});
   replaceRecords(root);renderedKnots={snapshot:recordSnapshot,key,root};
 }
 

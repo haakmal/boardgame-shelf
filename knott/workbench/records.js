@@ -1,4 +1,5 @@
 import { el, button, icon } from './dom.js';
+import {summaryText} from './reference-summary.js?v=04.14.2';
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 export function nextSort(current, key) {
@@ -71,9 +72,10 @@ function activateRow(row, onOpen) {
   });
 }
 
-function tableValue(value, label) {
+function tableValue(value, label, parts) {
   const node = el('span', value, 'table-cell-value');
   node.dataset.label = label;
+  if(parts){node.replaceChildren();for(const part of parts){const span=el('span',part.text,part.kind==='reference'?'table-reference':part.kind==='missing'?'table-reference-missing':'');if(part.kind==='missing')span.title='Unresolved Field reference';node.append(span);}}
   return node;
 }
 
@@ -188,12 +190,12 @@ export function updateRecordSelection(root, selected) {
 
 /** Render supplied records; the Workbench owns filtering, selection and editing. */
 export function recordView({
-  schema, records, selected, view, fullDetails, label, fieldValue, onOpen, sort, onSort
+  schema, records, selected, view, fullDetails, label, fieldValue, onOpen, sort, onSort, referenceSummary
 }) {
   const columns = recordColumns(schema,fullDetails);
   const primary = columns[0];
   const activeSort=sort && columns.includes(sort.key)?sort:null;
-  records=sortItems(records,activeSort,(record,key)=>recordSortValue(schema,record,key,fieldValue));
+  records=sortItems(records,activeSort,(record,key)=>{const parts=view==='table'?referenceSummary?.(record,key):null;return parts?summaryText(parts):recordSortValue(schema,record,key,fieldValue);});
   const labels = new Map(schema.fields.map(field=>[field.name,field.label||field.name]));
   const labelOf = name => labels.get(name) || name;
   const rows = new Map();
@@ -202,7 +204,8 @@ export function recordView({
     const { wrapper, body } = tableFrame(`${label} table`, 'Knots', columns.map(key=>({key,label:labelOf(key)})), 'data-table', activeSort, onSort);
     for (const knot of records) {
       const row = el('tr');
-      const recordLabel = fieldValue(knot, primary);
+      const primaryParts=referenceSummary?.(knot,primary);
+      const recordLabel = primaryParts?summaryText(primaryParts):fieldValue(knot, primary);
       row.classList.toggle('active', selected === knot.id);
       columns.forEach((name, index) => {
         const cell = el('td');
@@ -211,12 +214,13 @@ export function recordView({
         if (index === 0) {
           const select = button(recordLabel, () => onOpen(knot));
           select.title = recordLabel;
+          if(primaryParts){select.replaceChildren();for(const part of primaryParts)select.append(el('span',part.text,part.kind==='reference'?'table-reference':part.kind==='missing'?'table-reference-missing':''));}
           select.setAttribute('aria-label', `Inspect ${recordLabel}`);
           if (selected === knot.id) select.setAttribute('aria-current', 'true');
           cell.append(select);
           rows.set(knot.id,{row,control:select});
         } else {
-          cell.append(tableValue(fieldValue(knot, name), `${labelOf(name)} for ${recordLabel}`));
+          cell.append(tableValue(fieldValue(knot, name), `${labelOf(name)} for ${recordLabel}`, referenceSummary?.(knot,name)));
         }
         row.append(cell);
       });

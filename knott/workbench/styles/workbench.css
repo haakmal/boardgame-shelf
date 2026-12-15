@@ -462,3 +462,17 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .markdown-toolbar select { width:100%; }
 .markdown-preview .knott-reference { text-decoration:underline dotted; text-underline-offset:3px; }
 .markdown-preview .knott-reference-missing { color:var(--error); text-decoration:underline wavy; }
+
+/* Compact, non-interactive reference previews share the Workbench palette. */
+.table-reference { background:var(--selected); color:var(--text); border-radius:2px; padding-inline:2px; box-decoration-break:clone; }
+.table-reference-missing { color:var(--muted); text-decoration:underline dotted; text-underline-offset:2px; }
+.reference-picker { flex-basis:100%; min-width:0; display:grid; gap:var(--space-2); padding:var(--space-2); border-top:1px solid var(--border); }
+.reference-picker[hidden] { display:none; }
+.reference-picker input { width:100%; min-width:0; }
+.reference-result-status { color:var(--muted); font-size:.8rem; margin:0; }
+.reference-results { display:grid; max-height:15rem; overflow:auto; border:1px solid var(--border); border-radius:var(--radius); }
+.reference-results:empty { display:none; }
+.markdown-toolbar .reference-result { display:grid; gap:2px; text-align:left; width:100%; min-width:0; border:0; border-radius:0; padding:var(--space-2); overflow-wrap:anywhere; white-space:normal; }
+.markdown-toolbar .reference-result + .reference-result { border-top:1px solid var(--border); }
+.markdown-toolbar .reference-result:hover,.markdown-toolbar .reference-result:focus-visible { background:var(--hover); }
+.reference-result small { color:var(--muted); font-family:var(--mono); font-size:.72rem; }

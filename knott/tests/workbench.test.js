@@ -1409,3 +1409,19 @@ await test('Workbench Remember me control persists only when checked and sign ou
   const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_ACCESS_UI:'remember'},timeout:15000});
   assert.equal(result.status,0,result.stdout+result.stderr);
 });
+
+await test('reference-aware table cells render safe highlights and the searchable picker preserves the insertion range',async()=>{
+  const {createReferenceSummaries}=await import('../workbench/reference-summary.js');
+  const {mountMarkdownEditor}=await import('../workbench/markdown-editor.js');
+  const structure={presentation:{primary:'title',secondary:['method']},fields:[{name:'title',type:'text'},{name:'method',type:'markdown',internalReferences:true},{name:'servings',type:'number'}]};
+  const row={id:'test',title:'Recipe',method:'Use [[servings]] bowls. `[[literal]]`',servings:2};
+  const root=recordView({schema:structure,records:[row],view:'table',fullDetails:false,label:'Recipes',fieldValue:(record,key)=>String(record[key]??''),onOpen:()=>{},referenceSummary:createReferenceSummaries(structure)});
+  const highlight=root.querySelector('.table-reference');assert.equal(highlight.textContent,'2');assert.match(root.querySelector('.table-cell-value').textContent,/Use 2 bowls\. \[\[literal\]\]/);assert.doesNotMatch(root.querySelector('.table-cell-value').textContent,/\[\[servings\]\]/);
+  const wrapper=new Element(),area=new Element('textarea');wrapper.append(area);area.value='Add something now';area.selectionStart=4;area.selectionEnd=13;
+  area.setSelectionRange=(a,b)=>{area.selectionStart=a;area.selectionEnd=b;};area.setRangeText=(value,a,b)=>{area.value=area.value.slice(0,a)+value+area.value.slice(b);};let commits=0;
+  mountMarkdownEditor(wrapper,area,()=>{commits++;},{choices:()=>[{label:'Parsley',value:'ingredients.id=parsley'},{label:'Parsley quantity',value:'ingredients.id=parsley.quantity'},{label:'Servings',value:'servings'}],resolveReference:()=>({text:'2 g parsley',target:'ingredients.id=parsley'})});
+  const insert=wrapper.querySelectorAll('button').find(b=>b.textContent==='Insert reference');await insert.fire('click');const picker=wrapper.querySelector('.reference-picker'),search=picker.querySelector('input');assert.equal(document.activeElement,search);assert.equal(picker.hidden,false);assert.equal(picker.querySelectorAll('.reference-result').length,3);
+  search.value='parsley quantity';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,1);await search.fire('keydown',{key:'Enter'});assert.equal(area.value,'Add [[ingredients.id=parsley.quantity]] now');assert.equal(commits,1);assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);
+  await insert.fire('click');search.value='nonexistent';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,0);assert.equal(picker.querySelector('.reference-result-status').textContent,'No matching references');await search.fire('keydown',{key:'Enter'});assert.equal(commits,1);
+  await picker.fire('keydown',{key:'Escape',target:search,stopPropagation(){}});assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);
+});

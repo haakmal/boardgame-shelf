@@ -54,7 +54,7 @@ A required Structured list must contain at least one item. Required subfields mu
 
 ## Reference values inside Markdown
 
-Enable **Internal Field references** in the Markdown Field settings. The editor adds an Insert reference action. Select a Field, a list item or one of its subfields, or type the syntax directly:
+Enable **Internal Field references** in the Markdown Field settings. The editor adds an Insert reference action. Search by Field label, item label or stable key, then choose a result (Enter selects the first match; arrow keys move between results). Escape closes the picker without changing the Markdown. You can also type the syntax directly:
 
 | Syntax | Resolves to |
 | --- | --- |
@@ -65,7 +65,7 @@ Enable **Internal Field references** in the Markdown Field settings. The editor 
 | `[[ingredients.id=flour.unit]]` | Its unit |
 | `[[ingredients.id=flour.ingredient]]` | Its ingredient name |
 
-The grammar is `[[field]]` or `[[source.id=value.output-field]]`, with the last part optional. Only `id` matching is supported. This is a reference to the current Knot, not a query, not a cross-Knot wiki link, and not arbitrary nested traversal. Markdown and computed Relations cannot be reference targets. A defined but empty optional value renders empty. Unknown Fields, items and subfields are visibly marked in Preview and block saving/publishing opted-in Markdown. Fix references before deleting items. Write `\[[literal]]` or use inline/fenced code to display syntax literally. Markdown Fields without this option retain their existing behaviour.
+The grammar is `[[field]]` or `[[source.id=value.output-field]]`, with the last part optional. Only `id` matching is supported. This is a reference to the current Knot, not a query, not a cross-Knot wiki link, and not arbitrary nested traversal. Markdown and computed Relations cannot be reference targets. A defined but empty optional value renders empty. Unknown Fields, items and subfields are visibly marked in Preview and block saving/publishing opted-in Markdown. Fix references before deleting items. Write `\[[literal]]` or use inline/fenced code to display syntax literally. Markdown Fields without this option retain their existing behaviour. In the Knots table, enabled Markdown with references is displayed as a compact, single-line preview, with resolved values highlighted and unresolved tokens marked. Search also matches resolved text; source and detail editing retain the original syntax. Inline code and escaped references remain literal.
 
 ## Fabric and custom interactions
 

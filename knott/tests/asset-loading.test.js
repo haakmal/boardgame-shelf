@@ -105,10 +105,10 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
-    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), ['knott/workbench/workbench.js','knott/workbench/styles/workbench.css','knott/workbench/records.js','knott/workbench/loom.js','knott/core/knott.js','knott/core/github.js','fabric/weaves/runtime.js','fabric/weaves/input.js','fabric/weaves/input-config.js'].includes(file)?'04.14.1':file==='knott/workbench/site-appearance.js'?'04.13.2':file==='fabric/weaves/style.css'?'04.12.3':'04.9.4', `${file}: maintenance patch is missing`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), ['knott/workbench/workbench.js','knott/workbench/styles/workbench.css','knott/workbench/records.js'].includes(file)?'04.14.2':['knott/workbench/loom.js','knott/core/knott.js','knott/core/github.js','fabric/weaves/runtime.js','fabric/weaves/input.js','fabric/weaves/input-config.js'].includes(file)?'04.14.1':file==='knott/workbench/site-appearance.js'?'04.13.2':file==='fabric/weaves/style.css'?'04.12.3':'04.9.4', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
-  assert.ok(modules.has(new URL('knott/workbench/fields.js?v=04.14.1',base).href),'List field editor uses its new asset URL.');
+  assert.ok(modules.has(new URL('knott/workbench/fields.js?v=04.14.2',base).href),'List field editor uses its new asset URL.');
   assert.ok(modules.has(new URL('knott/workbench/configuration.js?v=04.9.4', base).href), 'Configuration uses the current editor.');
   assert.ok(modules.has(new URL('knott/workbench/local-lock.js?v=04.14',base).href));
   assert.ok(modules.has(new URL('knott/core/theme-contract.js?v=04.13.2',base).href));
