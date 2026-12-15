@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Fabric / Collection composition</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../../weaves/style.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><p class="eyebrow">Fabric example</p><h1>Games directory</h1><p>Ordinary HTML and CSS. Each card binds only the Fields it needs.</p></header>
+  <main>
+    <!-- Place a saved Filter with Thread example_games here, outside the scope. -->
+    <section data-knott-string="games" data-knott-thread="example_games">
+      <template data-knott-repeat>
+        <article class="game-card">
+          <h2><a data-knott-link data-knott-field="title"></a></h2>
+          <p class="categories" data-knott-field="categories"></p>
+          <dl><div><dt>Players</dt><dd><span data-knott-field="min_players"></span>–<span data-knott-field="max_players"></span></dd></div></dl>
+        </article>
+      </template>
+      <div data-knott-results class="game-grid" aria-live="polite"><p>Loading games…</p></div>
+    </section>
+  </main>
+  <footer><a href="../../../docs/?guide=regions">Regions and reference themes</a><a href="../../../knott/">Workbench</a></footer>
+  <script type="module" src="../../weaves/embed.js"></script>
+</body>
+</html>

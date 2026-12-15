@@ -510,3 +510,27 @@ test('Fabric publishes authored Field/repeat layouts, partials, current Knot and
  assert.match(detail,/<h1 data-knott-field="title">Azul<\/h1>/);assert.match(detail,/\{\{title\}\} &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
  const good=detail;await write(root,'fabric/themes/index/partials/header.html','<!--knott:include header-->');await assert.rejects(publish({root,basePath:'/fork/'}),/Recursive/);assert.equal(await read(root,'dist/games/azul/index.html'),good);
 });
+
+test('reference theme settings, Regions and the directory partial publish without replacing authored files',async t=>{
+ const {root,config,schema}=await fixture(t);
+ await fs.cp(path.join(sourceRoot,'fabric/themes/index'),path.join(root,'fabric/themes/index'),{recursive:true});
+ config.fabric.themeSettings={index:{settings:{density:'compact',width:'wide'},regions:{introduction:['total']}}};
+ config.weaves='fabric/weaves/saved.yaml';await write(root,config.weaves,[{id:'total',name:'Total',type:'counter',source:'games'}]);
+ schema.presentation.layouts={index:{collection:'directory'}};
+ await write(root,'knott.yaml',config);await write(root,'data/schemas/games.yaml',schema);
+ const homepage=await read(root,'index.html');await publish({root,baseURL:'https://example.test/fork/'});
+ const home=await read(root,'dist/index.html'),collection=await read(root,'dist/games/index.html');
+ assert.match(home,/data-knott-density="compact"/);assert.match(collection,/data-knott-width="wide"/);assert.match(collection,/class="index-directory"/);assert.match(collection,/data-knott-region="introduction" data-knott-region-built=""><section class="knott-weave" data-knott-weave="total"/);
+ assert.match(collection,/href="\/fork\/games\/azul\/"/);assert.match(collection,/href="\/fork\/fabric\/themes\/">Themes/);assert.doesNotMatch(collection,/knott:include/);assert.doesNotMatch(home,/data-knott-weave="total"/);assert.equal(await read(root,'index.html'),homepage);
+ const previous=collection;config.fabric.themeSettings.index.regions.introduction=['missing'];await write(root,'knott.yaml',config);
+ await assert.rejects(publish({root,baseURL:'https://example.test/fork/'}),/missing Weave missing/);assert.equal(await read(root,'dist/games/index.html'),previous);
+});
+
+test('placed Filter contributes fixed conditions to published declarative collection bindings',async t=>{
+ const {root,config}=await fixture(t);config.fabric.themeSettings={index:{regions:{toolbar:['available']}}};config.weaves='fabric/weaves/saved.yaml';
+ await write(root,'knott.yaml',config);await write(root,'fabric/themes/index/theme.yaml',{format:1,name:'Index',regions:[{id:'toolbar',label:'Toolbar'}]});
+ await write(root,config.weaves,[{id:'available',name:'Available',type:'filter-controls',source:'games',thread:'shelf',filters:[{field:'available',operator:'eq',value:true}],controls:[{id:'title',kind:'search',field:'title',label:'Search'}]}]);
+ await write(root,'fabric/themes/index/index.html','<!doctype html><html><head><title>{{title}}</title></head><body><div data-knott-region="toolbar"></div><section data-knott-string="current" data-knott-thread="shelf"><template data-knott-repeat><article><a data-knott-link data-knott-field="title"></a></article></template><div data-knott-results></div></section><script type="module" src="{{base}}fabric/weaves/embed.js"></script></body></html>');
+ await publish({root,baseURL:'https://example.test/fork/'});const page=await read(root,'dist/games/index.html');
+ assert.match(page,/data-knott-weave="available"/);assert.match(page,/<div data-knott-results><p class="empty-value">No matching Knots/);assert.doesNotMatch(page,/>Azul<\/a>/);
+});

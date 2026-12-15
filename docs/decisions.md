@@ -69,3 +69,5 @@ Presentation is optional and independent of behaviour. Block is the unchanged de
 ## 04.13.1 — Fabric composition
 
 Author HTML, not a new expression language. Binding scopes are explicit, non-interactive fragments; native templates repeat data into an owned results container. The shared renderer escapes values and validates destinations. Publication expands named partials and renders initial results; the standard embed loader enhances them with the same Thread registry. Named layouts are theme-scoped in String presentation. Configuration categories are hidden behind one contextual panel; presentation settings may remain directly visible. The existing charter is unchanged.
+
+04.13.2: Regions hold ordered saved-Weave IDs, not arbitrary rich content or a new builder. Native disclosure sections share the Workbench spacing tokens. Reference themes expose actual CSS-backed settings.

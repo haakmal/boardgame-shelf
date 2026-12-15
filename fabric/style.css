@@ -59,3 +59,6 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preview-help summary { display: block; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); border-radius: 50%; text-align: center; cursor: pointer; }
 .preview-help p { max-width: 30rem; margin: .5rem 0 0; }
 @media (max-width: 520px) { .knot-field { grid-template-columns: 1fr; gap: .35rem; } }
+
+/* Regions only consume space when they contain placements. */
+[data-knott-region]:not(:empty) { display:grid; gap:1rem; margin-block:1rem; min-width:0; }

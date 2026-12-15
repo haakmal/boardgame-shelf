@@ -27,7 +27,7 @@ export function assertThemeSetting(def, value, strings) {
 
 export function assertThemeContract(value) {
   validateData(value);
-  allowed(value,['format','name','version','description','settings','roles','threads','layouts'],'contract');
+  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions'],'contract');
   if(value.format!==1)fail('unsupported format; expected 1.');
   text(value.name,'name');
   for(const key of ['version','description'])if(own(value,key))text(value[key],key);
@@ -65,6 +65,13 @@ export function assertThemeContract(value) {
         if(typeof def.template!=='string'||!/^layouts\/[a-zA-Z0-9][a-zA-Z0-9_-]*\.html$/.test(def.template))fail(`${def.id}: layout must be an HTML file in layouts/.`);
       }
     }
+  }
+  const regionIds=new Set();
+  for(const def of items(value.regions??[],'regions')){
+    allowed(def,['id','label','description'],'region');text(def.label,'Region label');
+    if(!validKey(def.id)||regionIds.has(def.id))fail(`invalid or duplicate Region ${def.id}.`);
+    if(own(def,'description'))text(def.description,`${def.id} description`);
+    regionIds.add(def.id);
   }
   return value;
 }
@@ -116,11 +123,12 @@ export function assertThemeSettingsShape(value) {
   object(value,'themeSettings');validateData(value);
   for(const [id,entry] of Object.entries(value)){
     if(!validKey(id))fail('invalid theme settings folder.');
-    allowed(entry,['settings','roles'],id);
+    allowed(entry,['settings','roles','regions'],id);
     for(const group of ['settings','roles'])if(own(entry,group)){
       object(entry[group],`${id}.${group}`);
       for(const [key,v] of Object.entries(entry[group]))if(!validKey(key)||!['string','number','boolean'].includes(typeof v)||(group==='roles'&&!validKey(v)))fail(`invalid ${id}.${group}.${key}.`);
     }
+    if(own(entry,'regions')){object(entry.regions,`${id}.regions`);for(const [key,ids] of Object.entries(entry.regions))if(!validKey(key)||!Array.isArray(ids)||ids.some(v=>!threadId(v))||new Set(ids).size!==ids.length)fail(`invalid ${id}.regions.${key}.`);}
   }
 }
 
@@ -129,9 +137,9 @@ export function mergeThemeSettings(existing={}, patch) {
   assertThemeSettingsShape(existing);object(patch,'themeSettings patch');validateData(patch);
   const result=copy(existing);
   for(const [id,entry] of Object.entries(patch)){
-    if(!validKey(id))fail('invalid theme folder.');allowed(entry,['settings','roles'],id);
+    if(!validKey(id))fail('invalid theme folder.');allowed(entry,['settings','roles','regions'],id);
     const next=copy(result[id]||{});
-    for(const group of ['settings','roles'])if(own(entry,group)){
+    for(const group of ['settings','roles','regions'])if(own(entry,group)){
       object(entry[group],group);const values={...next[group]};
       for(const [key,value] of Object.entries(entry[group])){if(!validKey(key))fail(`invalid ${group} key.`);if(value===null)delete values[key];else values[key]=value;}
       if(Object.keys(values).length)next[group]=values;else delete next[group];
@@ -171,6 +179,15 @@ export async function validateThemeOverrides(knott, manifest, id, {fresh=false}=
   const context=await loadThemeContext(knott,manifest,id,{fresh});if(!context)fail(`${id}: settings need a theme.yaml contract.`);
   for(const [key,value] of Object.entries(saved.settings||{})){
     const def=context.contract.settings?.find(item=>item.key===key);if(!def)fail(`${id}: unknown setting ${key}.`);assertThemeSetting(def,value,manifest.strings);
+  }
+  if(Object.keys(saved.regions||{}).length){
+    const raw=await knott.readFile(manifest.weaves||'fabric/weaves/saved.yaml',{optional:true,fresh});
+    const weaves=raw==null?[]:parse(raw);
+    if(!Array.isArray(weaves))fail('Saved Weaves must be a list.');
+    for(const [key,ids] of Object.entries(saved.regions)){
+      if(!context.contract.regions?.some(r=>r.id===key))fail(`${id}: unknown Region ${key}.`);
+      for(const weave of ids)if(!weaves.some(w=>w?.id===weave))fail(`${key}: missing Weave ${weave}.`);
+    }
   }
   const schemas=new Map();
   for(const [key,value] of Object.entries(saved.roles||{})){

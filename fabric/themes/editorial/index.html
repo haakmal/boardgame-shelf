@@ -7,20 +7,24 @@
   <title><!--knott:title-->Knott<!--/knott:title--></title>
   <!--knott:head--><!--/knott:head-->
   <link rel="stylesheet" href="../../../fabric/style.css">
+  <link rel="stylesheet" href="../../../fabric/weaves/style.css">
   <link id="theme-style" rel="stylesheet" href="../../../fabric/themes/editorial/style.css">
 </head>
 <body>
   <main data-string="" data-view="editorial" data-theme="editorial">
     <h1 id="title"><!--knott:title-->Knott<!--/knott:title--></h1>
+    <div data-knott-region="introduction"></div>
     <!--knott:content-->
     <p id="status" role="status">Loading…</p>
     <div id="knots"></div>
     <!--/knott:content-->
+    <div data-knott-region="after_collection"></div>
   </main>
   <footer>
     <a href="../../../fabric/themes/">Themes</a>
     <a href="../../../knott/">Workbench <span aria-hidden="true">↗</span></a>
   </footer>
-  <script type="module" src="../../../fabric/app.js"></script>
+  <script type="module" src="../../../fabric/app.js?v=04.13.2"></script>
+  <script type="module" src="../../../fabric/weaves/embed.js"></script>
 </body>
 </html>

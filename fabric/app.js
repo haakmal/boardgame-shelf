@@ -1,9 +1,10 @@
 // Optional presentation layer. The API still returns ordinary records and arrays.
-import { knott } from '../knott/core/knott.js';
+import { knott } from '../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
 import { isEntryOnly, knotHref, normalizeBasePath, stringPath } from '../knott/core/routes.js';
 import { escapeHTML, renderKnotDetails } from '../knott/core/content.js';
 import { resolveRelations, showRelation } from '../knott/core/relations.js';
 import { hasFieldValue } from '../knott/core/field-values.js';
+import {applyReferenceSettings} from '../knott/core/reference-themes.js?v=04.13.2';
 
 export function displayValue(value) {
   if (value === null || value === undefined || value === '') return '—';
@@ -196,6 +197,7 @@ export function mountIndex(root, store = knott, {thread, published = false, base
       if (current !== revision) return;
       model = next;
       const selectedTheme = root.dataset.theme || model.config.fabric?.theme || 'index';
+      applyReferenceSettings(doc,model.config,selectedTheme);
       const view = root.dataset.view || ({ index: 'list', editorial: 'editorial', table: 'table' }[selectedTheme] || 'list');
       const style = doc.getElementById?.('theme-style');
       if (style && /^[a-z][a-z0-9_-]*$/.test(selectedTheme)) style.href = `${model.basePath}fabric/themes/${selectedTheme}/style.css`;

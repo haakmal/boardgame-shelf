@@ -59,3 +59,19 @@ test('role type and reference-target compatibility, immutable legacy adaptation 
  const result=applyThemeOverrides(contract,legacy,{settings:{title:'Project',count:2},roles:{duration:'minutes'}});
  assert.equal(result.title,'Project');assert.equal(result.recentPlays,2);assert.deepEqual(result.fields.games,{duration:'minutes',image:'cover'});assert.equal(legacy.fields.games.duration,'old');assert.equal(result.other,legacy.other);
 });
+
+test('Region placements are ordered manifest overrides; invalid IDs leave prior drafts intact',async()=>{
+ const {store,files}=fixture();const withRegions={...contract,regions:[{id:'toolbar',label:'Toolbar'},{id:'after',label:'After collection'}]};
+ files.set('fabric/themes/shelf/theme.yaml',stringify(withRegions));files.set('fabric/weaves/saved.yaml',stringify([{id:'a',type:'counter',source:'games'},{id:'b',type:'counter',source:'plays'}]));
+ await store.setFabric({themeSettings:{shelf:{regions:{toolbar:['b','a']}}}});
+ assert.deepEqual((await store.config()).fabric.themeSettings.shelf.regions,{toolbar:['b','a']});
+ const before=store.changes();
+ for(const regions of [{toolbar:['a','a']},{toolbar:['missing']},{unknown:['a']},{toolbar:'a'},{toolbar:['../unsafe']}]){
+  await assert.rejects(store.setFabric({themeSettings:{shelf:{regions}}}),/Theme contract/);assert.deepEqual(store.changes(),before);
+ }
+ await store.setFabric({themeSettings:{shelf:{settings:{title:'Keep'},regions:{after:['a']}}}});
+ await store.setFabric({themeSettings:{shelf:{regions:{toolbar:null}}}});
+ assert.deepEqual((await store.config()).fabric.themeSettings.shelf,{settings:{title:'Keep'},regions:{after:['a']}});
+ assert.throws(()=>assertThemeContract({...contract,regions:[{id:'x',label:'First'},{id:'x',label:'Second'}]}),/duplicate Region/);
+ assert.throws(()=>assertThemeContract({...contract,regions:[{id:'../x',label:'Unsafe'}]}),/invalid/);
+});

@@ -294,3 +294,7 @@ Test the homepage, a collection and a record, including a project subfolder, Ent
 When distributing an update, keep stable public entry paths where possible. An optional loader can read release metadata and choose versioned assets; its own cached older copy must still find a working entry point. Knott does not automatically version arbitrary custom theme scripts. Theme authors should maintain their asset versions so site owners do not repeatedly edit homepage references.
 
 A TAR overlay adds or replaces files but cannot remove old paths. A reorganisation needs explicit moves or a cleanup step that preserves edited copies. Preserve site-specific settings, authored homepage sections, collections and saved weave configurations. Keep a changelog and explain what changed, how to test it and how to revert the update. Review remote CMS commits before pushing; use the [update guide](updates.md) for the Git workflow.
+
+## Theme contracts, Fabric composition and Regions
+
+The supplied themes now offer optional appearance settings and named placements for saved Weaves. For the current configuration and authoring APIs, see [Theme contracts](theme-contracts.md), [Fabric composition](fabric-composition.md), [Regions and reference themes](regions.md), [Connected Weaves](connected-weaves.md) and [Weave presentation](weave-presentation.md). These guides extend the examples above; the three-file theme remains valid.

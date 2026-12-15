@@ -85,3 +85,7 @@ The publisher expands these includes before slot replacement and bindings. A par
 ## Verify a design
 
 Run `npm run check` (Node 24), then `npm run publish:site -- --base-url http://localhost:8123/` and `npm run dev -- --dir dist --port 8123`. Inspect actual generated routes, disabled-JavaScript output, responsive layout, keyboard links, escaping, empty matches, shared filters, role mappings and source drafts. The publisher reads files on disk; export/review browser drafts before a local build. No content migration is needed. Keep the design charter and existing save/publish workflow.
+
+## Optional Regions
+
+Place theme-declared Regions outside binding scopes. See [Regions and reference themes](regions.md) for configuration and examples.

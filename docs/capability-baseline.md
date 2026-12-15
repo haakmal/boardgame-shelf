@@ -30,3 +30,5 @@ See the [design charter](principles.md) for release gates and [Threads](threads.
 04.13 protects the three-file theme default, optional validated contracts, existing settings.js, per-theme atomic overrides and reset, compatible Field role selection, draft-aware source previews, active-theme and saved-Weave Thread discovery, manual names, and non-executing metadata inspection. The publisher rejects invalid explicit mappings before replacing the last good build.
 
 04.13.1 protects opt-in static/live authored Field scopes and repeat templates, shared Thread snapshots, fixed-filter initial output, named layouts per theme, bounded partials and the collapsed theme configuration. Existing source templates and saved settings remain valid; binding errors and missing selected layouts stop publication before replacing output.
+
+04.13.2: optional Regions, reference-theme appearance controls, and native disclosure sections must preserve existing layouts, authored content, configuration and Input state. See [Regions](regions.md).

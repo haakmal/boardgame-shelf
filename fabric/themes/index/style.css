@@ -3,3 +3,11 @@ body { max-width: 44rem; }
 h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 650; letter-spacing: -.045em; }
 .knot-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
 .knot-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); }
+
+/* Optional Appearance overrides. Default values leave the original layout intact. */
+body[data-knott-reference-theme="index"][data-knott-width="wide"] { max-width:60rem; }
+body[data-knott-reference-theme="index"][data-knott-density="compact"] .knot-list li { padding:.45rem 0; }
+/* Optional named layout: the same schema-selected titles in an authored grid. */
+.index-directory .knot-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:0; border-left:1px solid var(--line); }
+.index-directory .knot-list li { padding:1rem; border-right:1px solid var(--line); min-width:0; overflow-wrap:anywhere; }
+body[data-knott-reference-theme="index"][data-knott-density="compact"] .index-directory .knot-list li { padding:.5rem .75rem; }

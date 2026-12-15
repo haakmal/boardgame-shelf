@@ -1,0 +1,29 @@
+format: 1
+name: Index
+version: "04.13.2"
+description: A quiet list of records.
+settings:
+  - key: density
+    label: Density
+    group: appearance
+    type: select
+    options: [comfortable, compact]
+    default: comfortable
+  - key: width
+    label: Page width
+    group: appearance
+    type: select
+    options: [default, wide]
+    default: default
+regions:
+  - id: introduction
+    label: Before collection
+    description: Above the collection on its published page.
+  - id: after_collection
+    label: After collection
+    description: Below the collection on its published page.
+layouts:
+  collection:
+    - id: directory
+      label: Directory grid
+      template: layouts/directory.html

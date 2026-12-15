@@ -8,6 +8,8 @@ import { parse } from './core/yaml.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
 import {loadThemeContract, loadThemeContext, roleSource, themeLayout, assertThemeSettingsShape, validateThemeOverrides} from './core/theme-contract.js';
 import { bindingScopes, renderPageBindings } from './core/fabric-bindings.js';
+import {renderRegions} from './core/fabric-regions.js';
+import {renderReferenceSettings} from './core/reference-themes.js';
 import { assertRelationSchemas } from './core/relations.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
@@ -240,7 +242,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     let rolesPromise,savedWeavesPromise;
     async function savedWeavesForBindings(){const file=config.weaves||'fabric/weaves/saved.yaml';const raw=sources.get(file)??(await exists(path.join(root,file))?await readSource(root,file):null);if(raw===null)return [];const value=parse(raw);if(!Array.isArray(value))throw new Error('Saved weaves must contain a list.');return value;}
     async function composed(template, pageValues, options, context={}) {
-      const html=renderTemplate(template,pageValues,options);
+      const html=renderReferenceSettings(renderRegions(renderTemplate(template,pageValues,options),contract,config.fabric?.themeSettings?.[theme]?.regions),config,theme);
       if(!/data-knott-(?:string|knot)\b/i.test(template)||!bindingScopes(html).length)return html;
       rolesPromise??=(async()=>{const ctx=await loadThemeContext(themeReader,config,theme),result={};for(const def of ctx?.contract.roles||[]){const source=roleSource(def,ctx);if(source&&ctx.roles[def.key])(result[source]??={})[def.key]=ctx.roles[def.key];}return result;})();
       savedWeavesPromise??=savedWeavesForBindings();

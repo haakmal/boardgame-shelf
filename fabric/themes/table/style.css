@@ -7,3 +7,7 @@ th, td { padding: .8rem 1rem; vertical-align: top; text-align: left; white-space
 thead th { font-size: .8rem; color: var(--muted); background: var(--surface); }
 tbody th { font-weight: 600; }
 tr + tr > *, tbody tr:first-child > * { border-top: 1px solid var(--line); }
+
+/* Optional Appearance overrides. Default values leave the original layout intact. */
+body[data-knott-reference-theme="table"][data-knott-width="wide"] { max-width:none; }
+body[data-knott-reference-theme="table"][data-knott-density="compact"] :is(th,td) { padding:.4rem .65rem; }

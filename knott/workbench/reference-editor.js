@@ -1,3 +1,4 @@
+import {disclosure} from './disclosure.js?v=04.13.2';
 import { el, button } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { operators } from '../core/conditions.js';
@@ -14,18 +15,15 @@ export function referenceEditor(field, schema, {source, changed}) {
 }
 
 export function visibilityEditor(field, schema, changed) {
-  const section = el('details', null, 'visibility-editor');
-  const summary = el('summary', field.visibleWhen?.length ? `Visibility (${field.visibleWhen.length})` : 'Visibility');
-  section.append(summary);
+  const {root:section,summary,body}=disclosure(field.visibleWhen?.length ? `Visibility (${field.visibleWhen.length})` : 'Visibility',{className:'visibility-editor'});
   const fields = schema.fields.filter(item => item !== field && item.name !== field.name && item.type!=='relation');
-  const body = el('div', null, 'visibility-body');
   body.append(el('p','Always visible when no conditions are set. All conditions must match the current knot. Hidden values are retained.','muted'));
   body.append(conditionEditor(field, 'visibleWhen', fields, () => {
     if (!field.visibleWhen?.length) delete field.visibleWhen;
     summary.textContent = field.visibleWhen?.length ? `Visibility (${field.visibleWhen.length})` : 'Visibility';
     changed();
   }));
-  section.append(body); return section;
+  return section;
 }
 
 function conditionEditor(owner, key, fields, changed) {

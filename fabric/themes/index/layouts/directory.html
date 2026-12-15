@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{title}}</title>
+  <!--knott:head--><!--/knott:head-->
+  <link rel="stylesheet" href="{{base}}fabric/style.css">
+  <link rel="stylesheet" href="{{base}}fabric/weaves/style.css">
+  <link rel="stylesheet" href="{{base}}fabric/themes/index/style.css">
+</head>
+<body>
+  <main class="index-directory">
+    <h1>{{title}}</h1>
+    <div data-knott-region="introduction"></div>
+    <!--knott:content--><!--/knott:content-->
+    <div data-knott-region="after_collection"></div>
+  </main>
+  <!--knott:include collection-footer-->
+  <script type="module" src="{{base}}fabric/weaves/embed.js"></script>
+</body>
+</html>

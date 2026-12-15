@@ -54,11 +54,11 @@ export function bindingScopes(html){
   for(let i=0;i<tokens.length;i++){
     const t=tokens[i];if(t.tag==='template'){templateDepth+=t.close?-1:1;continue;}
     if(!isScope(t)||templateDepth)continue;
-    if(t.void||forbidden.has(t.tag)||t.attrs.has('data-knott-field')||[...t.attrs.keys()].some(k=>k.startsWith('on')))fail('a binding scope must be a container, not a Field element.');
+    if(t.void||forbidden.has(t.tag)||(t.attrs.has('data-knott-field')||t.attrs.has('data-knott-region'))||[...t.attrs.keys()].some(k=>k.startsWith('on')))fail('a binding scope must be a container, not a Field element.');
     const end=closing(tokens,i), last=tokens[end];
     const children=tokens.slice(i+1,end);
     if(children.filter(c=>!c.close&&c.tag==='template'&&!c.attrs.has('data-knott-repeat')).length)fail('only the repeat template is supported inside a binding scope.');
-    for(const child of children){if(child.close)continue;if(isScope(child))fail('nested binding scopes are not supported.');if(forbidden.has(child.tag)||child.attrs.has('data-knott-weave')||[...child.attrs.keys()].some(k=>k.startsWith('on')))fail(`keep interactive and executable elements outside binding scopes (<${child.tag}>).`);}
+    for(const child of children){if(child.close)continue;if(isScope(child))fail('nested binding scopes are not supported.');if(forbidden.has(child.tag)||child.attrs.has('data-knott-weave')||child.attrs.has('data-knott-region')||[...child.attrs.keys()].some(k=>k.startsWith('on')))fail(`keep interactive and executable elements outside binding scopes (<${child.tag}>).`);}
     scopes.push({opening:t,closing:last,children,start:t.start,end:last.end,html:html.slice(t.start,last.end)});i=end;
   }
   return scopes;

@@ -749,7 +749,7 @@ await test('invalid Entry only source leaves saved data and corrective input int
 await test('page detail field selection is saved through the String actions Page fields view',async()=>{
   await mode('strings');await $('page-fields').fire('click');
   const all=$('detail').querySelectorAll('label').find(label=>label.textContent==='Show all fields').querySelector('input');
-  all.checked=false;await all.fire('change');for(let i=0;i<10;i++)await new Promise(resolve=>setImmediate(resolve));
+  all.checked=false;await all.fire('change');for(let i=0;i<100&&!$('inspector-actions').querySelectorAll('button').some(node=>node.textContent==='Save');i++)await new Promise(resolve=>setTimeout(resolve,5));
   const detailGroups=$('detail').querySelectorAll('.field'), group=detailGroups.at(-1);
   const notes=group.querySelectorAll('label').find(label=>label.textContent==='Notes').querySelector('input');
   notes.checked=false;await notes.fire('change');await click($('inspector-actions'),'Save');
@@ -951,7 +951,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   await edit('notes','Record text not included in this commit');const note=$('detail').querySelectorAll('textarea').find(node=>node.name==='notes');
   await $('loom-view').fire('click');const name=$('loom-workspace').querySelectorAll('input').find(node=>node.name==='name');
   name.value='Weave text not included in this commit';await name.fire('input');
-  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.13.1');
+  const {GitHubRepository}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.13.2');
   const originalCommit=GitHubRepository.prototype.commit,originalFetch=globalThis.fetch;let committed;
   GitHubRepository.prototype.commit=async files=>{committed=structuredClone(files);return {sha:'d'.repeat(40)};};
   globalThis.fetch=async(url,options)=>String(url).startsWith('https://api.github.com/')?{ok:true,status:200,json:async()=>({object:{sha:'c'.repeat(40)}})}:originalFetch(url,options);
@@ -976,7 +976,7 @@ await test('a successful commit acknowledges saved drafts without replacing unfi
   restored.checked=true;await restored.fire('change');await click($('project-actions'),'Save');
 });
 const {parse:parseYAML,stringify:stringifyYAML}=await import('../core/yaml.js');
-const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.13.1');
+const {GitHubRepository,GitConflictError}=await import('../core/github.js?v=0.6.0-rc.5&patch=04.13.2');
 const settleUI=async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>setImmediate(resolve));};
 async function withRepositoryUI(overrides,action){
   const originals=Object.fromEntries(['connect','review','commit','publication'].map(name=>[name,GitHubRepository.prototype[name]]));
@@ -1386,4 +1386,18 @@ await test('named website layouts are optional, saved per theme in the Page fiel
   const find=name=>$('detail').querySelectorAll('select').find(n=>n.name===name);const collection=find('page-layout-collection'),knot=find('page-layout-knot');assert.ok(collection&&knot,$('detail').textContent);assert.equal(collection.value,'');collection.value='gallery';await collection.fire('change');knot.value='article';await knot.fire('change');await click($('inspector-actions'),'Save');
   assert.deepEqual((await knott.schema('games')).presentation.layouts,{index:{collection:'gallery',knot:'article'}});assert.deepEqual(knott.changes().map(x=>x.path),['data/schemas/games.yaml']);
  }finally{confirmAnswer=true;await mode('knots');await knott.resetDrafts();fixtureOverrides.delete(path);}
+});
+
+await test('Appearance uses a shared disclosure heading/body and saves ordered Regions only on explicit Save',async()=>{
+ const id='region-theme',path=`fabric/themes/${id}/theme.yaml`;await mockTheme(id);fixtureOverrides.set(path,stringify({format:1,name:'Region theme',regions:[{id:'toolbar',label:'Toolbar'}]}));
+ try{
+  await $('appearance').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
+  const panel=$('project-detail').querySelectorAll('details').find(p=>p.children[0]?.textContent==='Theme configuration');assert.ok(panel&&!panel.open);assert.equal(panel.className,'disclosure-section');assert.equal(panel.children[1].className,'disclosure-body');
+  panel.open=true;await panel.fire('toggle');const region=panel.querySelectorAll('details').find(p=>p.children[0]?.textContent==='Regions');assert.ok(region&&!region.open);region.open=true;await region.fire('toggle');
+  const add=async value=>{const picker=projectField('theme-region-toolbar');assert.ok(picker.children.some(o=>o.value===value));await chooseProject('theme-region-toolbar',value);const button=region.querySelectorAll('button').find(b=>b.textContent==='Add');await button.fire('click');};
+  await add('available-game-picker');await add('available-games-count');
+  const rows=()=>region.querySelectorAll('.region-item');assert.equal(rows().length,2);const move=rows()[1].querySelectorAll('button').find(b=>b.getAttribute('aria-label')?.startsWith('Move up:'));await move.fire('click');assert.match(rows()[0].textContent,/Available games/);
+  panel.open=false;await panel.fire('toggle');panel.open=true;await panel.fire('toggle');assert.equal(rows().length,2);assert.equal(knott.changes().length,0);
+  await click($('project-actions'),'Save');assert.deepEqual((await knott.config()).fabric.themeSettings[id].regions,{toolbar:['available-games-count','available-game-picker']});
+ }finally{confirmAnswer=true;if($('project-dialog').open)await $('project-close').fire('click');await knott.resetDrafts();clearMockTheme(id);fixtureOverrides.delete(path);}
 });

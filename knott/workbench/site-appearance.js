@@ -1,5 +1,6 @@
-import {mountThemeConfiguration} from './theme-configuration.js?v=04.13.1';
-import {loadThemeContract} from '../core/theme-contract.js?v=04.13.1';
+import {disclosure} from './disclosure.js?v=04.13.2';
+import {mountThemeConfiguration} from './theme-configuration.js?v=04.13.2';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.13.2';
 import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5';
 import { el, button, icon, helpHint } from './dom.js';
 import { formField } from './forms.js';
@@ -20,8 +21,7 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
   const preview = el('a', null, 'button quiet'); preview.id = 'theme-preview';
   preview.target = '_blank'; preview.rel = 'noopener'; preview.append(icon('eye'), el('span', 'Preview'));
   const previewRow = el('div', null, 'field'); previewRow.append(preview);
-  const addArea = el('details', null, 'field');
-  addArea.append(el('summary', 'Add theme'));
+  const {root:addArea,body:addBody}=disclosure('Add theme');
   const folder = formField('Theme folder', '', () => {
     request++; checking = false; update();
   }, {hint: 'Copy a theme folder into fabric/themes/ first, then enter its folder name here, such as boardgames. Adding checks its files and keeps the registration pending until Save.'});
@@ -44,8 +44,8 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
     }
   }, 'quiet', 'plus');
   add.id = 'theme-add';
-  addArea.append(folder.wrapper, add);
-  const details=el('div');
+  addBody.append(folder.wrapper, add);
+  const details=el('div',null,'theme-configuration-host');
   host.append(heading, theme.wrapper, previewRow, details, addArea);
   configuration=mountThemeConfiguration({host:details,knott,manifest,isCurrent,onChange:()=>update(),onError});
   void configuration.show(selected);

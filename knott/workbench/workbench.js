@@ -1,21 +1,22 @@
-import {loadThemeContract} from '../core/theme-contract.js?v=04.13.1';
-import {directPublishingPreference} from '../core/site-publisher.js?v=04.13.1';
+import {disclosure} from './disclosure.js?v=04.13.2';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.13.2';
+import {directPublishingPreference} from '../core/site-publisher.js?v=04.13.2';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.13.1';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.13.1';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.13.2';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
-import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
+import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.13.2';
 import { resolveRelations } from '../core/relations.js';
 import { referenceLabels as buildReferenceLabels } from '../core/references.js?v=04.10';
 import { validateConditions } from '../core/conditions.js';
-import { assertSchema } from '../core/validation.js?v=04.13.1';
+import { assertSchema } from '../core/validation.js?v=04.13.2';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.13.1';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.13.2';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.10.1';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
@@ -172,7 +173,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.13.1').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.13.2').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -896,7 +897,7 @@ async function openPublishing() {
   if(repoSettings.owner&&repoSettings.repo) {
     const workflow=el('a','Open workflow','button');workflow.href=`https://github.com/${encodeURIComponent(repoSettings.owner)}/${encodeURIComponent(repoSettings.repo)}/actions/workflows/${encodeURIComponent(settings.workflow)}`;workflow.target='_blank';workflow.rel='noopener';root.append(workflow);
   }
-  const help=el('details',null,'local-testing');help.append(el('summary','Test locally'),el('p','From the project folder, build once and serve the result:','hint'),el('pre','node knott/publish.mjs\npython3 -m http.server 8000 --directory dist'),el('p','Open http://localhost:8000/. Rebuild after exporting any browser drafts into the project. The browser preview does not run Node.','hint'));root.append(help);
+  const {root:help,body:helpBody}=disclosure('Test locally',{className:'local-testing'});helpBody.append(el('p','From the project folder, build once and serve the result:','hint'),el('pre','node knott/publish.mjs\npython3 -m http.server 8000 --directory dist'),el('p','Open http://localhost:8000/. Rebuild after exporting any browser drafts into the project. The browser preview does not run Node.','hint'));root.append(help);
   current.save=safe(async()=>{
     if(projectEditor!==current)return;
     if(!settings.branch)throw new Error('Enter a publishing branch.');

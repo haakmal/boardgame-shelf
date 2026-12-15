@@ -180,3 +180,7 @@ Toolbar controls are borderless at rest, with neutral hover and selected feedbac
 ## Theme configuration
 
 Appearance → Website shows appearance controls first, then one optional collapsed Theme configuration section. Content and Connections use descriptive selectors; Field mappings are grouped by source String within that section. A simple theme may have no additional controls. Save stages explicit overrides in the project manifest, not in the legacy JavaScript settings file. See [Theme contracts](theme-contracts.md).
+
+## Collapsible sections
+
+Theme configuration, Field mappings, Regions, Add theme, Visibility and Test locally use a common disclosure section. Its full heading opens and closes the section, without saving or resetting its values. Menus and help popovers remain separate.

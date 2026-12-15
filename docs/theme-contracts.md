@@ -85,3 +85,7 @@ The selected theme's declared Threads and those used by saved Filter, Randomiser
 ## Authoring and checks
 
 Retain the original theme files, ordinary paths and explicit embed ownership. Use `npm run check` on Node 24. Test with and without a contract, existing JavaScript settings, per-theme overrides, role changes, String changes, reset, known/custom Threads, saved Weave previews, and published output under a project prefix. The settings UI is opt-in; no need to migrate a working theme. See [Threads](threads.md), [Themes](fabric.md) and [Connected Weaves](connected-weaves.md).
+
+## Regions
+
+Optional `regions` declarations expose ordered saved-Weave placements. See [Regions and reference themes](regions.md).

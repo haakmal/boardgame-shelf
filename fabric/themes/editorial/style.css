@@ -10,3 +10,10 @@ h1 { font: 400 clamp(2.75rem, 7vw, 5rem)/1.05 Georgia, serif; letter-spacing: -.
 .knot-details dt { color: var(--muted); }
 .knot-details dd { margin: .15rem 0 0; }
 @media (max-width: 420px) { .knot-list > li { grid-template-columns: 1.65rem minmax(0, 1fr); gap: .5rem; } }
+
+/* Optional Appearance overrides. Default values leave the original layout intact. */
+body[data-knott-reference-theme="editorial"][data-knott-width="wide"] { max-width:68rem; }
+body[data-knott-reference-theme="editorial"][data-knott-density="compact"] .knot-list>li { padding:.65rem 0; }
+body[data-knott-reference-theme="editorial"][data-knott-metadata="false"] .knot-details { display:none; }
+body[data-knott-reference-theme="editorial"][data-knott-numbering="false"] .knot-list>li { grid-template-columns:minmax(0,1fr); }
+body[data-knott-reference-theme="editorial"][data-knott-numbering="false"] .knot-list>li::before { content:none; }

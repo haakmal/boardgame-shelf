@@ -1,21 +1,23 @@
+import {disclosure} from './disclosure.js?v=04.13.2';
 import {el, button} from './dom.js';
 import {formField} from './forms.js';
-import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.1';
-import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=04.13.1';
+import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.2';
+import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=04.13.2';
 
 const own=(o,k)=>Object.hasOwn(o,k);
+const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&a.every((v,i)=>v===b[i]):Object.is(a,b);
 /** Pending controls are owned by the Appearance dialog, not persisted until Save. */
 export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,onError}) {
   const pending={}, contexts=new Map(); let selected='', request=0, roleRequest=0, roleHost;
   let savedWeaves=[], weaveError='';
-  const expanded=new Set(), rolesExpanded=new Set();
+  const expanded=new Set(), rolesExpanded=new Set(), regionsExpanded=new Set();
   const changed=()=>onChange();
   function overrides(id) { return mergeThemeSettings(manifest.fabric?.themeSettings||{},pending)[id]||{}; }
   function set(id,group,key,value) {
     const baseline=manifest.fabric?.themeSettings?.[id]?.[group]||{};
     const entry=pending[id]||={}, values=entry[group]||{};
-    const inherited=contexts.get(id)?.[group]?.[key];
-    if((!own(baseline,key)&&(value===null||Object.is(value,inherited)))||(own(baseline,key)&&Object.is(value,baseline[key])))delete values[key];else values[key]=value;
+    const inherited=group==='regions'?[]:contexts.get(id)?.[group]?.[key];
+    if((!own(baseline,key)&&(value===null||same(value,inherited)))||(own(baseline,key)&&same(value,baseline[key])))delete values[key];else values[key]=value;
     if(Object.keys(values).length)entry[group]=values;else delete entry[group];
     if(Object.keys(entry).length)pending[id]=entry;else delete pending[id];changed();
   }
@@ -49,17 +51,17 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
     if(!base){host.append(el('p','This theme uses its default configuration.','field-hint'));return;}
     const {contract}=base,context=currentContext(id,base);
     if(contract.description)host.append(el('p',contract.description,'field-hint'));
-    const settingsPanel=el('details',null,'field');settingsPanel.append(el('summary','Theme configuration'));settingsPanel.open=expanded.has(id);settingsPanel.addEventListener('toggle',()=>settingsPanel.open?expanded.add(id):expanded.delete(id));
+    const {root:settingsPanel,body:settingsBody}=disclosure('Theme configuration',{open:expanded.has(id),onToggle:open=>open?expanded.add(id):expanded.delete(id)});
     const buckets=new Map();
     const groupFor=def=>def.group|| (def.type==='string'?'content':def.type==='thread'||def.weaveType||def.legacy?.startsWith('weaves.')?'connections':'advanced');
     const definitions=contract.settings||[];
     const advanced=definitions.filter(def=>groupFor(def)!=='appearance');
-    const hasAdvanced=advanced.length||contract.roles?.length||context.unknown.length;
-    if(weaveError&&definitions.some(d=>d.weaveType))settingsPanel.append(el('p','Saved Weaves could not be loaded. Enter an ID manually.','field-hint'));
-    if(context.unknown.length)settingsPanel.append(el('p','Some theme values are computed in JavaScript. Set a custom value if needed.','field-hint'));
+    const hasAdvanced=advanced.length||contract.roles?.length||contract.regions?.length||context.unknown.length;
+    if(weaveError&&definitions.some(d=>d.weaveType))settingsBody.append(el('p','Saved Weaves could not be loaded. Enter an ID manually.','field-hint'));
+    if(context.unknown.length)settingsBody.append(el('p','Some theme values are computed in JavaScript. Set a custom value if needed.','field-hint'));
     const groupHost=group=>{
       if(group==='appearance')return host;
-      if(!buckets.has(group)){const node=el('div',null,'field');node.append(el('h4',({content:'Content',connections:'Connections',advanced:'Other settings'})[group]));buckets.set(group,node);settingsPanel.append(node);}
+      if(!buckets.has(group)){const node=el('div',null,'field');node.append(el('h4',({content:'Content',connections:'Connections',advanced:'Other settings'})[group]));buckets.set(group,node);settingsBody.append(node);}
       return buckets.get(group);
     };
     for(const def of [...definitions].sort((a,b)=>['appearance','content','connections','advanced'].indexOf(groupFor(a))-['appearance','content','connections','advanced'].indexOf(groupFor(b)))){
@@ -77,7 +79,34 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
       if(def.type==='number'){if(def.min!==undefined)control.input.min=String(def.min);if(def.max!==undefined)control.input.max=String(def.max);control.input.step=def.integer?'1':'any';}
       const update=resetControl(control.wrapper,id,'settings',def,()=>render(id,base));groupHost(groupFor(def)).append(control.wrapper);
     }
-    const rolePanel=el('details',null,'field');rolePanel.append(el('summary','Field mappings'));rolePanel.open=rolesExpanded.has(id);rolePanel.addEventListener('toggle',()=>rolePanel.open?rolesExpanded.add(id):rolesExpanded.delete(id));roleHost=el('div');rolePanel.append(roleHost);if(contract.roles?.length){settingsPanel.append(rolePanel);void renderRoles(id,base);}
+    const {root:rolePanel,body:roleBody}=disclosure('Field mappings',{open:rolesExpanded.has(id),onToggle:open=>open?rolesExpanded.add(id):rolesExpanded.delete(id)});roleHost=roleBody;if(contract.roles?.length){settingsBody.append(rolePanel);void renderRoles(id,base);}
+    if(contract.regions?.length){
+      const {root:panel,body}=disclosure('Regions',{open:regionsExpanded.has(id),onToggle:open=>open?regionsExpanded.add(id):regionsExpanded.delete(id)});
+      body.append(el('p','Place saved Weaves in areas provided by this theme. Only pages with the corresponding region slot display them.','field-hint'));
+      if(weaveError)body.append(el('p','Saved Weaves could not be loaded. Existing placements are retained.','field-hint'));
+      for(const def of contract.regions){
+        const group=el('div',null,'region-editor');group.append(el('h4',def.label));if(def.description)group.append(el('p',def.description,'field-hint'));
+        const list=el('div',null,'region-items');group.append(list);const addRow=el('div',null,'region-add');group.append(addRow);
+        function draw(){
+          const ids=overrides(id).regions?.[def.id]||[];list.replaceChildren();addRow.replaceChildren();
+          if(!ids.length)list.append(el('p','No Weaves placed.','field-hint'));
+          const save=next=>{set(id,'regions',def.id,next);draw();};
+          ids.forEach((weave,index)=>{
+            const row=el('div',null,'region-item'),label=el('span',savedWeaves.find(w=>w.id===weave)?.name||weave);
+            const move=delta=>{const next=[...ids];[next[index],next[index+delta]]=[next[index+delta],next[index]];save(next);};
+            const up=button('Move up',()=>move(-1),'quiet','arrow-up'),down=button('Move down',()=>move(1),'quiet','arrow-down'),remove=button('Remove',()=>save(ids.filter((_,i)=>i!==index)),'quiet','xmark');
+            up.disabled=index===0||!!weaveError;down.disabled=index===ids.length-1||!!weaveError;remove.disabled=!!weaveError;
+            for(const [control,action] of [[up,'Move up'],[down,'Move down'],[remove,'Remove']]){control.setAttribute('aria-label',`${action}: ${label.textContent}`);}
+            row.append(label,up,down,remove);list.append(row);
+          });
+          const options=[{value:'',label:'Choose a Weave'},...savedWeaves.filter(w=>!ids.includes(w.id)).map(w=>({value:w.id,label:w.name||w.id}))];
+          let choice='';const picker=formField('Add Weave','',value=>{choice=value;add.disabled=!choice||!!weaveError;},{options});picker.input.name=`theme-region-${def.id}`;
+          const add=button('Add',()=>{if(choice&&!ids.includes(choice))save([...ids,choice]);},'quiet','plus');add.disabled=true;picker.input.disabled=!!weaveError||options.length===1;addRow.append(picker.wrapper,add);
+        }
+        draw();body.append(group);
+      }
+      settingsBody.append(panel);
+    }
     if(hasAdvanced)host.append(settingsPanel);else if(!definitions.length)host.append(el('p','This theme uses its default configuration.','field-hint'));
   }
   return {
@@ -88,7 +117,7 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
       try{
         const base=contexts.has(id)?contexts.get(id):await loadThemeContext(knott,manifest,id);
         if(!isCurrent()||ticket!==request)return;
-        if(base?.contract.settings?.some(def=>def.weaveType)){try{const list=await loadWeaves(knott);if(!isCurrent()||ticket!==request)return;savedWeaves=list;weaveError='';}catch(error){if(!isCurrent()||ticket!==request)return;weaveError=error.message;savedWeaves=[];}}
+        if(base?.contract.settings?.some(def=>def.weaveType)||base?.contract.regions?.length){try{const list=await loadWeaves(knott);if(!isCurrent()||ticket!==request)return;savedWeaves=list;weaveError='';}catch(error){if(!isCurrent()||ticket!==request)return;weaveError=error.message;savedWeaves=[];}}
         contexts.set(id,base);render(id,base);
       }catch(error){if(isCurrent()&&ticket===request){host.replaceChildren(el('p',error.message,'field-hint'));onError(error);}}
     }
