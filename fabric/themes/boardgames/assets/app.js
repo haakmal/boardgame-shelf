@@ -1,10 +1,10 @@
-import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.13.1';
+import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.13.2';
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.1';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
-import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.1';
+import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.2';
 import {playStats, orderedPlays, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10.1';
 import {resolveFields} from './fields.js?v=boardgames-01.10.1';
 import {settings} from '../settings.js?v=boardgames-01.11';
@@ -64,14 +64,14 @@ export async function mountBoardgames({
   // Resolve explicit project overrides once per mount. Keep the legacy source
   // title readable while the manifest loads, including on failure.
   if(!doc.querySelector('meta[name="knott-built"]'))doc.title=main.dataset.bgPage==='detail'?`Game · ${options.title || 'The boardgame shelf'}`:String(options.title || 'The boardgame shelf');
-  let initialConfig, initialError, configurationError;
+  let initialConfig, initialError, configurationError, themeContract;
   try {
     initialConfig=await client.config();
     const saved=initialConfig.fabric?.themeSettings?.boardgames;
     if(saved){
-      const contract=await loadThemeContract(client,'boardgames');
-      if(!contract)throw new Error('Boardgame Shelf settings require its theme.yaml contract.');
-      options=applyThemeOverrides(contract,options,saved);
+      themeContract=await loadThemeContract(client,'boardgames');
+      if(!themeContract)throw new Error('Boardgame Shelf settings require its theme.yaml contract.');
+      options=applyThemeOverrides(themeContract,options,saved);
     }
   } catch(error){initialError=error;if(initialConfig)configurationError=error;}
   let initialPending=true;
@@ -608,6 +608,18 @@ export async function mountBoardgames({
         if (!alive || ticket !== loading || extrasStarted || !extras || (page === 'detail' && !detailContext.knotId)) return;
         extrasStarted = true;
         try {
+          const regionId=page==='catalog'?'collection_extras':'game_extras';
+          const placements=initialConfig?.fabric?.themeSettings?.boardgames?.regions?.[regionId];
+          // Keep existing authored extra embeds. Old homepages with the extra
+          // area can opt in without replacing their HTML or starting a loader.
+          if(placements?.length&&!extras.querySelector(`[data-knott-region="${regionId}"]`)){
+            const slot=make('div');slot.setAttribute('data-knott-region',regionId);extras.append(slot);
+          }
+          if(extras.querySelector('[data-knott-region]')){
+            const {mountRegions}=await import('../../../regions.js?v=04.13.2');
+            await mountRegions(extras,{knott:client,config:initialConfig,theme:'boardgames',contract:themeContract});
+          }
+          if(!alive)return;
           const dispose = await mountWeaves(extras, {knott: client, writer: client, basePath, context:detailContext,threads});
           if (alive) disposeExtras = dispose; else dispose();
         } catch (error) { extrasStarted = false; if (ticket === loading) showError(error); }

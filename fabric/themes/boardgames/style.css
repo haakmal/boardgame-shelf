@@ -310,3 +310,8 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bg-recent-plays ul { list-style: none; padding: 0; margin: .5rem 0 0; }
 .bg-recent-plays li { display: flex; gap: 1rem; justify-content: space-between; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .bg-recent-plays li span:last-child { color: var(--muted); text-align: right; }
+
+/* Empty placement slots must not create a gap in the catalogue or detail. */
+.bg-extra-weaves>[data-knott-region]:empty { display:none; }
+.bg-extra-weaves:not(:has(> :not([hidden]):not([data-knott-region]:empty))) { display:none; }
+.bg-extra-weaves>[data-knott-region]:not(:empty) { display:grid; gap:1rem; }

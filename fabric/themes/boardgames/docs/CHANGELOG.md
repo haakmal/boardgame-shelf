@@ -1,3 +1,8 @@
+# Boardgame Shelf 01.12 — Regions
+
+- Declare Collection extras and Game extras in the existing theme contract. Place saved Weaves from Appearance. Existing authored embeds and the same page-local Thread registry are retained.
+- Companion for Knott 04.13.2; current catalogue, picker, contextual Played, Direct Push, legacy settings and records are unchanged.
+
 # Boardgame Shelf 01.11.1 — Composition compatibility
 
 - Refine Appearance with site title first, collapsed Content/Connections/Field mappings, and saved Weave selectors filtered by type and String. Update the runtime asset identities for Knott 04.13.1. Keep existing settings.js, records, templates, interactions and homepage unchanged.

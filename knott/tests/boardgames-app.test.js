@@ -769,3 +769,14 @@ test('Boardgame Shelf applies explicit theme contract overrides, mapped duration
  const time=host.querySelector('[aria-label="Time"]');time.value='30';await time.fire('input');assert.deepEqual(shelfNames(hooks),['Solo','Spare']);assert.match(hooks.collection.textContent,/30m/);
  await logButton(hooks,'Solo').fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);await button(hooks.played,'Played').fire('click');assert.equal((await client.get('plays')).length,4);
 });
+
+test('configured Collection extras preserve authored Weaves and share the Shelf Thread',async t=>{
+ const contract=await readFile(new URL('../../fabric/themes/boardgames/theme.yaml',import.meta.url),'utf8');
+ const {hooks,client}=await mount(t,{extraWeave:'test-total',prepare:({files})=>{
+  files.set('fabric/themes/boardgames/theme.yaml',contract);const manifest=parse(files.get('knott.yaml'));manifest.fabric.themeSettings={boardgames:{regions:{collection_extras:['region-count']}}};files.set('knott.yaml',stringify(manifest));
+  files.set('fabric/weaves/saved.yaml',stringify([...weaves,{id:'region-count',name:'Matching games',type:'counter',source:'games',fromThread:'shelf'}]));
+ }});
+ const extra=hooks['extra-weaves'],authored=extra.querySelector('[data-knott-weave="test-total"]'),region=extra.querySelector('[data-knott-region="collection_extras"]');assert.ok(authored&&region);
+ const counter=region.querySelector('[data-knott-weave="region-count"]');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='5');assert.equal(authored.querySelector('.knott-weave-count').textContent,'3');
+ await change(hooks,'search','Solo');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='1');assert.equal(extra.querySelector('[data-knott-weave="test-total"]'),authored);assert.equal(authored.querySelector('.knott-weave-count').textContent,'3');assert.equal(client.changes().length,0);
+});

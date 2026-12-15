@@ -1,6 +1,6 @@
 format: 1
 name: Boardgame Shelf
-version: "01.11.1"
+version: "01.12"
 description: Cover-led catalogue with connected filters, picker and play history.
 settings:
   - key: title
@@ -141,3 +141,11 @@ roles:
     types: [number]
     default: players
     legacy: fields.plays.players
+
+regions:
+  - id: collection_extras
+    label: Collection extras
+    description: Saved Weaves below the catalogue.
+  - id: game_extras
+    label: Game extras
+    description: Saved Weaves on individual game pages.
