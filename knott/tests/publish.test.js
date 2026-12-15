@@ -89,7 +89,7 @@ test('published documentation includes its guide sources and notices without loc
   await write(root, 'knott/dev.mjs', 'local server source');
   await write(root, 'knott/check.mjs', 'local checks source');
   await publish({ root, baseURL: 'https://example.github.io/fork/' });
-  for (const file of [...files, 'docs/index.html', 'docs/guide.js', 'docs/style.css', 'docs/getting-started.md']) {
+  for (const file of [...files, 'docs/index.html', 'docs/guide.js', 'docs/style.css', 'docs/getting-started.md', 'docs/handbook/start.md', 'docs/handbook/content.md', 'docs/handbook/weaves.md', 'docs/handbook/fabric.md', 'docs/handbook/publish.md', 'docs/handbook/develop.md']) {
     assert.equal(await read(root, `dist/${file}`), await read(root, file), `${file} remains available in published output`);
   }
   for (const file of ['knott/dev.mjs', 'knott/check.mjs', 'knott/publish.mjs', 'knott/tests']) await absent(root, `dist/${file}`);

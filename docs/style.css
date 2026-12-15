@@ -10,9 +10,6 @@ a:hover { text-decoration-thickness: 2px; }
 .guide-header { display: flex; align-items: center; flex-wrap: wrap; gap: 1.5rem; padding: 1.25rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; flex: none; }
 .brand img { display: block; width: 103px; height: auto; }
-.guide-choice { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-.guide-choice label { color: var(--muted); font-size: .85rem; }
-select { max-width: 100%; min-height: 38px; padding: .45rem 2rem .45rem .65rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: inherit; font: inherit; }
 .guide-header nav { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-left: auto; font-size: .85rem; }
 main { max-width: 960px; padding: 2.5rem clamp(1rem, 5vw, 3.5rem) 5rem; margin: 0 auto; }
 #guide-status { color: var(--muted); }
@@ -37,8 +34,40 @@ img { max-width: 100%; height: auto; }
 [hidden] { display: none !important; }
 @media (max-width: 620px) {
   .guide-header { gap: 1rem; }
-  .guide-choice { flex: 1; }
-  .guide-choice select { width: 100%; min-width: 0; }
   .guide-header nav { flex-basis: 100%; margin-left: 0; }
   main { padding-top: 2rem; }
+}
+
+/* Handbook: chapter navigation, reading column, page outline. */
+.guide-header { gap: 1rem; }
+.guide-heading { font-size: 1rem; font-weight: 600; }
+.guide-heading small { color: var(--muted); font-weight: 400; margin-left: .45rem; font-size: .8rem; }
+.guide-layout { display: grid; grid-template-columns: minmax(205px, 245px) minmax(0, 1fr) minmax(175px, 220px); grid-template-areas: 'chapters reading outline'; max-width: 1560px; margin: 0 auto; align-items: start; }
+.guide-layout main { grid-area: reading; width: 100%; max-width: 900px; padding: 2.5rem clamp(1.25rem, 3vw, 3rem) 5rem; }
+.chapters, .outline { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; padding: 1.5rem 1rem; font-size: .85rem; }
+.chapters { grid-area: chapters; border-right: 1px solid var(--line); }
+.outline { grid-area: outline; border-left: 1px solid var(--line); }
+.chapters details, .outline details { min-width: 0; }
+.chapters summary, .outline summary { font-weight: 600; cursor: pointer; list-style: none; padding: .65rem .5rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.chapters summary::-webkit-details-marker, .outline summary::-webkit-details-marker { display: none; }
+.chapters summary::after, .outline summary::after { content: ''; flex: none; width: .42rem; height: .42rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); margin: 0 .2rem .12rem .5rem; }
+.chapters details[open] > summary::after, .outline details[open] > summary::after { transform: rotate(45deg); }
+.chapters summary:hover, .outline summary:hover, .guide-layout nav a:hover { background: var(--surface); }
+.nav-group { border-top: 1px solid var(--line); margin-top: .65rem; }
+.nav-group h2 { font-size: .8rem; margin: 0; padding: .65rem .5rem .35rem; border: 0; letter-spacing: normal; color: var(--muted); }
+.guide-layout aside ul { list-style: none; padding: 0; margin: .25rem 0 .75rem; }
+.guide-layout aside li { padding: 0; margin: 0; }
+.guide-layout aside a { display: block; padding: .42rem .5rem; text-decoration: none; overflow-wrap: anywhere; border-left: 2px solid transparent; }
+.guide-layout aside a[aria-current] { border-left-color: var(--text); background: var(--surface); font-weight: 600; }
+#guide-outline .outline-subsection a { padding-left: 1.25rem; color: var(--muted); }
+#guide-pager { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); margin-top: 3rem; padding-top: 1rem; font-size: .85rem; }
+#guide-pager:empty { display: none; }
+@media (max-width: 1100px) and (min-width: 861px) {
+  .guide-layout { grid-template-columns: 205px minmax(0, 1fr); grid-template-areas: 'chapters outline' 'chapters reading'; }
+  .outline { position: static; border: 0; border-bottom: 1px solid var(--line); max-height: 200px; padding: .75rem 1.5rem; }
+}
+@media (max-width: 860px) {
+  .guide-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'chapters' 'outline' 'reading'; }
+  .chapters,.outline { position: static; max-height: none; padding: .25rem 1rem; border: 0; border-bottom: 1px solid var(--line); }
+  .guide-layout main { padding-top: 1.75rem; }
 }

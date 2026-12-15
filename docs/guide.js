@@ -2,6 +2,13 @@
 import { escapeHTML, renderMarkdown } from '../knott/core/content.js';
 
 export const GUIDES = Object.freeze([
+  ['handbook', '01 / Start here', 'handbook/start.md'],
+  ['handbook-content', '02 / Structure content', 'handbook/content.md'],
+  ['handbook-weaves', '03 / Connect interactions', 'handbook/weaves.md'],
+  ['handbook-fabric', '04 / Compose the site', 'handbook/fabric.md'],
+  ['handbook-publish', '05 / Publish and operate', 'handbook/publish.md'],
+  ['handbook-develop', '06 / Extend and maintain', 'handbook/develop.md'],
+  ['knott-04-14', 'Knott 04.14 changes', '../knott/updates/04.14.md'],
   ['getting-started', 'Getting started', 'getting-started.md'],
   ['overview', 'Guide overview', 'README.md'],
   ['workbench', 'Workbench', 'workbench.md'],
@@ -41,7 +48,7 @@ export const GUIDES = Object.freeze([
   ['brand', 'Brand assets', '../knott/brand/README.md']
 ].map(([id, label, path]) => Object.freeze({ id, label, path })));
 
-export function guideFor(id = 'getting-started') {
+export function guideFor(id = 'handbook') {
   const guide = GUIDES.find(item => item.id === id);
   if (!guide) throw new Error('Guide not found. Choose a guide from the menu.');
   return guide;
@@ -125,17 +132,64 @@ export function renderGuide(source, id = 'getting-started', baseURL = 'https://k
   return output.join('\n');
 }
 
-export async function mountGuide({ doc, location, fetcher = globalThis.fetch?.bind(globalThis), baseURL }) {
-  const select = doc.getElementById('guide-select'), content = doc.getElementById('guide-content');
-  const status = doc.getElementById('guide-status'), source = doc.getElementById('guide-source');
-  for (const guide of GUIDES) {
-    const option = doc.createElement('option'); option.value = guide.id; option.textContent = guide.label; select.append(option);
+// The handbook is the reading order. Existing guide IDs remain stable reference routes.
+export const CHAPTERS = Object.freeze(['handbook','handbook-content','handbook-weaves','handbook-fabric','handbook-publish','handbook-develop']);
+export const GUIDE_GROUPS = Object.freeze([
+  ['Handbook', CHAPTERS],
+  ['Content and interactions', ['getting-started','workbench','loom','weave-recipes','weave-patterns','threads','filter-weaves','connected-weaves','weave-presentation']],
+  ['Design and development', ['fabric','theme-contracts','fabric-composition','regions','api','weave-runtime','brand']],
+  ['Project and maintenance', ['publishing','updating-knott','principles','terminology','capability-baseline','decisions','verification','contributing','notices','readme','overview']],
+  ['Release history', ['knott-04-14','knott-04-13-2','knott-04-13-1','knott-04-13','knott-04-12-3','knott-04-12-2','knott-04-12-1','knott-04-12','knott-04-3-1','updates','changelog']]
+]);
+function element(doc,tag,text){const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
+function guideLink(doc,id,baseURL,label){const guide=guideFor(id),link=element(doc,'a',label||guide.label);link.href=new URL(`?guide=${id}`,baseURL).href;return link;}
+export function mountNavigation({doc,id,baseURL}){
+  const nav=doc.getElementById('guide-nav');
+  if(!nav)return;
+  for(const [label,ids] of GUIDE_GROUPS){
+    const group=element(doc,label==='Handbook'?'div':'details');group.className='nav-group';
+    group.append(element(doc,label==='Handbook'?'h2':'summary',label));
+    if(label!=='Handbook')group.open=ids.includes(id);
+    const list=element(doc,'ul');
+    for(const item of ids){const li=element(doc,'li'),link=guideLink(doc,item,baseURL);if(item===id)link.setAttribute('aria-current','page');li.append(link);list.append(li);}
+    group.append(list);nav.append(group);
   }
-  select.addEventListener('change', () => location.assign(new URL(`?guide=${select.value}`, baseURL).href));
+  const pager=doc.getElementById('guide-pager'),index=CHAPTERS.indexOf(id);
+  if(pager&&index>=0){
+    if(index>0)pager.append(guideLink(doc,CHAPTERS[index-1],baseURL,`Previous: ${guideFor(CHAPTERS[index-1]).label}`));
+    if(index<CHAPTERS.length-1)pager.append(guideLink(doc,CHAPTERS[index+1],baseURL,`Next: ${guideFor(CHAPTERS[index+1]).label}`));
+  }
+}
+export function mountOutline({doc,content,location}){
+  const outline=doc.getElementById('guide-outline');if(!outline)return;
+  const headings=[...content.querySelectorAll('h2[id], h3[id]')];
+  if(!headings.length){outline.append(element(doc,'p','No subsections.'));return;}
+  const list=element(doc,'ul'),links=[];
+  for(const heading of headings){
+    const li=element(doc,'li'),link=element(doc,'a',heading.textContent);link.href=`#${encodeURIComponent(heading.id)}`;
+    li.className=heading.tagName==='H3'?'outline-subsection':'';li.append(link);list.append(li);links.push(link);
+  }
+  outline.append(list);
+  const view=doc.defaultView;
+  function mark(){
+    let index=0;
+    if(view){for(let i=0;i<headings.length;i++){if(headings[i].getBoundingClientRect().top>120)break;index=i;}}
+    else {const found=headings.findIndex(heading=>`#${encodeURIComponent(heading.id)}`===location.hash);if(found>=0)index=found;}
+    links.forEach((link,i)=>i===index?link.setAttribute('aria-current','location'):link.removeAttribute('aria-current'));
+  }
+  mark();view?.addEventListener('scroll',mark,{passive:true});view?.addEventListener('hashchange',mark);
+}
+export async function mountGuide({ doc, location, fetcher = globalThis.fetch?.bind(globalThis), baseURL }) {
+  const content = doc.getElementById('guide-content');
+  const status = doc.getElementById('guide-status'), source = doc.getElementById('guide-source');
+  const id = new URL(location.href).searchParams.get('guide') || 'handbook';
+  mountNavigation({doc,id,baseURL});
+  const media=doc.defaultView?.matchMedia?.('(max-width: 860px)');
+  if(media){const sync=()=>{for(const name of ['chapters-panel','outline-panel']){const panel=doc.getElementById(name);if(panel)panel.open=!media.matches;}};sync();media.addEventListener?.('change',sync);}
   let available = false;
   try {
-    const id = new URL(location.href).searchParams.get('guide') || 'getting-started', guide = guideFor(id);
-    select.value = id; source.href = new URL(guide.path, baseURL).href; available = true;
+    const guide = guideFor(id);
+    source.href = new URL(guide.path, baseURL).href; available = true;
     doc.title = `Knott / ${guide.label}`;
     const response = await fetcher(source.href, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Could not load this guide (HTTP ${response.status}). Open its Markdown source or choose another guide.`);
@@ -145,6 +199,7 @@ export async function mountGuide({ doc, location, fetcher = globalThis.fetch?.bi
       let anchor; try { anchor = decodeURIComponent(location.hash.slice(1)); } catch { anchor = ''; }
       doc.getElementById(anchor)?.scrollIntoView?.();
     }
+    mountOutline({doc,content,location});
   } catch (error) { status.textContent = error.message; source.hidden = !available; }
   finally { content.setAttribute('aria-busy', 'false'); }
 }

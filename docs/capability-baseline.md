@@ -32,3 +32,5 @@ See the [design charter](principles.md) for release gates and [Threads](threads.
 04.13.1 protects opt-in static/live authored Field scopes and repeat templates, shared Thread snapshots, fixed-filter initial output, named layouts per theme, bounded partials and the collapsed theme configuration. Existing source templates and saved settings remain valid; binding errors and missing selected layouts stop publication before replacing output.
 
 04.13.2: optional Regions, reference-theme appearance controls, and native disclosure sections must preserve existing layouts, authored content, configuration and Input state. See [Regions](regions.md).
+
+04.14: protect the handbook chapter/outline reader, stable legacy guide IDs and anchors, safe Markdown rendering and opt-in project-scoped remembered Workbench access. Default tab-only login, password-verifier invalidation, sign-out, independent repository credentials and existing drafts remain protected. The 04.13.2 reconciled template is the accepted baseline; retain authored embeds and theme layouts. No new capability cycle is opened by this consolidation.

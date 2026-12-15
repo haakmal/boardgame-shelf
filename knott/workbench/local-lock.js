@@ -23,15 +23,39 @@ export async function makeAuthentication(username,password,crypto=globalThis.cry
   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
   return {enabled:true,username,salt,passwordHash:await digest(password,salt,crypto),iterations};
 }
-export function createProjectAccess({project,authentication,session,crypto=globalThis.crypto}){
+export function createProjectAccess({project,authentication,session,device,crypto=globalThis.crypto}){
   const key=`knott:project-access:${project}`;
   const fingerprint=authentication?JSON.stringify([authentication.username,authentication.salt,authentication.passwordHash,authentication.iterations]):null;
-  let admitted=false;
-  function signedIn(){if(!authentication)return true;if(admitted)return true;try{return session?.getItem(key)===fingerprint;}catch{return false;}}
-  async function signIn(username,password){
-    if(!authentication||username!==authentication.username||await digest(password,authentication.salt,crypto)!==authentication.passwordHash)return false;
-    admitted=true;try{session?.setItem(key,fingerprint);}catch{}return true;
+  let admitted=false, blocked=false, warning='';
+  function read(storage){try{return storage?.getItem(key)??null;}catch{return null;}}
+  function write(storage,value){try{if(!storage)return false;storage.setItem(key,value);return read(storage)===value;}catch{return false;}}
+  function erase(storage){if(!storage)return true;try{storage.removeItem(key);return storage.getItem(key)===null;}catch{return false;}}
+  // Never revive an older device grant when the current tab explicitly signed out.
+  function signedIn(){
+    if(!authentication)return true;
+    if(blocked)return false;
+    if(admitted)return true;
+    const tab=read(session);
+    return tab===fingerprint||(tab===null&&read(device)===fingerprint);
   }
-  function signOut(){admitted=false;try{session?.removeItem(key);}catch{}}
-  return {enabled:!!authentication,signedIn,signIn,signOut};
+  async function signIn(username,password,{remember=false}={}){
+    if(!authentication||username!==authentication.username||await digest(password,authentication.salt,crypto)!==authentication.passwordHash)return false;
+    admitted=true;blocked=false;warning='';
+    const tabCleared=erase(session),deviceCleared=erase(device);
+    if(!deviceCleared||!tabCleared){
+      write(session,'signed-out');warning='The previous login could not be cleared. Clear this site’s browser storage to forget it.';return true;
+    }
+    if(remember&&write(device,fingerprint))return true;
+    const stored=write(session,fingerprint);
+    if(!stored)warning='Browser storage is unavailable. You are signed in for this page only.';
+    else if(remember)warning='This browser could not remember your login. You are signed in for this tab only.';
+    return true;
+  }
+  function signOut(){
+    admitted=false;blocked=true;warning='';
+    const tabCleared=erase(session),deviceCleared=erase(device);
+    if(!tabCleared||!deviceCleared){write(session,'signed-out');warning='The saved login could not be fully cleared. Clear this site’s browser storage before leaving.';}
+    return {warning};
+  }
+  return {enabled:!!authentication,signedIn,signIn,signOut,get warning(){return warning;}};
 }

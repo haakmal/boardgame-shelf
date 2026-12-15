@@ -4,66 +4,32 @@ A site keeps its own copy of Knott. Updating the main Knott repository does not 
 
 ## The current update
 
-**04.3.1** is a Workbench maintenance patch for **04.3 / 0.6.0-rc.5**, including Boardgame Shelf copies with the same Workbench files. It keeps table values on one line and lets overflowing values scroll within their column. Record names and headings use ellipsis; opening a record still shows its full values.
-
-**Data migration: none.** No YAML, record IDs, field keys, saved weaves, credentials or browser drafts change. The shared core asset version remains `0.6.0-rc.5`; changed Workbench assets carry an additional `patch=04.3.1` query. The installed patch is recorded in [Knott 04.3.1 changes](../knott/updates/04.3.1.md), separately from your application's package version and changelog.
-
-This package includes a local preview/apply command. Workbench does not yet download or install Knott updates, and its Publish action continues to publish content drafts.
+**04.14** consolidates documentation and adds Remember me to Workbench login. It requires the reconciled 04.13.2 release; Boardgame Shelf 01.12 needs no new companion. No data migration. See [04.14 changes](../knott/updates/04.14.md). For older releases see [historical updates](updates.md).
 
 ## Apply the checked package
 
-Use Node 24 or newer. Save any open forms. Keep browser drafts in place; export pending work from **Repository → Export drafts** if you need a separate copy. Do not clear browser storage to refresh code.
+Use Node 24. Save unfinished forms and export pending drafts if you need a separate backup. Download the matching release archive and extract it outside your repository. From the repository root, inspect the working tree and reconcile upstream commits. For example:
 
-Start from your site's repository root. Review your working tree and preserve any unfinished code changes before installing. The updater checks every file it would replace, including committed customisations; it does not require unrelated content edits to be discarded.
-
-Extract this archive into Downloads or another staging folder, **not over your project**:
-
-```bash
-tar -xf ~/Downloads/knott-04.3.1-compact-tables-update.tar -C ~/Downloads
-```
-
-Preview the update from your project root:
-
-```bash
+```sh
 git status --short
-node ~/Downloads/knott-04.3.1-compact-tables/update.mjs --root "$PWD"
-```
-
-The command reports files to add, replace or skip. It reads the package's manifest and checks the old and new file hashes. If a target file has been customised, the package is damaged, or a path is unsafe, it stops before changing project files. There is no force-overwrite option. Review the reported file against the supplied replacement rather than changing its expected hash to bypass the check.
-
-Apply the same reviewed package:
-
-```bash
-node ~/Downloads/knott-04.3.1-compact-tables/update.mjs --root "$PWD" --apply
+nvm use
+# If clean:
+git pull --ff-only
+node ~/Downloads/knott-04.14-handbook-login/update.mjs --root "$PWD"
+node ~/Downloads/knott-04.14-handbook-login/update.mjs --root "$PWD" --apply
 npm run check
-git diff --stat
-git diff
-git status --short
 ```
 
-`--root` is explicit, so running the command from another working directory does not select that directory by accident. A repeated apply skips files that already match the update. Every preflight check completes before the first replacement. An ordinary write error triggers an attempt to restore files already changed; a process crash or power loss is not a multi-file transaction. Keep the code-update commit separate so recovery remains clear.
+Stop on any unexpected hash. A committed customisation also changes the hash; preserve it and reconcile against the intended new file. The updater does not modify files when preflight fails. Inspect the diff and stage only manifest paths:
 
-The package has 11 explicit targets: Workbench files, their tests, the guide reader, this guide and the patch changelog. It leaves every unlisted file alone, including your root README, CONTRIBUTING, CHANGELOG, package metadata, project configuration, data, theme, saved weaves and Boardgames publisher fix. The installer runs locally and needs no GitHub token.
-
-Open your existing Workbench address with `?v=04.3.1` once to request the updated HTML. For example, a project served at `/boardgames/` uses `/boardgames/knott/?v=04.3.1`. Open Documentation with `?guide=updating-knott&v=04.3.1` if its old menu remains cached. These page queries do not change draft-storage keys.
-
-Check a long field value in Table view, open its record, switch to List, then try a narrow window. The whole table remains horizontally scrollable; it does not become a list on mobile. Native cell scrollbars follow the browser and operating system and can add a small amount of row height.
-
-After reviewing the patch, stage only its files:
-
-```bash
-git add knott/index.html knott/workbench/records.js \
-  knott/workbench/workbench.js knott/workbench/styles/workbench.css \
-  knott/tests/workbench.test.js knott/tests/asset-loading.test.js \
-  knott/tests/docs.test.js docs/index.html docs/guide.js \
-  docs/updating-knott.md knott/updates/04.3.1.md
+```sh
+node -e 'const {execFileSync}=require("node:child_process");const m=require(process.argv[1]);execFileSync("git",["add","--",...m.files.map(f=>f.path)],{stdio:"inherit"})' "$HOME/Downloads/knott-04.14-handbook-login/update.json"
 git diff --cached --stat
-git commit -m "Apply Knott 04.3.1 compact tables update"
+git commit -m "Knott 04.14 - Handbook and login"
+git push
 ```
 
-Push that commit when ready. Incorporate any newer content commits from the remote first. Installing code locally does not update a hosted site. `npm run check` tests isolated sample data; it does not rebuild your website. If you serve generated `dist/`, publish the site again using its actual base URL, following [Publishing](publishing.md).
-
-To undo this patch, revert its commit. The original wrapping behavior returns; your data needs no reverse conversion.
+Reload Workbench and Documentation after deployment. Rebuild local dist when needed. Revert the update commit to roll back code, preserving separate content commits and drafts. Sign out before reverting if you used Remember me; the older login ignores the device marker. Workbench Publish still publishes drafts, not code updates.
 
 ## What a Knott update owns
 

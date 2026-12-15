@@ -1,7 +1,7 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=04.13.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.13.2';
-import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
+import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
 import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.13.2';
@@ -99,11 +99,11 @@ $('local-lock-settings').onclick=()=>safe(openLocalLock)();
 $('project-sign-out').onclick=()=>{
   if(uiBusy||!projectAccess?.enabled)return;
   if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable&&knott.changes().length)){notify('Save or discard unfinished edits before signing out. Export drafts if browser storage is unavailable.','error');return;}
-  projectAccess.signOut();document.body.dataset.access='pending';globalThis.location.reload();
+  const result=projectAccess.signOut();if(result.warning){document.body.dataset.access='pending';$('local-lock-form').hidden=true;$('local-lock-status').textContent=result.warning;return;}document.body.dataset.access='pending';globalThis.location.reload();
 };
 $('local-lock-form').addEventListener('submit',async event=>{
   event.preventDefault();const field=$('local-lock-password'),submit=$('local-lock-submit');if(submit.disabled||!projectAccess)return;submit.disabled=true;
-  try{if(!await projectAccess.signIn($('project-login-username').value,field.value))throw new Error('Incorrect username or password.');field.value='';$('local-lock-status').textContent='';await startWorkspace();}
+  try{if(!await projectAccess.signIn($('project-login-username').value,field.value,{remember:$('local-lock-remember').checked===true}))throw new Error('Incorrect username or password.');field.value='';$('local-lock-status').textContent='';await startWorkspace();if(projectAccess.warning)notify(projectAccess.warning,'error');}
   catch(error){$('local-lock-status').textContent=error.message;field.value='';field.focus();}finally{submit.disabled=false;}
 });
 const publishingEnabled = () => projectManifest?.publishing?.enabled === true;
@@ -1249,8 +1249,8 @@ try{
   void reconnectSavedRepository();
 }
 try{
-  const authentication=await publishedAuthentication();let session;try{session=globalThis.sessionStorage;}catch{}
-  projectAccess=createProjectAccess({project:projectRoot,authentication,session});
+  const authentication=await publishedAuthentication();let session,device;try{session=globalThis.sessionStorage;}catch{}try{device=globalThis.localStorage;}catch{}
+  projectAccess=createProjectAccess({project:projectRoot,authentication,session,device});
   if(projectAccess.signedIn())await startWorkspace();
   else {$('local-lock-status').textContent='';$('local-lock-form').hidden=false;$('project-login-username').focus();}
 }catch(error){$('local-lock-status').textContent=`${error.message} Check knott.yaml or return to the website.`;}

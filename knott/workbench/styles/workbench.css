@@ -306,7 +306,10 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 .login-tagline {font-size:17px;line-height:1.45;color:var(--muted);padding-bottom:24px;border-bottom:1px solid var(--border);}
 .project-login h1 {font-size:17px;font-weight:600;}
 .project-login form {display:grid;gap:8px;}
-.project-login form input {width:100%;margin-bottom:8px;}
+.project-login form input:not([type="checkbox"]) {width:100%;margin-bottom:8px;}
+.login-remember {display:flex;align-items:center;gap:8px;cursor:pointer;width:fit-content;}
+.login-remember input {width:16px;height:16px;margin:0;accent-color:var(--text);}
+.login-remember-help {font-size:12px;color:var(--muted);line-height:1.4;margin:0 0 8px 24px;}
 .project-login form button {margin-top:4px;}
 #local-lock-status:empty {display:none;}
 #local-lock-status {color:var(--muted);font-size:13px;}

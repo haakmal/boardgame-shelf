@@ -84,3 +84,26 @@ test('project login applies to independent browsers; sign out and verifier rotat
   assert.equal(createProjectAccess({project:base,authentication:next,session}).signedIn(),false);
   first.signOut();assert.equal(first.signedIn(),false);
 });
+
+test('remembered Workbench access is opt-in, scoped to the verifier and independent of repository credentials',async()=>{
+  const authentication=await makeAuthentication('admin','unique test passphrase');
+  const device=store(), session=store();
+  const create=(overrides={})=>createProjectAccess({project:base,authentication,device,session,...overrides});
+  const first=create();assert.equal(await first.signIn('admin','wrong',{remember:true}),false);assert.equal(device.map.size,0);
+  assert.equal(await first.signIn('admin','unique test passphrase',{remember:true}),true);assert.equal(device.map.size,1);assert.equal(session.map.size,0);
+  assert.ok(!JSON.stringify([...device.map]).includes('unique test passphrase'));
+  assert.equal(create({session:store()}).signedIn(),true);
+  assert.equal(create({project:'https://example.test/other/'}).signedIn(),false);
+  const rotated=await makeAuthentication('admin','another unique passphrase');assert.equal(create({authentication:rotated}).signedIn(),false);
+  const fresh=create({session:store()});assert.equal(await fresh.signIn('admin','unique test passphrase'),true);assert.equal(device.map.size,0);
+  assert.equal(create({session:store()}).signedIn(),false);
+  await first.signIn('admin','unique test passphrase',{remember:true});
+  device.setItem('repository-token','unchanged');first.signOut();assert.equal(create({session:store()}).signedIn(),false);assert.equal(device.getItem('repository-token'),'unchanged');
+});
+test('remembering falls back to the tab when persistent storage is unavailable',async()=>{
+  const authentication=await makeAuthentication('admin','unique test passphrase');const session=store();
+  const device={getItem:()=>null,removeItem(){},setItem(){throw new Error('blocked');}};
+  const access=createProjectAccess({project:base,authentication,device,session});
+  assert.equal(await access.signIn('admin','unique test passphrase',{remember:true}),true);assert.match(access.warning,/tab only/);assert.equal(session.map.size,1);
+  access.signOut();assert.equal(session.map.size,0);
+});

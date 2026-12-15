@@ -1,5 +1,18 @@
 # Knott guides
 
+Start with the [handbook](handbook/start.md), or open the [browser reader](index.html). The six chapters follow one boardgame project from content to deployment. Existing guides below are retained as detailed references, and the reader keeps their original links and anchors.
+
+| Chapter | Example |
+| --- | --- |
+| [Start here](handbook/start.md) | Try the starter and learn Knott's terms |
+| [Structure content](handbook/content.md) | Games and Play history Strings |
+| [Connect interactions](handbook/weaves.md) | Filter, count, pick and record a play |
+| [Compose the site](handbook/fabric.md) | Build a cover-led catalogue |
+| [Publish and operate](handbook/publish.md) | Review drafts, publish and remember login |
+| [Extend and maintain](handbook/develop.md) | APIs, themes and checked updates |
+
+## Reference index
+
 Start with [Getting started](getting-started.md) to try the example locally or publish your own copy. Workbench's project menu also has a short, reopenable **Getting started** guide. The [browser guide](index.html) gives an overview when viewing these files on your website.
 
 | Term | Meaning | Examples |

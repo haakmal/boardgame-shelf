@@ -146,11 +146,14 @@ if(accessMode){
   assert.equal($('loom-workspace').hidden,true);
   $('project-login-username').value='editor';$('local-lock-password').value='wrong';
   await $('local-lock-form').fire('submit');assert.match($('local-lock-status').textContent,/Incorrect/);
+  $('local-lock-remember').checked=accessMode==='remember';
   $('local-lock-password').value='unique test passphrase';await $('local-lock-form').fire('submit');
+  assert.equal([...storage.keys()].some(k=>k.startsWith('knott:project-access:')),accessMode==='remember');
   assert.equal(document.body.dataset.access,'ready');assert.equal($('loom-workspace').hidden,false);
   assert.equal($('project-sign-out').hidden,false);assert.equal(knott.changes().length,0);
   await $('project-sign-out').fire('click');assert.equal(reloads,1);assert.equal(document.body.dataset.access,'pending');
   assert.equal([...sessionStorageValues.keys()].some(k=>k.startsWith('knott:project-access:')),false);
+  assert.equal([...storage.keys()].some(k=>k.startsWith('knott:project-access:')),false);
   process.exit(0);
 }
 if(setupQuery){
@@ -1400,4 +1403,9 @@ await test('Appearance uses a shared disclosure heading/body and saves ordered R
   panel.open=false;await panel.fire('toggle');panel.open=true;await panel.fire('toggle');assert.equal(rows().length,2);assert.equal(knott.changes().length,0);
   await click($('project-actions'),'Save');assert.deepEqual((await knott.config()).fabric.themeSettings[id].regions,{toolbar:['available-games-count','available-game-picker']});
  }finally{confirmAnswer=true;if($('project-dialog').open)await $('project-close').fire('click');await knott.resetDrafts();clearMockTheme(id);fixtureOverrides.delete(path);}
+});
+
+await test('Workbench Remember me control persists only when checked and sign out clears it',()=>{
+  const result=spawnSync(process.execPath,[new URL(import.meta.url).pathname],{encoding:'utf8',env:{...process.env,KNOTT_TEST_ACCESS_UI:'remember'},timeout:15000});
+  assert.equal(result.status,0,result.stdout+result.stderr);
 });
