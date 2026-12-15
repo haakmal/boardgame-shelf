@@ -65,3 +65,7 @@ Presentation is optional and independent of behaviour. Block is the unchanged de
 ## 04.13: Optional theme contracts
 
 [Theme contracts](theme-contracts.md) describe settings, Field roles and Thread declarations without executing theme code. Project overrides are per theme, merged into the existing manifest draft. Legacy themes and JavaScript settings remain valid. Declarations are not runtime Thread instances. HTML bindings, layouts and composition are separate future work.
+
+## 04.13.1 — Fabric composition
+
+Author HTML, not a new expression language. Binding scopes are explicit, non-interactive fragments; native templates repeat data into an owned results container. The shared renderer escapes values and validates destinations. Publication expands named partials and renders initial results; the standard embed loader enhances them with the same Thread registry. Named layouts are theme-scoped in String presentation. Configuration categories are hidden behind one contextual panel; presentation settings may remain directly visible. The existing charter is unchanged.

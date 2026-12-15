@@ -8,6 +8,8 @@ export const GUIDES = Object.freeze([
   ['loom', 'Loom', 'loom.md'],
   ['publishing', 'Publishing', 'publishing.md'],
   ['fabric', 'Themes', 'fabric.md'],
+  ['fabric-composition', 'Fabric composition', 'fabric-composition.md'],
+  ['knott-04-13-1', 'Knott 04.13.1 changes', '../knott/updates/04.13.1.md'],
   ['theme-contracts', 'Theme contracts and configuration', 'theme-contracts.md'],
   ['knott-04-13', 'Knott 04.13 changes', '../knott/updates/04.13.md'],
   ['api', 'Data API', 'api.md'],

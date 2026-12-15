@@ -1,3 +1,7 @@
+# Boardgame Shelf 01.11.1 — Composition compatibility
+
+- Refine Appearance with site title first, collapsed Content/Connections/Field mappings, and saved Weave selectors filtered by type and String. Update the runtime asset identities for Knott 04.13.1. Keep existing settings.js, records, templates, interactions and homepage unchanged.
+
 # Boardgame Shelf 01.11 — Theme contract
 
 - Declare the existing catalogue Thread, editable title, String IDs, recent-play window, saved Weave IDs and Field roles through optional theme.yaml. Appearance and Loom use these declarations; actual Thread creation remains page-local.

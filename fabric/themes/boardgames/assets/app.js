@@ -1,10 +1,10 @@
-import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.13';
+import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.13.1';
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.1';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
-import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.13';
+import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.1';
 import {playStats, orderedPlays, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10.1';
 import {resolveFields} from './fields.js?v=boardgames-01.10.1';
 import {settings} from '../settings.js?v=boardgames-01.11';

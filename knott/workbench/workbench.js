@@ -1,20 +1,21 @@
-import {directPublishingPreference} from '../core/site-publisher.js?v=04.13';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.13.1';
+import {directPublishingPreference} from '../core/site-publisher.js?v=04.13.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.9.1';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.13';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.13.1';
 import { parse, stringify } from '../core/yaml.js';
-import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.13';
+import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.13.1';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
 import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.7';
 import { resolveRelations } from '../core/relations.js';
 import { referenceLabels as buildReferenceLabels } from '../core/references.js?v=04.10';
 import { validateConditions } from '../core/conditions.js';
-import { assertSchema } from '../core/validation.js?v=04.9.3';
+import { assertSchema } from '../core/validation.js?v=04.13.1';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.13';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.13.1';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.10.1';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5';
 import { tarFiles } from '../core/archive.js';
@@ -171,7 +172,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.13').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.13.1').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -709,6 +710,28 @@ async function renderStructure(current,ticket) {
     const values=new Set(structure.presentation.detail);checked?values.add(field.name):values.delete(field.name);structure.presentation.detail=[...values];modified();
   }));
   detail.append(detailHead,detailOptions);root.append(detail);
+  const activeTheme=(await knott.config()).fabric?.theme||'index';
+  if(editor!==current||ticket!==renderTicket)return;
+  const layouts=el('div',null,'field');
+  try {
+    const contract=await loadThemeContract(knott,activeTheme,{fresh:true});
+    if(editor!==current||ticket!==renderTicket)return;
+    for(const [kind,label] of [['collection','Collection layout'],['knot','Knot layout']]){
+      const choices=contract?.layouts?.[kind]||[],value=structure.presentation.layouts?.[activeTheme]?.[kind]||'';
+      if(!choices.length&&!value)continue;
+      const options=[{value:'',label:'Theme default'},...choices.map(item=>({value:item.id,label:item.label}))];
+      if(value&&!choices.some(item=>item.id===value))options.push({value,label:`${value} — unavailable`});
+      const control=formField(label,value,next=>{
+        const themes=structure.presentation.layouts??={}, entry=themes[activeTheme]??={};
+        if(next)entry[kind]=next;else delete entry[kind];
+        if(!Object.keys(entry).length)delete themes[activeTheme];if(!Object.keys(themes).length)delete structure.presentation.layouts;
+        modified();
+      },{options,hint:`Website layout supplied by ${contract?.name||activeTheme}.`});
+      control.input.name=`page-layout-${kind}`;layouts.append(control.wrapper);
+    }
+    if(layouts.children.length)root.append(layouts);
+  }catch(error){if(editor===current&&ticket===renderTicket)root.append(el('p',error.message,'field-hint'));}
+
 }
 async function openStructure({skipGuard=false}={}) {
   if(!skipGuard && !canLeave())return;

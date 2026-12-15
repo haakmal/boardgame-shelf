@@ -28,3 +28,5 @@ See the [design charter](principles.md) for release gates and [Threads](threads.
 04.12.3 protects the legacy Block default, opt-in presentation and placement overrides, labels/feedback, preservation of active Filter and Input controls across style-only updates, headless read results and explicit random draws, error/status delivery and teardown. No hidden write controls or new data writes.
 
 04.13 protects the three-file theme default, optional validated contracts, existing settings.js, per-theme atomic overrides and reset, compatible Field role selection, draft-aware source previews, active-theme and saved-Weave Thread discovery, manual names, and non-executing metadata inspection. The publisher rejects invalid explicit mappings before replacing the last good build.
+
+04.13.1 protects opt-in static/live authored Field scopes and repeat templates, shared Thread snapshots, fixed-filter initial output, named layouts per theme, bounded partials and the collapsed theme configuration. Existing source templates and saved settings remain valid; binding errors and missing selected layouts stop publication before replacing output.

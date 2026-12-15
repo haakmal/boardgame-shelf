@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { publish, renderTemplate } from '../publish.mjs';
-import { stringify } from '../core/yaml.js';
+import { stringify, parse as parseForComposition } from '../core/yaml.js';
 import { generateEmbed } from '../../fabric/weaves/runtime.js';
 import { copyProjectFixture } from './project-fixture.js';
 import { createKnott } from '../core/knott.js';
@@ -489,4 +489,24 @@ test('publisher validates active theme contracts and explicit mappings without a
  await publish({root,baseURL:'https://example.test/project/'});const before=await read(root,'dist/index.html');assert.match(await read(root,'dist/fabric/themes/index/theme.yaml'),/format: 1/);
  config.fabric.themeSettings.index.roles.players='title';await write(root,'knott.yaml',config);await assert.rejects(publish({root,baseURL:'https://example.test/project/'}),/compatible Field/);assert.equal(await read(root,'dist/index.html'),before);
  delete config.fabric.themeSettings;await write(root,'knott.yaml',config);await write(root,'fabric/themes/index/theme.yaml',{format:2,name:'Invalid'});await assert.rejects(publish({root,baseURL:'https://example.test/project/'}),/unsupported format/);assert.equal(await read(root,'dist/index.html'),before);
+});
+
+test('Fabric publishes authored Field/repeat layouts, partials, current Knot and fixed Thread filters under a prefix',async t=>{
+ const {root}=await fixture(t);
+ const manifest=parseForComposition(await read(root,'knott.yaml'));
+ manifest.weaves='fabric/weaves/saved.yaml';
+ await write(root,'knott.yaml',manifest);
+ const schema=parseForComposition(await read(root,'data/schemas/games.yaml'));
+ schema.presentation.layouts={index:{collection:'cards',knot:'detail'}};
+ await write(root,'data/schemas/games.yaml',schema);
+ await write(root,'fabric/themes/index/theme.yaml',{format:1,name:'Index',layouts:{collection:[{id:'cards',label:'Cards',template:'layouts/cards.html'}],knot:[{id:'detail',label:'Detail',template:'layouts/detail.html'}]}});
+ await write(root,'fabric/themes/index/partials/header.html','<header><a href="{{base}}">Home</a></header>');
+ await write(root,'fabric/themes/index/layouts/cards.html','<!doctype html><html><head><title>{{title}}</title></head><body><!--knott:include header--><section data-knott-weave="available"></section><main data-knott-string="current" data-knott-thread="shelf"><template data-knott-repeat><article><a data-knott-link data-knott-field="title"></a></article></template><div data-knott-results></div></main><script type="module" src="{{base}}fabric/weaves/embed.js"></script></body></html>');
+ await write(root,'fabric/themes/index/layouts/detail.html','<!doctype html><html><head><title>{{title}}</title></head><body><!--knott:include header--><article data-knott-knot="current"><h1 data-knott-field="title"></h1><p data-knott-field="notes"></p></article></body></html>');
+ await write(root,manifest.weaves,[{id:'available',type:'filter-controls',source:'games',thread:'shelf',controls:[{id:'q',kind:'search',label:'Search',field:'title'}],filters:[{field:'available',operator:'eq',value:true}]}]);
+ await publish({root,basePath:'/fork/'});
+ const collection=await read(root,'dist/games/index.html'),detail=await read(root,'dist/games/azul/index.html');
+ assert.match(collection,/<header><a href="\/fork\/">Home<\/a><\/header>/);assert.match(collection,/<div data-knott-results><p class="empty-value">No matching Knots/);assert.match(collection,/src="\/fork\/fabric\/weaves\/embed.js"/);
+ assert.match(detail,/<h1 data-knott-field="title">Azul<\/h1>/);assert.match(detail,/\{\{title\}\} &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+ const good=detail;await write(root,'fabric/themes/index/partials/header.html','<!--knott:include header-->');await assert.rejects(publish({root,basePath:'/fork/'}),/Recursive/);assert.equal(await read(root,'dist/games/azul/index.html'),good);
 });

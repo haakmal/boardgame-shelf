@@ -6,7 +6,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
-import {loadThemeContract, assertThemeSettingsShape, validateThemeOverrides} from './core/theme-contract.js';
+import {loadThemeContract, loadThemeContext, roleSource, themeLayout, assertThemeSettingsShape, validateThemeOverrides} from './core/theme-contract.js';
+import { bindingScopes, renderPageBindings } from './core/fabric-bindings.js';
 import { assertRelationSchemas } from './core/relations.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
@@ -121,7 +122,7 @@ function rebaseTemplate(source, templatePath, basePath) {
 export function renderTemplate(source, values, { templatePath = 'index.html', basePath = '/', requireContent = false } = {}) {
   const template = rebaseTemplate(source, templatePath, basePath);
   const hasContent = /<!--\s*knott:content\s*-->|\{\{content\}\}/.test(template);
-  if (requireContent && !hasContent) throw new Error(`${templatePath}: add a knott:content slot before publishing this template.`);
+  if (requireContent && !hasContent && !bindingScopes(template).length) throw new Error(`${templatePath}: add a knott:content slot before publishing this template.`);
   const supplied = { ...values, base: escapeHTML(basePath) };
   let hasHead = false;
   const slots = /<!--\s*knott:(title|content|head|string|backHref)\s*-->[\s\S]*?<!--\s*\/knott:\1\s*-->|\{\{(title|content|base|head|string|backHref)\}\}/gi;
@@ -146,6 +147,20 @@ export function renderTemplate(source, values, { templatePath = 'index.html', ba
   if (hasHead) return result;
   if (!/<\/head\s*>/i.test(result)) throw new Error(`${templatePath}: an HTML head element is required.`);
   return result.replace(/<\/head\s*>/i, `${supplied.head || ''}\n</head>`);
+}
+
+/** Includes are expanded from authored template source, never record content. */
+export async function expandPartials(source,read,{stack=[],cache=new Map()}={}) {
+  const directive=/<!--\s*knott:include\s+([^\s]+)\s*-->/g;
+  const matches=[...source.matchAll(directive)];let out='',offset=0;
+  for(const m of matches){
+    const name=m[1];if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name))throw new Error(`Unsafe partial name: ${name}.`);
+    if(stack.includes(name)||stack.length>=16)throw new Error(`Recursive or excessively nested partial: ${[...stack,name].join(' → ')}.`);
+    if(!cache.has(name))cache.set(name,Promise.resolve().then(()=>read(name)));
+    let body;try{body=await cache.get(name);}catch(error){throw new Error(`Could not include partial ${name}: ${error.message}`);}
+    out+=source.slice(offset,m.index)+await expandPartials(body,read,{stack:[...stack,name],cache});offset=m.index+m[0].length;
+  }
+  return out+source.slice(offset);
 }
 
 async function collectFiles(root, directory, files) {
@@ -215,11 +230,22 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     // Optional contract, without evaluating theme JavaScript during publication.
     const themeReader={readFile:async file=>await exists(path.join(root,file))?readSource(root,file):null,schema:async name=>schemas[name]};
     assertThemeSettingsShape(config.fabric?.themeSettings);
-    await loadThemeContract(themeReader,theme);
+    const contract=await loadThemeContract(themeReader,theme);
     await validateThemeOverrides(themeReader,config,theme);
-    const homeTemplate = (await readSource(root, 'index.html')).replace(/<link\b[^>]*\bid=['"]theme-style['"][^>]*>/gi, tag => tag.replace(/\bhref=(['"])[^'"]*\1/i, `href="fabric/themes/${theme}/style.css"`));
-    const indexTemplate = await readSource(root, `${themePath}/index.html`);
-    const knotTemplate = await readSource(root, `${themePath}/knot.html`);
+    const partialCache=new Map(), templateCache=new Map();
+    async function loadTemplate(file){if(!templateCache.has(file))templateCache.set(file,readSource(root,file).then(text=>expandPartials(text,name=>readSource(root,`${themePath}/partials/${name}.html`),{cache:partialCache})));return templateCache.get(file);}
+    const homeTemplate = (await loadTemplate('index.html')).replace(/<link\b[^>]*\bid=['"]theme-style['"][^>]*>/gi, tag => tag.replace(/\bhref=(['"])[^'"]*\1/i, `href="fabric/themes/${theme}/style.css"`));
+    const indexTemplate = await loadTemplate(`${themePath}/index.html`);
+    const knotTemplate = await loadTemplate(`${themePath}/knot.html`);
+    let rolesPromise,savedWeavesPromise;
+    async function savedWeavesForBindings(){const file=config.weaves||'fabric/weaves/saved.yaml';const raw=sources.get(file)??(await exists(path.join(root,file))?await readSource(root,file):null);if(raw===null)return [];const value=parse(raw);if(!Array.isArray(value))throw new Error('Saved weaves must contain a list.');return value;}
+    async function composed(template, pageValues, options, context={}) {
+      const html=renderTemplate(template,pageValues,options);
+      if(!/data-knott-(?:string|knot)\b/i.test(template)||!bindingScopes(html).length)return html;
+      rolesPromise??=(async()=>{const ctx=await loadThemeContext(themeReader,config,theme),result={};for(const def of ctx?.contract.roles||[]){const source=roleSource(def,ctx);if(source&&ctx.roles[def.key])(result[source]??={})[def.key]=ctx.roles[def.key];}return result;})();
+      savedWeavesPromise??=savedWeavesForBindings();
+      return renderPageBindings(html,{store,context,basePath,savedWeaves:await savedWeavesPromise,roles:await rolesPromise});
+    }
     const { loadString, renderCollectionHTML } = await import('../fabric/app.js');
     const { renderKnotDetails, resolveContentURL } = await import('./core/content.js');
     const outputs = new Map(), generated = new Map(), urls = [];
@@ -263,14 +289,17 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       };
     }
     const home = await loadString(store, selected, { basePath });
-    addPage('index.html', renderTemplate(homeTemplate, values(home.title, renderCollectionHTML(home, theme === 'index' ? 'list' : theme), '', home.title), { basePath, requireContent: true }));
+    addPage('index.html', await composed(homeTemplate, values(home.title, renderCollectionHTML(home, theme === 'index' ? 'list' : theme), '', home.title), { basePath, requireContent: true },{stringId:selected}));
     let knotCount = 0, stringCount = 0;
     for (const name of Object.keys(config.strings)) {
       const route = stringPath(config, name);
       if (route === null) continue;
       const model = await loadString(store, name, { basePath });
       const relative = `${route}/`;
-      addPage(`${relative}index.html`, renderTemplate(indexTemplate, values(model.title, renderCollectionHTML(model, theme === 'index' ? 'list' : theme), relative, model.title), { templatePath: `${themePath}/index.html`, basePath, requireContent: true }));
+      const collectionFile=themeLayout(contract,schemas[name],theme,'collection'),knotFile=themeLayout(contract,schemas[name],theme,'knot');
+      const collectionTemplate=collectionFile==='index.html'?indexTemplate:await loadTemplate(`${themePath}/${collectionFile}`);
+      const detailTemplate=knotFile==='knot.html'?knotTemplate:await loadTemplate(`${themePath}/${knotFile}`);
+      addPage(`${relative}index.html`, await composed(collectionTemplate, values(model.title, renderCollectionHTML(model, theme === 'index' ? 'list' : theme), relative, model.title), { templatePath: `${themePath}/${collectionFile}`, basePath, requireContent: true },{stringId:name}));
       stringCount += 1;
       for (const [index, record] of records[name].entries()) {
         if (isEntryOnly(record)) continue;
@@ -279,7 +308,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         const content = renderKnotDetails(schemas[name], record, {
           basePath, references: model.references, referenceFields: model.referenceFields, relations: model.relations
         });
-        addPage(`${recordPath}index.html`, renderTemplate(knotTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record), { templatePath: `${themePath}/knot.html`, basePath, requireContent: true }));
+        addPage(`${recordPath}index.html`, await composed(detailTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record), { templatePath: `${themePath}/${knotFile}`, basePath, requireContent: true },{stringId:name,knotId:record.id}));
         knotCount += 1;
       }
     }

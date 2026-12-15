@@ -1,5 +1,5 @@
-import {mountThemeConfiguration} from './theme-configuration.js?v=04.13';
-import {loadThemeContract} from '../core/theme-contract.js?v=04.13';
+import {mountThemeConfiguration} from './theme-configuration.js?v=04.13.1';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.13.1';
 import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5';
 import { el, button, icon, helpHint } from './dom.js';
 import { formField } from './forms.js';
@@ -46,7 +46,7 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
   add.id = 'theme-add';
   addArea.append(folder.wrapper, add);
   const details=el('div');
-  host.append(heading, theme.wrapper, previewRow, addArea,details);
+  host.append(heading, theme.wrapper, previewRow, details, addArea);
   configuration=mountThemeConfiguration({host:details,knott,manifest,isCurrent,onChange:()=>update(),onError});
   void configuration.show(selected);
 

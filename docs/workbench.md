@@ -39,7 +39,7 @@ Click any column heading in the Knots or Fields table to sort ascending, descend
 
 **Order** appears in Fields. Drag a field row to another position or use the labelled up/down buttons. Reset order restores the order when the panel was opened. Save stages the reordered `fields` array without renaming keys or changing knot values. It applies to all knot forms, Workbench table columns after the primary label, and standard page details and Input forms that use schema order. Explicit page or Input field ordering remains authoritative. Clear an active Fields table sort to inspect the stored order there.
 
-**String actions → Page fields** opens website detail selection without changing the active bench. Standard detail pages show eligible declared fields by default, with the primary label as heading. Choose fields to restrict that display; edit `presentation.detail` in schema source for explicit ordering. Checkbox choices use two columns when space permits. Custom themes may define their own layout.
+**String actions → Page fields** opens website detail selection without changing the active bench. Standard detail pages show eligible declared fields by default, with the primary label as heading. Choose fields to restrict that display; edit `presentation.detail` in schema source for explicit ordering. Checkbox choices use two columns when space permits. Custom themes may define their own layout. When the active theme declares named layouts, Page fields also offers Collection layout and Knot layout selectors, saved per theme in the String schema. See [Fabric composition](fabric-composition.md).
 
 Structure changes must remain valid for existing records. Removing a field keeps its stored values. Referenced records cannot be deleted until their references change.
 
@@ -177,6 +177,6 @@ On mobile, Loom keeps the Weave selector and New weave action on the first row, 
 
 Toolbar controls are borderless at rest, with neutral hover and selected feedback. Primary creation and save actions use a solid treatment where labelled; standalone secondary controls and inputs can retain their borders. Destructive actions, including close, discard, remove, delete, disconnect and sign out, use a red hover/focus treatment in either appearance. Existing confirmation and unsaved-change guards remain unchanged.
 
-## Theme settings and Field roles
+## Theme configuration
 
-Appearance → Website shows optional schema-driven configuration from the selected theme contract. Save stages explicit overrides in the project manifest, not in the legacy JavaScript settings file. See [Theme contracts](theme-contracts.md).
+Appearance → Website shows appearance controls first, then one optional collapsed Theme configuration section. Content and Connections use descriptive selectors; Field mappings are grouped by source String within that section. A simple theme may have no additional controls. Save stages explicit overrides in the project manifest, not in the legacy JavaScript settings file. See [Theme contracts](theme-contracts.md).

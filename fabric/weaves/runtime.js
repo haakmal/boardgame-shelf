@@ -5,7 +5,7 @@ export {createThreadRegistry};
 import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=04.12.1';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.13';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.13.1';
 import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
 
 import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js';

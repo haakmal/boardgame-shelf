@@ -1,30 +1,35 @@
 format: 1
 name: Boardgame Shelf
-version: "01.11"
+version: "01.11.1"
 description: Cover-led catalogue with connected filters, picker and play history.
 settings:
   - key: title
+    group: appearance
     label: Site title
     type: text
     required: true
     default: The games shelf.
     legacy: title
   - key: games
+    group: content
     label: Games String
     type: string
     default: games
     legacy: games
   - key: plays
+    group: content
     label: Play history String
     type: string
     default: plays
     legacy: plays
   - key: thread
+    group: connections
     label: Catalogue Thread
     type: thread
     default: shelf
     legacy: thread
   - key: recent_plays
+    group: advanced
     label: Recent play window
     description: Neglected games are absent from this many latest play events.
     type: number
@@ -33,19 +38,28 @@ settings:
     default: 5
     legacy: recentPlays
   - key: filters
-    label: Filter Weave ID
+    group: connections
+    label: Filters
     description: Optional saved Filter ID; blank uses the built-in controls.
     type: text
+    weaveType: filter-controls
+    weaveSourceSetting: games
     default: ""
     legacy: weaves.filters
   - key: picker
-    label: Randomiser Weave ID
+    group: connections
+    label: Picker
     type: text
+    weaveType: randomiser
+    weaveSourceSetting: games
     default: available-game-picker
     legacy: weaves.picker
   - key: played
-    label: Played Input Weave ID
+    group: connections
+    label: Play logging
     type: text
+    weaveType: form
+    weaveSourceSetting: plays
     default: ""
     legacy: weaves.played
 threads:

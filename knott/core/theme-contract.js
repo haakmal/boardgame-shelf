@@ -27,7 +27,7 @@ export function assertThemeSetting(def, value, strings) {
 
 export function assertThemeContract(value) {
   validateData(value);
-  allowed(value,['format','name','version','description','settings','roles','threads'],'contract');
+  allowed(value,['format','name','version','description','settings','roles','threads','layouts'],'contract');
   if(value.format!==1)fail('unsupported format; expected 1.');
   text(value.name,'name');
   for(const key of ['version','description'])if(own(value,key))text(value[key],key);
@@ -36,8 +36,11 @@ export function assertThemeContract(value) {
   const definitions=new Map(settings.map(s=>[s.key,s])), paths=new Set();
   function legacy(def){if(!own(def,'legacy'))return;if(!legacyPath(def.legacy)||paths.has(def.legacy))fail(`invalid or duplicate legacy path ${def.legacy}.`);for(const p of paths)if(p.startsWith(def.legacy+'.')||def.legacy.startsWith(p+'.'))fail(`overlapping legacy paths ${p} and ${def.legacy}.`);paths.add(def.legacy);}
   for(const def of settings){
-    allowed(def,['key','label','description','type','default','options','min','max','integer','required','legacy'],'setting');text(def.label,def.key);
+    allowed(def,['key','label','description','type','default','options','min','max','integer','required','legacy','group','weaveType','weaveSourceSetting'],'setting');text(def.label,def.key);
     if(own(def,'description'))text(def.description,`${def.key} description`);
+    if(own(def,'group')&&!['appearance','content','connections','advanced'].includes(def.group))fail(`${def.key}: invalid setting group.`);
+    if(own(def,'weaveType')&&(def.type!=='text'||!['filter-controls','randomiser','counter','filter','form'].includes(def.weaveType)))fail(`${def.key}: invalid Weave type.`);
+    if(own(def,'weaveSourceSetting')&&(!def.weaveType||definitions.get(def.weaveSourceSetting)?.type!=='string'))fail(`${def.key}: Weave source must name a String setting.`);
     if(!['text','number','boolean','select','string','thread'].includes(def.type))fail(`${def.key}: unsupported setting type.`);
     if(own(def,'options')&&(def.type!=='select'||!Array.isArray(def.options)||!def.options.length||def.options.some(v=>typeof v!=='string')||new Set(def.options).size!==def.options.length))fail(`${def.key}: invalid options.`);
     if(def.type==='select'&&!def.options)fail(`${def.key}: select needs options.`);
@@ -51,7 +54,30 @@ export function assertThemeContract(value) {
   for(const def of roles){allowed(def,['key','label','description','source','sourceSetting','types','default','legacy','referenceSourceSetting'],'role');text(def.label,def.key);if(own(def,'description'))text(def.description,`${def.key} description`);source(def);if(!Array.isArray(def.types)||!def.types.length||def.types.some(t=>!FIELD_TYPES.includes(t))||new Set(def.types).size!==def.types.length)fail(`${def.key}: invalid compatible Field types.`);if(own(def,'default')&&!validKey(def.default))fail(`${def.key}: invalid default Field.`);if(own(def,'referenceSourceSetting')&&(!def.types.includes('reference')||definitions.get(def.referenceSourceSetting)?.type!=='string'))fail(`${def.key}: invalid reference source setting.`);legacy(def);}
   const ids=new Set();
   for(const def of threads){allowed(def,['id','nameSetting','label','source','sourceSetting'],'Thread');text(def.label,'Thread label');source(def);if(!threadId(def.id)||ids.has(def.id))fail(`invalid or duplicate Thread ${def.id}.`);ids.add(def.id);if(own(def,'nameSetting')&&definitions.get(def.nameSetting)?.type!=='thread')fail(`${def.id}: nameSetting must name a Thread setting.`);}
+  if(own(value,'layouts')) {
+    allowed(value.layouts,['collection','knot'],'layouts');
+    for(const kind of ['collection','knot']) {
+      const names=new Set();
+      for(const def of items(value.layouts[kind]??[],`${kind} layouts`)) {
+        allowed(def,['id','label','template'],`${kind} layout`);
+        if(!validKey(def.id)||names.has(def.id))fail(`invalid or duplicate ${kind} layout ${def.id}.`);
+        names.add(def.id);text(def.label,`${def.id} label`);
+        if(typeof def.template!=='string'||!/^layouts\/[a-zA-Z0-9][a-zA-Z0-9_-]*\.html$/.test(def.template))fail(`${def.id}: layout must be an HTML file in layouts/.`);
+      }
+    }
+  }
   return value;
+}
+
+/** Named layouts are scoped to a theme; unrelated themes retain their default. */
+export function themeLayout(contract,schema,theme,kind) {
+  if(!['collection','knot'].includes(kind))fail('unknown layout kind.');
+  const id=schema?.presentation?.layouts?.[theme]?.[kind];
+  const fallback=kind==='collection'?'index.html':'knot.html';
+  if(id===undefined)return fallback;
+  const match=contract?.layouts?.[kind]?.find(item=>item.id===id);
+  if(!match)fail(`${theme}: unknown ${kind} layout ${id}.`);
+  return match.template;
 }
 
 export async function loadThemeContract(knott, id, {fresh=false}={}) {

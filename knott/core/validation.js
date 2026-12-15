@@ -47,6 +47,12 @@ export function assertSchema(schema) {
   if (schema.presentation !== undefined) {
     if (!isObject(schema.presentation)) throw new Error('Presentation must be an object.');
     const { primary, secondary, detail, columns } = schema.presentation;
+    if (schema.presentation.layouts !== undefined) {
+      if (!isObject(schema.presentation.layouts)) throw new Error('Website layouts must be a theme mapping.');
+      for (const [theme, layouts] of Object.entries(schema.presentation.layouts)) {
+        if (!validKey(theme) || !isObject(layouts) || Object.entries(layouts).some(([kind,id])=>!['collection','knot'].includes(kind)||!validKey(id))) throw new Error('Invalid website layout assignment.');
+      }
+    }
     if (schema.fields.some(f=>f.type==='relation' && f.name===primary)) throw new Error('A computed relation cannot be the primary label.');
     if (primary !== undefined && (typeof primary !== 'string' || (primary !== 'id' && !seen.has(primary)))) throw new Error('The primary display field must be an existing field key or id.');
     if (secondary !== undefined) {
