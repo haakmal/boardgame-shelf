@@ -1,5 +1,6 @@
-import { fieldLabel } from './field-values.js';
-import { filterKnots } from './conditions.js';
+import { referenceSpecs } from './structured-list.js';
+import { fieldLabel } from './field-values.js?v=04.14.1';
+import { filterKnots } from './conditions.js?v=04.14.1';
 
 /** Reference choices constrain selection, not existing stored relationships. */
 export async function referenceChoices(client, field, {source, id} = {}) {
@@ -13,7 +14,7 @@ export async function referenceChoices(client, field, {source, id} = {}) {
 /** Workbench display labels: share each target collection and schema across fields. */
 export async function referenceLabels(client, owner, structure, records, display) {
   const sources = new Map();
-  const fields = (structure?.fields || []).filter(field => field.type === 'reference' && field.string);
+  const fields = referenceSpecs(structure).map(({field,key})=>({...field,name:key})).filter(field=>field.string);
   for (const field of fields) if (!sources.has(field.string)) {
     sources.set(field.string, field.string === owner && records
       ? Promise.resolve([records, structure])

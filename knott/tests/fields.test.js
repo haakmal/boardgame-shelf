@@ -258,3 +258,24 @@ test('Relation direct-child checkbox labels share the standard flex gap and typo
   const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');
   assert.match(css,/\.checkbox-label,\.field>\.checkbox-label,\.field-head>\.checkbox-label\s*\{[^}]*display:flex;[^}]*gap:var\(--space-2\)/);
 });
+
+test('structured item editor preserves IDs across add, reorder and typed edits; Markdown insertion resolves live values',async t=>{
+ installDocument(t);
+ const schema={fields:[{name:'ingredients',label:'Ingredients',type:'structured-list',itemFormat:'{quantity} {ingredient}',fields:[{name:'ingredient',type:'text'},{name:'quantity',type:'number'}]},{name:'method',type:'markdown',internalReferences:true}]};
+ const data={ingredients:[{id:'flour',ingredient:'flour',quantity:1}],method:'Mix '},changes=[];
+ const form=await recordFields(schema,data,noReferences,name=>changes.push(name));
+ const findButton=(label)=>form.querySelectorAll('button').find(n=>n.textContent===label||n.getAttribute('aria-label')===label);
+ const id=form.querySelectorAll('input').find(n=>n.getAttribute('aria-label')==='New item ID');
+ id.value='milk';await findButton('Add item').fire('click');
+ assert.deepEqual(data.ingredients.map(x=>x.id),['flour','milk']);
+ let inputs=form.querySelectorAll('.structured-item')[1].querySelectorAll('input');
+ inputs[0].value='milk';await inputs[0].fire('input');inputs[1].value='0.5';await inputs[1].fire('input');
+ assert.equal(data.ingredients[1].quantity,0.5);
+ await findButton('Move milk up').fire('click');assert.deepEqual(data.ingredients.map(x=>x.id),['milk','flour']);
+ const md=form.querySelector('textarea');md.selectionStart=md.selectionEnd=md.value.length;md.setRangeText=function(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);};
+ await findButton('Insert reference').fire('click');const picker=form.querySelectorAll('select').find(n=>n.getAttribute('aria-label')==='Insert Field reference');assert.ok(picker.querySelectorAll('option').some(n=>n.value==='ingredients.id=milk'));
+ picker.value='ingredients.id=milk';await picker.fire('change');assert.equal(data.method,'Mix [[ingredients.id=milk]]');
+ findButton('Preview').onclick();assert.match(form.querySelector('.markdown-preview').innerHTML,/0.5 milk/);
+ inputs=form.querySelectorAll('.structured-item')[0].querySelectorAll('input');inputs[1].value='2';await inputs[1].fire('input');assert.match(form.querySelector('.markdown-preview').innerHTML,/2 milk/);
+ await findButton('Remove milk').fire('click');assert.match(form.querySelector('.markdown-preview').innerHTML,/knott-reference-missing/);assert.ok(changes.includes('ingredients')&&changes.includes('method'));
+});

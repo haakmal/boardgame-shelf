@@ -1,14 +1,14 @@
 /** Schema-driven Input controls. Save drafts first; optional explicit direct push. */
-import {createSitePublisher} from "../../knott/core/site-publisher.js?v=04.13.2";
+import {createSitePublisher} from "../../knott/core/site-publisher.js?v=04.14.1";
 import {siteToast} from "../../knott/core/toast.js?v=04.9";
 import { fieldVisible } from '../../knott/core/visibility.js';
-import { assertRecords } from '../../knott/core/validation.js?v=04.7';
-import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js';
+import { assertRecords } from '../../knott/core/validation.js?v=04.14.1';
+import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js?v=04.14.1';
 import { sameData } from '../../knott/core/layout.js';
-import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js';
-import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
+import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js?v=04.14.1';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
-export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
 const copy = value => structuredClone(value);
 let sequence = 0;
@@ -183,7 +183,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       }
       return;
     }
-    const wanted = config.fields || schema.fields.filter(field=>field.type!=='relation').map(field => field.name);
+    const wanted = config.fields || schema.fields.filter(field=>!['relation','structured-list'].includes(field.type)).map(field => field.name);
     const definitions = wanted.map(name => schema.fields.find(field => field.name === name));
     const referenceOptions = new Map();
     await Promise.all(definitions.filter(field => field.type === 'reference').map(async field => {

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from './core/yaml.js';
+import { referenceSpecs } from './core/structured-list.js';
 import { assertRecords, isObject, validKey } from './core/validation.js';
 import {loadThemeContract, loadThemeContext, roleSource, themeLayout, assertThemeSettingsShape, validateThemeOverrides} from './core/theme-contract.js';
 import { bindingScopes, renderPageBindings } from './core/fabric-bindings.js';
@@ -63,7 +64,7 @@ async function loadProject(root) {
       if (!Object.hasOwn(records, reference)) throw new Error(`${name}: unknown reference string ${reference}.`);
       return records[reference];
     });
-    for (const field of schema.fields) if (field.type === 'reference' && !Object.hasOwn(records, field.string)) throw new Error(`${name}: unknown reference string ${field.string}.`);
+    for (const {field} of referenceSpecs(schema)) if (!Object.hasOwn(records, field.string)) throw new Error(`${name}: unknown reference string ${field.string}.`);
   }
   await assertRelationSchemas(Object.keys(schemas),name=>schemas[name]);
   if (config.weaves !== undefined) {

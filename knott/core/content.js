@@ -1,4 +1,5 @@
 // Small, shared presentation helpers. Values are escaped; templates stay editable HTML.
+import { formatStructuredItem, resolveInternalReference } from './structured-list.js';
 import { orderedList } from './list-order.js';
 import { showRelation } from './relations.js';
 import { fieldVisible } from './visibility.js';
@@ -34,6 +35,17 @@ export function resolveContentURL(value, { basePath = '/', image = false } = {})
   } catch { return null; }
 }
 
+// References are atomic inside emphasis, including IDs with underscores.
+function delimiterEnd(source,delimiter,start,options){
+  if(!options.resolveReference)return source.indexOf(delimiter,start);
+  for(let i=start;i<source.length;i++){
+    if(source[i]==='\\'){i++;continue;}
+    if(source.startsWith('[[',i)){const end=source.indexOf(']]',i+2);if(end>=0){i=end+1;continue;}}
+    if(source[i]==='`'){const end=source.indexOf('`',i+1);if(end>i){i=end;continue;}}
+    if(source.startsWith(delimiter,i))return i;
+  }return -1;
+}
+
 function inlineMarkdown(source, options, depth = 0, links = true) {
   if (depth > 8) return escapeHTML(source);
   let result = '', i = 0;
@@ -43,6 +55,14 @@ function inlineMarkdown(source, options, depth = 0, links = true) {
     if (character === '`') {
       const end = source.indexOf('`', i + 1);
       if (end > i + 1) { result += `<code>${escapeHTML(source.slice(i + 1, end))}</code>`; i = end + 1; continue; }
+    }
+    if(options.resolveReference&&character==='['&&source[i+1]==='['){
+      const end=source.indexOf(']]',i+2);
+      if(end>=0){const token=source.slice(i+2,end),resolved=options.resolveReference(token);
+        if(resolved)result+=`<span class="knott-reference" data-knott-reference="${escapeHTML(token)}" data-knott-target="${escapeHTML(resolved.target)}">${escapeHTML(resolved.text)}</span>`;
+        else {options.onMissingReference?.(token);result+=`<span class="knott-reference-missing">${escapeHTML(source.slice(i,end+2))}</span>`;}
+        i=end+2;continue;
+      }
     }
     if (links && (character === '[' || (character === '!' && source[i + 1] === '['))) {
       const image = character === '!', start = i + (image ? 2 : 1);
@@ -56,12 +76,12 @@ function inlineMarkdown(source, options, depth = 0, links = true) {
       }
     }
     if (character === '~' && source[i+1] === '~') {
-      const end = source.indexOf('~~', i+2);
+      const end = delimiterEnd(source,'~~',i+2,options);
       if (end > i+2) { result += `<del>${inlineMarkdown(source.slice(i+2,end),options,depth+1,links)}</del>`; i=end+2; continue; }
     }
     if (character === '*' || character === '_') {
       const delimiter = source[i + 1] === character ? character + character : character;
-      const end = source.indexOf(delimiter, i + delimiter.length);
+      const end = delimiterEnd(source,delimiter,i+delimiter.length,options);
       if (end > i + delimiter.length) {
         const tag = delimiter.length === 2 ? 'strong' : 'em';
         result += `<${tag}>${inlineMarkdown(source.slice(i + delimiter.length, end), options, depth + 1, links)}</${tag}>`;
@@ -110,10 +130,11 @@ export function renderMarkdown(value, options = {}) {
   return output.join('\n');
 }
 
-export function renderFieldValue(field, value, { basePath = '/', referenceLabel, referenceHref } = {}) {
+export function renderFieldValue(field, value, { basePath = '/', referenceLabel, referenceHref, schema, record, referenceFields = {} } = {}) {
   if (field.type === 'boolean') return value === true ? 'Yes' : 'No';
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return '<span class="empty-value">—</span>';
-  if (field.type === 'markdown') return `<div class="markdown">${renderMarkdown(value, { basePath })}</div>`;
+  if (field.type === 'markdown') return `<div class="markdown">${renderMarkdown(value, { basePath, ...(field.internalReferences&&schema&&record?{resolveReference:token=>resolveInternalReference(token,schema,record,referenceFields)}:{}) })}</div>`;
+  if (field.type === 'structured-list') return renderStructuredList(field,value,referenceFields);
   if (field.type === 'url') {
     const href = resolveContentURL(value, { basePath });
     return href ? `<a href="${escapeHTML(href)}">${escapeHTML(value)}</a>` : escapeHTML(value);
@@ -131,6 +152,10 @@ export function renderFieldValue(field, value, { basePath = '/', referenceLabel,
   if (Array.isArray(value)) return `<ul class="value-list">${orderedList(field,value).map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul>`;
   if (typeof value === 'object') return `<pre>${escapeHTML(JSON.stringify(value, null, 2))}</pre>`;
   return `<span class="plain-value">${escapeHTML(value)}</span>`;
+}
+
+export function renderStructuredList(field,value,refs={}){
+  return `<ul class="value-list structured-list">${(Array.isArray(value)?value:[]).map(item=>`<li data-knott-item="${escapeHTML(field.name+'.id='+item.id)}"><span data-knott-item-text>${escapeHTML(formatStructuredItem(field,item,refs))}</span></li>`).join('')}</ul>`;
 }
 
 export function renderKnotDetails(schema, record, { basePath = '/', references = {}, referenceFields = {}, relations = new Map() } = {}) {
@@ -152,7 +177,7 @@ export function renderKnotDetails(schema, record, { basePath = '/', references =
     const reference = field.type === 'reference'
       ? (referenceFields[field.name] ?? references[field.string])?.[record[key]]
       : null;
-    const content = renderFieldValue(field, record[key], { basePath, referenceLabel: reference?.label, referenceHref: reference?.href });
+    const content = renderFieldValue(field, record[key], { basePath, referenceLabel: reference?.label, referenceHref: reference?.href, schema, record, referenceFields });
     return `<div class="knot-field" data-field="${escapeHTML(key)}"><dt>${escapeHTML(field.label || key)}</dt><dd>${content}</dd></div>`;
   }).join('')}</dl>`;
 }

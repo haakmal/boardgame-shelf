@@ -1,9 +1,10 @@
 // Optional presentation layer. The API still returns ordinary records and arrays.
-import { knott } from '../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
+import { knott } from '../knott/core/knott.js?v=0.6.0-rc.5&patch=04.14.1';
 import { isEntryOnly, knotHref, normalizeBasePath, stringPath } from '../knott/core/routes.js';
-import { escapeHTML, renderKnotDetails } from '../knott/core/content.js';
+import { escapeHTML, renderKnotDetails } from '../knott/core/content.js?v=04.14.1';
 import { resolveRelations, showRelation } from '../knott/core/relations.js';
-import { hasFieldValue } from '../knott/core/field-values.js';
+import { referenceSpecs, structuredText } from '../knott/core/structured-list.js';
+import { hasFieldValue } from '../knott/core/field-values.js?v=04.14.1';
 import {applyReferenceSettings} from '../knott/core/reference-themes.js?v=04.13.2';
 
 export function displayValue(value) {
@@ -25,7 +26,7 @@ export async function loadString(store, name, { basePath = '/', snapshot } = {})
   const keys = [...new Set([primary, ...(schema.presentation?.secondary ?? [])])];
   const columns = keys.map(key => ({ key, label: schema.fields.find(field => field.name === key)?.label || key }));
   const references = {}, referenceFields = {}, relatedStrings = new Map();
-  for (const field of schema.fields.filter(field => field.type === 'reference')) {
+  for (const {field,key:referenceKey} of referenceSpecs(schema)) {
     if (!relatedStrings.has(field.string)) {
       relatedStrings.set(field.string, field.string === key
         ? Promise.resolve([records, schema])
@@ -37,7 +38,7 @@ export async function loadString(store, name, { basePath = '/', snapshot } = {})
       label: displayValue(hasFieldValue(record[labelKey]) ? record[labelKey] : record.id),
       href: knotHref(config, field.string, record, { basePath })
     }]));
-    referenceFields[field.name] = labels;
+    referenceFields[referenceKey] = labels;
     // Retain the original per-String map for existing custom renderers. Each
     // source field has its own map so independent display choices stay distinct.
     references[field.string] ??= labels;
@@ -46,6 +47,7 @@ export async function loadString(store, name, { basePath = '/', snapshot } = {})
   const rows = records.map(record => columns.map((column, index) => {
     const field = schema.fields.find(field => field.name === column.key);
     if (field?.type==='relation') return showRelation(field,record,schema)?(relations.get(field.name)?.get(record.id)||[]).map(item=>item.label).join(', '):'';
+    if(field?.type==='structured-list')return structuredText(field,record[column.key],referenceFields)||'—';
     const value = field?.type === 'reference' ? referenceFields[field.name]?.[record[column.key]]?.label ?? record[column.key] : record[column.key];
     return index === 0 && (value == null || value === '' || (Array.isArray(value) && !value.length)) ? displayValue(record.id) : displayValue(value);
   }));

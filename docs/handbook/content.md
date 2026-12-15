@@ -71,3 +71,7 @@ For the Games String, keep Title as the primary label, categories and player ran
 `knott.yaml` registers Strings and their paths. The starter stores schemas in `data/schemas/` and records in `data/strings/`. For example, `data/schemas/games.yaml` describes the Fields and `data/strings/games.yaml` stores the Knots. Keep these paths as declared in the manifest. Git tracks their history, not the browser's unfinished form state.
 
 **Reference:** [Workbench controls and Field types](../workbench.md), [data API](../api.md), [next: configure Weaves](weaves.md).
+
+## Repeated structured content
+
+Some collections need repeated groups rather than a plain text List. For example, a boardgame might store several editions, each with a year, publisher and language. Each item in a Structured list has its own stable ID and typed subfields. An opted-in Markdown note can reference `[[editions.id=first.year]]` without duplicating the year. The recipe book uses the same capability for ingredients, quantities and units. See [Structured lists and internal references](../structured-content.md) for schema, editor and rendering examples.

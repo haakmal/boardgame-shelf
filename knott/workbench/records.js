@@ -25,7 +25,7 @@ export function recordSortValue(schema, record, name, fieldValue) {
   if (field?.type==='relation') { const label=fieldValue(record,name);return label==='—'?null:label; }
   const raw=record[name];
   if (raw==null || (typeof raw==='string' && !raw.trim()) || (Array.isArray(raw)&&!raw.length)) return null;
-  if (field?.type==='reference' || field?.type==='list') return fieldValue(record,name);
+  if (['reference','list','structured-list'].includes(field?.type)) return fieldValue(record,name);
   return raw;
 }
 function tableFrame(label, title, columns, className, sort, onSort) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FIELD_TYPES, fieldDefaults, fieldInputValue, fieldInputText, fieldLabel, hasFieldValue
-} from '../core/field-values.js';
+} from '../core/field-values.js?v=04.14.1';
 import { FIELD_TYPES as validationTypes } from '../core/validation.js';
 import { fieldTypes as editorTypes } from '../workbench/fields.js';
 
@@ -12,7 +12,7 @@ test('editors and validation share one field vocabulary without changing editor 
   assert.ok(Object.isFrozen(FIELD_TYPES));
   assert.deepEqual(FIELD_TYPES, [
     'text', 'textarea', 'markdown', 'number', 'boolean', 'date',
-    'list', 'select', 'reference', 'relation', 'url', 'image'
+    'list', 'structured-list', 'select', 'reference', 'relation', 'url', 'image'
   ]);
 });
 

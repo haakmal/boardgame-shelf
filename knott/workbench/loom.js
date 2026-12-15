@@ -2,16 +2,16 @@ import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.
 import {threadChoice} from './thread-choice.js?v=04.13';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';
-import { referenceChoices } from '../core/references.js';
+import { referenceChoices } from '../core/references.js?v=04.14.1';
 import { toggle } from './forms.js';
-import { conditionContextKeys } from '../core/conditions.js';
+import { conditionContextKeys } from '../core/conditions.js?v=04.14.1';
 import { stringify } from '../core/yaml.js';
-import { assertField } from '../core/validation.js?v=04.7';
-import { fieldInputValue, fieldInputText } from '../core/field-values.js';
+import { assertField } from '../core/validation.js?v=04.14.1';
+import { fieldInputValue, fieldInputText } from '../core/field-values.js?v=04.14.1';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.2';
-import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.7';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.14.1';
+import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
@@ -36,11 +36,13 @@ function field(label, control, hint) {
 }
 function allowedOperators(type) {
   if (['boolean', 'select', 'reference'].includes(type)) return ['eq', 'neq', 'empty', 'filled'];
+  if(type==='structured-list')return ['empty','filled'];
   if (type === 'list') return ['contains', 'empty', 'filled'];
   if (['number', 'date'].includes(type)) return ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'filled'];
   return ['eq', 'neq', 'contains', 'empty', 'filled'];
 }
 function initialRule(field) {
+  if(field.type==='structured-list')return {field:field.name,operator:'filled'};
   return { field: field.name, operator: field.type === 'list' ? 'contains' : 'eq', value: field.type === 'boolean' ? true : field.type === 'number' ? 0 : '' };
 }
 function makeId(name, saved) {
@@ -144,7 +146,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   const dirty = () => current !== null && (serialise(current) !== clean || selectionMode !== cleanSelectionMode);
   const normalFields = () => [{ name: 'id', label: 'ID', type: 'text' }, ...(schema.fields || []).filter(item => item.name !== 'id' && item.type!=='relation')];
   const primaryField = () => schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
-  const labelFields = () => [...normalFields(), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
+  const labelFields = () => [...normalFields().filter(item=>item.type!=='structured-list'), ...((schema.fields || []).some(item => item.name === 'slug') ? [] : [{name: 'slug', label: 'Slug', type: 'text'}])];
   const missingDisplay = () => !!current?.display && !labelFields().some(item => item.name === current.display);
   const defaultConfig = () => ({ name: '', type: 'randomiser', source: Object.keys(manifest.strings)[0] || '', filters: [], buttonLabel: 'Pick a knot' });
   const createsKnots = () => current?.type === 'form' && inputMode(current) === 'create';
@@ -158,7 +160,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   };
   function includeRequiredInputs() {
     if (!createsKnots() || inputControl(current) !== 'form' || !Array.isArray(current.fields)) return;
-    for (const item of schema.fields || []) if (requiredInput(item) && !current.fields.includes(item.name)) current.fields.push(item.name);
+    for (const item of schema.fields || []) if (item.type!=='structured-list'&&requiredInput(item) && !current.fields.includes(item.name)) current.fields.push(item.name);
   }
   function compactFields() {
     const control = inputControl(current);
@@ -502,7 +504,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     heading.append(el('h3', 'Fields'), helpHint('Choose the fields shown in the form. Required fields stay included unless a default or supplied value covers them. Updates leave every other field unchanged. Labels, help, types and limits come from the String’s fields.', 'Help: Input fields'));
     const choices = el('div', null, 'loom-input-field-list checkbox-grid');
     choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Input fields');
-    const available = (schema.fields || []).filter(item=>item.type!=='relation');
+    const available = (schema.fields || []).filter(item=>!['relation','structured-list'].includes(item.type));
     const shown = [...available];
     for (const name of current.fields || []) if (!available.some(item => item.name === name)) shown.push({name, label: `${name} — missing`});
     const rows = [];

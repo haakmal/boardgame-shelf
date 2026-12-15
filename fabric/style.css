@@ -62,3 +62,9 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Regions only consume space when they contain placements. */
 [data-knott-region]:not(:empty) { display:grid; gap:1rem; margin-block:1rem; min-width:0; }
+
+/* Structured groups stay ordered and legible in the reference themes. */
+.value-list.structured-list { display:grid; gap:.5rem; }
+.structured-list > li + li::before { content:none; }
+.knott-reference { text-decoration:underline dotted; text-underline-offset:.18em; }
+.knott-reference-missing { text-decoration:underline wavy; }

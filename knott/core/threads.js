@@ -1,5 +1,5 @@
 /** Optional page-local shared views. No writes, storage, DOM, or global singleton. */
-import { filterKnots, validateConditions } from './conditions.js';
+import { filterKnots, validateConditions } from './conditions.js?v=04.14.1';
 
 const identifier = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value) && !['constructor', 'prototype', '__proto__'].includes(value);
 const freeze = value => {

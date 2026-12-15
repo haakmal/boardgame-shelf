@@ -1,5 +1,5 @@
 /** Filter Weaves turn visitor values into the existing Thread condition vocabulary. */
-import { validateConditions } from './conditions.js';
+import { validateConditions } from './conditions.js?v=04.14.1';
 
 export const FILTER_WEAVE = 'filter-controls';
 const text = ['text', 'textarea', 'markdown'];

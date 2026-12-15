@@ -448,3 +448,17 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .theme-configuration-host { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
 .theme-configuration-host:empty { display:none; }
 .theme-configuration-host>* { margin-block:0; }
+
+/* Structured item editing uses the existing disclosure and spacing system. */
+.structured-record { border:0; padding:0; min-width:0; margin:0; }
+.structured-items { display:grid; gap:var(--space-3); }
+.structured-item { border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); display:grid; gap:var(--space-3); min-width:0; }
+.structured-item-head,.structured-actions,.structured-add { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+.structured-item-head { justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:var(--space-2); }
+.structured-item-head code { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.structured-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:var(--space-3); align-items:start; }
+.structured-add input { flex:1; min-width:100px; }
+.structured-record .disclosure-body { display:grid; gap:var(--space-3); }
+.markdown-toolbar select { width:100%; }
+.markdown-preview .knott-reference { text-decoration:underline dotted; text-underline-offset:3px; }
+.markdown-preview .knott-reference-missing { color:var(--error); text-decoration:underline wavy; }

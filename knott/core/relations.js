@@ -1,5 +1,5 @@
-import { filterKnots, validateConditions } from './conditions.js';
-import { fieldLabel } from './field-values.js';
+import { filterKnots, validateConditions } from './conditions.js?v=04.14.1';
+import { fieldLabel } from './field-values.js?v=04.14.1';
 import { knotHref } from './routes.js';
 import { fieldVisible } from './visibility.js';
 

@@ -37,6 +37,7 @@ export function validateConditions(filters, schema, {allowContext = false, resol
     if (type === 'number' && (typeof rule.value !== 'number' || !Number.isFinite(rule.value))) throw new Error(`${label}: use a number.`);
     if (type === 'boolean' && typeof rule.value !== 'boolean') throw new Error(`${label}: choose Yes or No.`);
     if (type === 'boolean' && !['eq', 'neq'].includes(rule.operator)) throw new Error(`${label}: use is, is not, is empty or has a value.`);
+    if(type==='structured-list')throw new Error(`${label}: use is empty or has a value for Structured lists.`);
     if (type === 'list' && rule.operator !== 'contains') throw new Error(`${label}: use contains, is empty or has a value.`);
     if (type === 'number' && rule.operator === 'contains') throw new Error(`${label}: choose a numeric comparison.`);
     if (ordered && type && !['number', 'date'].includes(type)) throw new Error(`${label}: ordered comparisons need a number or date.`);

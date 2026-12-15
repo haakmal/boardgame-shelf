@@ -1,7 +1,7 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
 import {el, button} from './dom.js';
 import {formField} from './forms.js';
-import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.2';
+import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.14.1';
 import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=04.13.2';
 
 const own=(o,k)=>Object.hasOwn(o,k);

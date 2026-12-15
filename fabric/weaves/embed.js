@@ -1,6 +1,6 @@
 // The publisher rebases this module's script src; its own imports stay stable.
-import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
-import { mountWeaves, createThreadRegistry } from './runtime.js?v=0.6.0-rc.5&patch=04.13.2';
+import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.14.1';
+import { mountWeaves, createThreadRegistry } from './runtime.js?v=0.6.0-rc.5&patch=04.14.1';
 import { pageKnotContext } from '../../knott/core/routes.js?v=04.5';
 
 // Configurations and read-only weaves use published files. Input forms share a
@@ -22,11 +22,11 @@ const context = globalThis.location?.pathname ? await pageKnotContext(knott, glo
 const threads = createThreadRegistry({knott});
 await mountWeaves(document, { knott, writer, context, basePath, threads });
 if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) {
-  const {mountConnectedCollections} = await import('../app.js?v=04.13.2');
+  const {mountConnectedCollections} = await import('../app.js?v=04.14.1');
   await mountConnectedCollections(document,{knott,threads,basePath});
 }
 if(document.querySelector?.('[data-knott-string], [data-knott-knot]')) {
-  const {mountBindings} = await import('../bindings.js?v=04.13.2');
+  const {mountBindings} = await import('../bindings.js?v=04.14.1');
   await mountBindings(document,{knott,threads,context,basePath});
 }
 }

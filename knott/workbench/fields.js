@@ -1,10 +1,13 @@
+import {structuredRecordEditor} from './structured-editor.js';
+import {referenceLabels} from '../core/references.js?v=04.14.1';
+import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js';
 import { orderedList } from '../core/list-order.js';
-import { mountMarkdownEditor } from './markdown-editor.js?v=04.9.3';
+import { mountMarkdownEditor } from './markdown-editor.js?v=04.14.1';
 import { el, helpHint } from './dom.js';
-import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js';
+import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js?v=04.14.1';
 import { fieldVisible } from '../core/visibility.js';
 import { resolveRelations } from '../core/relations.js';
-import { referenceChoices } from '../core/references.js';
+import { referenceChoices } from '../core/references.js?v=04.14.1';
 let controlSequence = 0;
 const fieldHelp = {
   text: 'Enter a single line of text.', textarea: 'Enter longer plain text. Line breaks are preserved.',
@@ -15,7 +18,7 @@ const fieldHelp = {
   url: 'Enter an https:// link, an email link, or a path within this site.',
   image: 'Enter an https:// image URL or a repository path such as fabric/media/cover.jpg.'
 };
-export { FIELD_TYPES as fieldTypes } from '../core/field-values.js';
+export { FIELD_TYPES as fieldTypes } from '../core/field-values.js?v=04.14.1';
 /** Suggestions are drawn from the same field of the current String, never a fixed vocabulary. */
 function listSuggestions(wrapper, input, field, records, commit) {
   const values = [...new Set(records.flatMap(record => Array.isArray(record[field.name])
@@ -89,7 +92,8 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
   let checkboxGroup;
-  const entries = [], groups = [];
+  const entries = [], groups = [], previews=[];
+  const refs=schema.fields.some(field=>field.type==='markdown'&&field.internalReferences)?await referenceLabels(knott,source,schema,undefined,v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'Yes':'No'):String(v??'')):{};
   function updateVisibility() {
     for (const {field,wrapper,input} of entries) {
       const visible = fieldVisible(field,data,schema);
@@ -97,6 +101,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       if (input) { input.disabled = !visible; input.required = visible && field.required === true && !['boolean','relation'].includes(field.type); }
     }
     for (const group of groups) group.hidden = Array.from(group.children).every(child => child.hidden);
+    previews.forEach(refresh=>refresh());
   }
   const relations=await resolveRelations(knott,source,schema);
   const listRecords = source && schema.fields.some(field=>field.type==='list') ? await knott.get(source) : [];
@@ -106,6 +111,10 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     const label = el('label', field.label || field.name);
     label.htmlFor = id;
     let input;
+    if(field.type==='structured-list'){
+      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source});
+      wrapper.append(input);entries.push({field,wrapper,input});form.append(wrapper);checkboxGroup=undefined;continue;
+    }
     if (field.type==='relation') {
       const items=relations.get(field.name)?.get(data.id)||[];
       wrapper.append(el('div',field.label||field.name,'field-label'));
@@ -161,7 +170,7 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
       input.setAttribute('aria-describedby',description.id);
       label.replaceWith(head);head.append(label,hint);
     }
-    if (field.type === 'markdown') mountMarkdownEditor(wrapper,input,commit);
+    if (field.type === 'markdown') {const refresh=mountMarkdownEditor(wrapper,input,commit,field.internalReferences?{choices:()=>internalReferenceChoices(schema,data,refs),resolveReference:token=>resolveInternalReference(token,schema,data,refs)}:undefined);if(refresh)previews.push(refresh);}
     if (field.type === 'list') listSuggestions(wrapper,input,field,listRecords,commit);
     if (field.type === 'boolean') {
       if (!checkboxGroup) {

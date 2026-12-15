@@ -1,5 +1,5 @@
 import { el, button } from './dom.js';
-import { escapeHTML } from '../core/content.js';
+import { escapeHTML } from '../core/content.js?v=04.14.1';
 import { parse } from '../core/yaml.js';
 
 // Lightweight lexical highlighting. All source, including incomplete edits,

@@ -1,9 +1,10 @@
 // Opt-in HTML composition. This is a bounded fragment transformer, not a general
 // HTML parser: scopes require explicit, balanced tags and contain no executable
 // or interactive components. Everything outside a scope is left byte-for-byte.
-import {escapeHTML, resolveContentURL, renderMarkdown} from './content.js';
+import {referenceSpecs, structuredText, resolveInternalReference} from './structured-list.js';
+import {escapeHTML, resolveContentURL, renderMarkdown, renderStructuredList} from './content.js?v=04.14.1';
 import {knotHref} from './routes.js';
-import {fieldLabel} from './field-values.js';
+import {fieldLabel} from './field-values.js?v=04.14.1';
 import {createThreadRegistry} from './threads.js?v=0.6.0-rc.5&patch=04.12.1';
 import {compileFilterControls} from './filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 
@@ -106,15 +107,16 @@ function renderFields(html,record,schema,options){
     let opening=t.raw, replacement;
     if(a.has('data-knott-field')){
       const {value,raw,field}=valueFor(a.get('data-knott-field'),record,schema,options.refs,options.roles);
-      const mode=a.get('data-knott-as')|| (t.tag==='img'?'image':field?.type==='markdown'?'markdown':'text');
-      if(!['text','markdown','image','url'].includes(mode))fail(`unsupported binding mode ${mode}.`);
+      const mode=a.get('data-knott-as')|| (t.tag==='img'?'image':field?.type==='markdown'?'markdown':field?.type==='structured-list'?'structured-list':'text');
+      if(!['text','markdown','structured-list','image','url'].includes(mode))fail(`unsupported binding mode ${mode}.`);
       if(mode==='image'||mode==='url'){
         if(mode==='image'&&t.tag!=='img'||mode==='url'&&t.tag!=='a')fail(`${mode} needs ${mode==='image'?'img':'a'}.`);
         opening=setAttribute(opening,mode==='image'?'src':'href',resolveContentURL(raw,{basePath:options.basePath,image:mode==='image'}));
       }else{
         if(t.void)fail('text needs an element with a closing tag.');
-        if(mode==='markdown'&&!['div','section','article','aside','main'].includes(t.tag))fail('Markdown needs a block container such as div or section.');
-        replacement=mode==='markdown'?renderMarkdown(value??'',{basePath:options.basePath}):escapeHTML(fieldLabel(value,''));
+        if(['markdown','structured-list'].includes(mode)&&!['div','section','article','aside','main'].includes(t.tag))fail('Markdown needs a block container such as div or section.');
+        if(mode==='structured-list'&&field?.type!=='structured-list')fail('structured-list mode requires a Structured list Field.');
+        replacement=mode==='markdown'?renderMarkdown(value??'',{basePath:options.basePath,...(field?.internalReferences?{resolveReference:token=>resolveInternalReference(token,schema,record,options.refs)}:{})}):mode==='structured-list'?renderStructuredList(field,raw,options.refs):escapeHTML(field?.type==='structured-list'?structuredText(field,raw,options.refs):fieldLabel(value,''));
       }
     }
     if(a.has('data-knott-link')){if(t.tag!=='a')fail('data-knott-link belongs on an anchor.');if(a.get('data-knott-as')==='url')fail('choose a Field URL or Knot link, not both.');opening=setAttribute(opening,'href',record?.id?knotHref(options.config,options.source,record,{basePath:options.basePath}):null);}
@@ -128,10 +130,10 @@ export async function bindingData(store,source,{snapshot,roles}={}){
   const [schema,records]=snapshot?[snapshot.schema,snapshot.records]:await Promise.all([store.schema(source),store.get(source)]);
   if(!schema?.fields||!Array.isArray(records))fail(`unknown String ${source}.`);
   const refs={},related=new Map();
-  for(const field of schema.fields.filter(f=>f.type==='reference')){
+  for(const {field,key:referenceKey} of referenceSpecs(schema)){
     if(!related.has(field.string))related.set(field.string,field.string===source?Promise.resolve([schema,records]):Promise.all([store.schema(field.string),store.get(field.string)]));
     const [target,rows]=await related.get(field.string),key=field.display||target.presentation?.primary||target.fields.find(f=>f.type!=='relation')?.name||'id';
-    refs[field.name]=Object.fromEntries(rows.map(r=>[r.id,fieldLabel(r[key],r.id)]));
+    refs[referenceKey]=Object.fromEntries(rows.map(r=>[r.id,fieldLabel(r[key],r.id)]));
   }
   return {schema,records,refs,roles};
 }

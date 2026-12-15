@@ -5,11 +5,11 @@ export {createThreadRegistry};
 import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=04.12.1';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.13.2';
-import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.7';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.14.1';
+import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
-import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js';
-export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js';
+import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js?v=04.14.1';
+export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js?v=04.14.1';
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const empty = value => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 export const weavePresentations = Object.freeze(['block', 'inline', 'compact']);
@@ -47,6 +47,7 @@ export function validateWeave(config, schema) {
   const creating = config.type === 'form' && inputMode(config) === 'create';
   fields?.set('id', {name: 'id', label: 'ID', type: 'text'});
   if (fields && !fields.has('slug')) fields.set('slug', {name: 'slug', label: 'Slug', type: 'text'});
+  if(!creating&&fields?.get(config.display)?.type==='structured-list')throw new Error('Choose a scalar result Field.');
   if (!creating && fields && config.display && !fields.has(config.display)) throw new Error(`Result field not found: ${config.display}.`);
   // Creation has no existing records to select. Retain inactive read/update
   // settings for type switches without making hidden conditions block a form.

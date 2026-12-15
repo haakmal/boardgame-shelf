@@ -1,6 +1,6 @@
 /** Optional, data-only theme contracts. Never execute a theme in Workbench. */
 import {parse, validateData} from './yaml.js';
-import {isObject, validKey, FIELD_TYPES} from './validation.js';
+import {isObject, validKey, FIELD_TYPES} from './validation.js?v=04.14.1';
 import {parse as parseJS} from '../vendor/acorn.mjs';
 
 const own = (o, k) => Object.hasOwn(o, k);

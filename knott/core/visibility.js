@@ -1,4 +1,4 @@
-import { filterKnots, validateConditions } from './conditions.js';
+import { filterKnots, validateConditions } from './conditions.js?v=04.14.1';
 
 /** Visibility is presentation, not deletion. Missing checkboxes look unchecked in both editors. */
 export function fieldVisible(field, record, schema) {
