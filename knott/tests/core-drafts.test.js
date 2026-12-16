@@ -365,3 +365,11 @@ test('native relations follow stable reference IDs, preserve entry-only data and
   await assert.rejects(k.removeString('visits'),/referenced/);
   await k.update('things',added.id,{relationVisibility:{related:false}});assert.equal((await k.get('things',added.id)).relationVisibility.related,false);
 });
+
+test('guarded whole-file staging refuses newer content inside the existing write queue', async()=>{
+  const k=fixture().make(), path='strings/things.yaml', old=await k.readFile(path);
+  const proposed=parse(old);proposed[0].title='From stale editor';
+  await k.update('things','one',{title:'Newer edit'});
+  await assert.rejects(k.stageFile(path,stringify(proposed),{expected:old}),/changed while/);
+  assert.equal((await k.get('things','one')).title,'Newer edit');
+});

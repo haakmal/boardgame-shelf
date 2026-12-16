@@ -1,5 +1,5 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {mountThemeConfiguration} from './theme-configuration.js?v=04.15';
+import {mountThemeConfiguration} from './theme-configuration.js?v=04.16';
 import {loadThemeContract} from '../core/theme-contract.js?v=04.15';
 import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5';
 import { el, button, icon, helpHint } from './dom.js';

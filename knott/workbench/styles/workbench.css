@@ -145,8 +145,20 @@ tbody tr.active:hover { background:var(--selected); }
 .field-head .field-help summary { position:absolute; right:0; top:0; }
 .field-help summary:hover,.field-help[open] summary { background:var(--hover); color:var(--text); }
 .field-help p { padding:var(--space-3); margin:0; border:1px solid var(--border); background:var(--hover); border-radius:var(--radius); font-size:12px; font-weight:400; color:var(--text); overflow-wrap:anywhere; }
-.field-head .field-help:not([open]) { height:0; }
-.field-head .field-help[open] p { margin-top:var(--space-1); }
+.field-head .field-help { height:0; width:0; flex:0 0 0; }
+.field-head:has(.field-help) { gap:0; }
+.field-help { flex:0 0 24px; width:24px; }
+/* Popovers use the top layer when supported; a fixed overlay is the fallback. */
+.field-help[open]>p, .loom .field-help[open]>p, .loom-toolbar>.field-help[open]>p, .loom-toolbar-actions>.field-help[open]>p {
+  position:fixed; inset:auto; margin:0; width:min(290px,calc(100vw - 16px)); max-width:calc(100vw - 16px); z-index:1000;
+  background:var(--surface); border:1px solid var(--strong-border); overflow:auto;
+}
+.unfinished-knots { border:1px solid var(--border); margin-bottom:var(--space-3); flex:none; max-height:32vh; overflow:auto; }
+.unfinished-heading { display:flex; justify-content:space-between; align-items:center; padding:var(--space-2) var(--space-3); background:var(--surface); }
+.unfinished-row { display:flex; width:100%; text-align:left; justify-content:space-between; gap:var(--space-2); border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; white-space:normal; overflow-wrap:anywhere; }
+.unfinished-row[aria-current=true] { background:var(--selected); }
+.unfinished-row>span { flex:none; }
+.icon[data-icon="compass"] { --icon-url:url('../icons/compass.svg'); }
 .field-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
 .checkbox-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2) var(--space-4); min-width:0; }
 .checkbox-grid>.field { min-width:0; }
@@ -191,7 +203,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:v
 .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .help-popover { padding:var(--space-3); width:260px; font-size:12px; line-height:1.5; }
 .toolbar #workspace-help { margin-left:auto; }
-.field-head:has(.field-help:not([open])) { gap:0; }
+.field-head:has(.field-help) { gap:0; }
 .field-head:not(:has(.field-help)) { padding-right:0; min-height:0; }
 @container (max-width:360px) {
   .browser-head { gap:var(--space-2); }
@@ -395,7 +407,7 @@ body[data-access="ready"] > #project-login-screen {display:none;}
   .bench-switch button { padding-inline:5px; }
   #new { padding-inline:5px; }
 }
-.markdown-toolbar .field-help[open] { flex-basis:100%; max-width:100%; }
+.markdown-toolbar .field-help[open] { flex-basis:24px; max-width:24px; }
 
 /* 04.9.4: shared action hierarchy. Borders belong to inputs, groups and
    standalone secondary actions, never to compact toolbar icons. */
@@ -496,3 +508,17 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .theme-chrome-item .field { margin:0; min-width:0; }
 .theme-chrome-item .quiet { white-space:nowrap; }
 @media(max-width:640px) { .theme-chrome-item { grid-template-columns:minmax(0,1fr); gap:var(--space-2); } }
+
+/* Draft and approval actions stay compact on the existing inspector rail. */
+#inspector-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-1); }
+@media(max-width:540px) { #inspector-actions button { font-size:12px; padding-inline:6px; } #inspector-actions button .icon { display:none; } }
+
+.knot-status-filter { display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:var(--space-1); padding:0 var(--gutter) var(--space-2); }
+.knot-status-filter button { min-height:30px; font-size:12px; padding:3px 7px; white-space:nowrap; }
+.knot-status-filter button[aria-pressed=true] { background:var(--selected); border-color:var(--border); }
+/* On narrow editors, status has its own quiet line; controls remain accessible. */
+@media(max-width:540px) {
+  .inspector-foot.inspector-rail:has(#inspector-actions button:nth-child(2)) { flex-wrap:wrap; }
+  .inspector-foot.inspector-rail:has(#inspector-actions button:nth-child(2)) #edit-state { order:-1; flex-basis:100%; text-align:right; margin:0; }
+  .inspector-foot.inspector-rail:has(#inspector-actions button:nth-child(2)) #inspector-actions { margin-left:auto; }
+}

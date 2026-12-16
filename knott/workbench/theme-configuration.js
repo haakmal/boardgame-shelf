@@ -34,7 +34,7 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
   }
   function renderChrome(id,base) {
     const definitions=base?.contract&&Object.hasOwn(base.contract,'chrome')?base.contract.chrome:THEME_CHROME_OPTIONS;
-    const {root,body}=disclosure('Site identity and links',{open:chromeExpanded.has(id),onToggle:open=>open?chromeExpanded.add(id):chromeExpanded.delete(id)});
+    const {root,body}=disclosure('Site settings',{open:chromeExpanded.has(id),onToggle:open=>open?chromeExpanded.add(id):chromeExpanded.delete(id)});
     body.append(el('p','These controls apply to matching elements marked by the selected theme. Unmarked elements remain under the theme’s HTML and CSS.','field-hint'));
     if(!definitions.length)body.append(el('p','This theme has no declared site identity or core links. Add chrome markers and declarations to expose controls here.','field-hint'));
     for(const raw of definitions){
@@ -42,7 +42,7 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
       const row=el('div',null,'theme-chrome-item'),current=()=>overrides(id).chrome?.[def.id]||{};
       const head=el('div',null,'theme-chrome-item-head');let reset;
       function updateReset(){if(reset)reset.hidden=!own(current(),'label')&&!own(current(),'visible');}
-      const visibility=toggle(def.kind==='identity'?'Show site name':`Show ${def.label.toLowerCase()} link`,current().visible!==false,value=>{setChrome(id,def.id,'visible',value?true:false);updateReset();});
+      const visibility=toggle(def.kind==='identity'?'Show site name':`Show ${def.label.toLowerCase().replace(/\s+link$/i,'')} link`,current().visible!==false,value=>{setChrome(id,def.id,'visible',value?true:false);updateReset();});
       const visibilityInput=visibility.querySelector('input');if(visibilityInput)visibilityInput.name=`theme-chrome-${def.id}-visible`;
       head.append(visibility);
       const control=formField(def.kind==='identity'?'Site name':'Link label',current().label||'',value=>{setChrome(id,def.id,'label',value.trim()?value.trim():null);updateReset();},{hint:def.description});

@@ -4,7 +4,6 @@
 .loom-toolbar button { flex:none; white-space:nowrap; }
 .loom-selector>select { width:auto; min-width:0; padding-right:var(--space-3); }
 .loom-toolbar>.field-help { flex:none; position:relative; }
-.loom-toolbar>.field-help[open]>p { position:absolute; top:calc(100% + var(--space-2)); right:0; width:min(290px,85vw); z-index:3; }
 .loom-state,.loom-muted,.loom-embed-hint { color:var(--muted); font-size:12px; }
 .loom-columns { display:grid; grid-template-columns:minmax(260px,350px) minmax(0,1fr); flex:1; min-height:0; min-width:0; }
 .loom-config { display:flex; flex-direction:column; gap:var(--space-6); padding:var(--space-6) var(--gutter); min-width:0; overflow:auto; border-right:1px solid var(--border); scrollbar-width:thin; }
@@ -90,7 +89,6 @@
 .loom-toolbar-actions { display:flex; align-items:center; gap:var(--space-2); flex:none; }
 .loom-toolbar-actions>.field-help { position:relative; flex:none; }
 .loom-toolbar-actions>.field-help>summary { width:var(--control-height); height:var(--control-height); }
-.loom-toolbar-actions>.field-help[open]>p { position:absolute; top:calc(100% + var(--space-2)); right:0; width:min(290px,85vw); z-index:3; }
 .loom .loom-toolbar-actions button:not(.primary),.loom-config button.quiet,.loom-embed-actions button.quiet { border-color:transparent; }
 @media(max-width:820px) {
   .loom-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px; padding:8px var(--gutter) 10px; }

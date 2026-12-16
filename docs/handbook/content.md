@@ -27,7 +27,7 @@ The Field label is what people read; the Key is what YAML and HTML bindings use.
 
 ## Edit a Knot
 
-Select Games → Knots, choose a record or New knot, and edit in the inspector. Save stages a draft. Source is available for editing YAML; form saves normalise formatting and may discard comments. The following illustrates an individual entry in the Games YAML list:
+Select Games → Knots, choose a record or New knot, and edit in the inspector. Save draft preserves unfinished input locally. Mark ready validates and stages the approved change for review. Source is available for editing YAML; form saves normalise formatting and may discard comments. The following illustrates an individual entry in the Games YAML list:
 
 ```yaml
 - id: azul

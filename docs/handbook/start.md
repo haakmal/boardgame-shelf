@@ -27,7 +27,7 @@ nvm use
 npm run dev
 ```
 
-Open `http://localhost:8000/knott/` to edit and `http://localhost:8000/` for the site. The starter includes Games and Play history. Select Games and open Azul (or another sample record). Change its notes and Save. The change is now a browser draft; the YAML file on disk has not changed.
+Open `http://localhost:8000/knott/` to edit and `http://localhost:8000/` for the site. The starter includes Games and Play history. Select Games and open Azul (or another sample record). Change its notes and Save draft. The unfinished edit is now a local Knot draft; the YAML file on disk has not changed.
 
 Use a distinct port for each checkout (`npm run dev -- --port 8123` for a second project). Browser storage is scoped to the project URL; reusing one URL can expose the earlier checkout's drafts and saved connection. Do not open the HTML through `file://`.
 
@@ -39,7 +39,7 @@ For example, add a game in Workbench, switch to Loom and preview the existing Ga
 
 ## From draft to website
 
-Save stages a draft. Publish reviews selected files, commits them to GitHub and starts deployment. Alternatively, export drafts, inspect and apply their YAML to disk, then commit through Git. The site can be hosted directly as a static project or built into `dist/` with clean record URLs. A build reads files on disk, not browser drafts.
+Save draft keeps unfinished Knot edits locally. Mark ready validates and stages the change. Publish reviews selected files, commits them to GitHub and starts deployment. Alternatively, export drafts, inspect and apply their YAML to disk, then commit through Git. The site can be hosted directly as a static project or built into `dist/` with clean record URLs. A build reads files on disk, not browser drafts.
 
 The normal sequence is content → interaction → presentation → publication. The next chapters follow that sequence. The left navigation holds chapters and detailed references; the right outline jumps within the current page. On a narrow screen, open Contents or On this page above the reading area.
 

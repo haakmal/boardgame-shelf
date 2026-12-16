@@ -197,7 +197,7 @@ if(reconnectMode){
   assert.ok(!JSON.stringify(await knott.files()).includes('remembered-test-token'));
   process.exit(0);
 }
-const click=async (root,text)=>{const b=root.querySelectorAll('button').find(b=>b.textContent===text);assert.ok(b,`Missing button: ${text}`);await b.fire('click');};
+const click=async (root,text)=>{if(root===$('inspector-actions')&&text==='Save'&&root.querySelectorAll('button').some(b=>b.textContent==='Mark ready'))text='Mark ready';const b=root.querySelectorAll('button').find(b=>b.textContent===text);assert.ok(b,`Missing button: ${text}`);await b.fire('click');};
 const projectField=name=>{const field=$('project-detail').querySelectorAll('input,textarea,select').find(node=>node.name===name);assert.ok(field,`Missing project field: ${name}`);return field;};
 const chooseProject=async(name,value)=>{const field=projectField(name);field.value=value;await field.fire('change');};
 const mockTheme=async id=>{for(const file of ['index.html','knot.html','style.css'])fixtureOverrides.set(`fabric/themes/${id}/${file}`,await readFile(new URL(`fabric/themes/index/${file}`,fixtureBase),'utf8'));};
@@ -221,7 +221,7 @@ await test('Getting started opens on request, links readable guides and stages n
     'Explore data','Connect your repository','Publish your website','Make a weave'
   ]);
   assert.match($('project-detail').textContent,/Repository: local drafts/);
-  assert.match($('project-detail').textContent,/Save keeps a draft in this browser/);
+  assert.match($('project-detail').textContent,/Save draft keeps an unfinished Knot in this browser/);
   assert.ok($('project-detail').querySelectorAll('summary').some(node=>node.getAttribute('aria-label')==='Help: Published files'));
   const guide=$('project-actions').querySelector('a');
   assert.equal(guide.href,'../docs/?guide=getting-started');assert.equal(guide.target,'_blank');assert.equal(guide.rel,'noopener');
@@ -900,7 +900,7 @@ await test('Workbench and Loom retain dirty records, view state and focus; short
     assert.match(await knott.readFile((await knott.config()).weaves),/Shared workspace picker/);
     assert.equal((await knott.get('games','azul')).notes,savedNote);assert.equal($('edit-state').textContent,'Unsaved');
     await $('workbench-view').fire('click');await dispatch(documentEvents,'keydown',{key:'s',metaKey:true});
-    assert.equal((await knott.get('games','azul')).notes,'Unfinished Workbench note');assert.equal($('edit-state').textContent,'');
+    assert.equal((await knott.get('games','azul')).notes,savedNote);assert.equal($('edit-state').textContent,'Draft saved');await click($('inspector-actions'),'Mark ready');assert.equal((await knott.get('games','azul')).notes,'Unfinished Workbench note');assert.equal($('edit-state').textContent,'Ready');
     assert.equal((await dispatch(windowEvents,'beforeunload')).defaultPrevented,false);
   } finally {confirmAnswer=true;}
   await $('close').fire('click');$('search').value='';await $('search').fire('input');await $('table-view').fire('click');
@@ -1373,7 +1373,7 @@ await test('Appearance stages contract settings and compatible Field mappings to
   await $('appearance').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');
   for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
   assert.equal(projectField('theme-setting-title').value,'Legacy title');
-  const panels=$('project-detail').querySelectorAll('details');const chrome=panels.find(p=>p.children[0]?.textContent==='Site identity and links');assert.ok(chrome&&!chrome.open);assert.ok(chrome.contains(projectField('theme-chrome-workbench-label')));const configuration=panels.find(p=>p.children[0]?.textContent==='Theme configuration');assert.ok(configuration&&!configuration.open);assert.ok(!configuration.contains(projectField('theme-setting-title')));assert.ok(configuration.contains(projectField('theme-setting-count')));assert.ok(configuration.contains(projectField('theme-role-players')));const picker=projectField('theme-setting-picker');assert.equal(picker.tagName,'SELECT');assert.ok(picker.children.some(o=>o.value==='available-game-picker'));assert.ok(!picker.children.some(o=>o.value==='record-a-play'));
+  const panels=$('project-detail').querySelectorAll('details');const chrome=panels.find(p=>p.children[0]?.textContent==='Site settings');assert.ok(chrome&&!chrome.open);assert.ok(chrome.contains(projectField('theme-chrome-workbench-label')));const configuration=panels.find(p=>p.children[0]?.textContent==='Theme configuration');assert.ok(configuration&&!configuration.open);assert.ok(!configuration.contains(projectField('theme-setting-title')));assert.ok(configuration.contains(projectField('theme-setting-count')));assert.ok(configuration.contains(projectField('theme-role-players')));const picker=projectField('theme-setting-picker');assert.equal(picker.tagName,'SELECT');assert.ok(picker.children.some(o=>o.value==='available-game-picker'));assert.ok(!picker.children.some(o=>o.value==='record-a-play'));
   const roles=projectField('theme-role-players');assert.ok(roles.children.some(o=>o.value==='min_players'));assert.ok(!roles.children.some(o=>o.value==='title'));
   await edit('theme-setting-title','Project title');await edit('theme-setting-count','8');await chooseProject('theme-role-players','min_players');await edit('theme-chrome-workbench-label','Workspace');const workbenchVisible=projectField('theme-chrome-workbench-visible');workbenchVisible.checked=false;workbenchVisible.onchange();assert.equal(knott.changes().length,0);
   await click($('project-actions'),'Save');assert.equal($('project-dialog').open,false);assert.deepEqual((await knott.config()).fabric.themeSettings[id],{settings:{title:'Project title',count:8},roles:{players:'min_players'},chrome:{workbench:{label:'Workspace',visible:false}}});assert.deepEqual(knott.changes().map(x=>x.path),['knott.yaml']);assert.equal(await knott.readFile(legacyPath),legacy);
@@ -1386,7 +1386,7 @@ await test('legacy themes without a contract still expose common site identity a
  const id='legacy-chrome-theme';await mockTheme(id);
  try{
   await $('appearance').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
-  const panel=$('project-detail').querySelectorAll('details').find(p=>p.children[0]?.textContent==='Site identity and links');assert.ok(panel);assert.ok(projectField('theme-chrome-workbench-label'));
+  const panel=$('project-detail').querySelectorAll('details').find(p=>p.children[0]?.textContent==='Site settings');assert.ok(panel);assert.ok(projectField('theme-chrome-workbench-label'));
   await edit('theme-chrome-workbench-label','Workspace');await click($('project-actions'),'Save');
   assert.deepEqual((await knott.config()).fabric.themeSettings[id].chrome,{workbench:{label:'Workspace'}});
  }finally{confirmAnswer=true;if($('project-dialog').open)await $('project-close').fire('click');await knott.resetDrafts();clearMockTheme(id);}
@@ -1435,4 +1435,40 @@ await test('reference-aware table cells render safe highlights and the searchabl
   search.value='parsley quantity';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,1);await search.fire('keydown',{key:'Enter'});assert.equal(area.value,'Add [[ingredients.id=parsley.quantity]] now');assert.equal(commits,1);assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);
   await insert.fire('click');search.value='nonexistent';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,0);assert.equal(picker.querySelector('.reference-result-status').textContent,'No matching references');await search.fire('keydown',{key:'Enter'});assert.equal(commits,1);
   await picker.fire('keydown',{key:'Escape',target:search,stopPropagation(){}});assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);
+});
+
+await test('unfinished knot is recoverable without entering the publication queue; approval validates it',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');$('search').value='';await $('search').fire('input');
+  const before=await knott.get('games');await $('new').fire('click');await edit('notes','Incomplete editorial test');
+  await click($('inspector-actions'),'Save draft');assert.equal($('edit-state').textContent,'Draft saved');assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);
+  assert.equal((await dispatch(windowEvents,'beforeunload')).defaultPrevented,false);
+  await $('close').fire('click');await click($('knot-status-filter'),'Drafts (1)');assert.equal($('records').querySelectorAll('.unfinished-row').length,1);
+  await $('records').querySelector('.unfinished-row').fire('click');assert.equal($('detail').querySelectorAll('textarea').find(n=>n.name==='notes').value,'Incomplete editorial test');
+  await click($('inspector-actions'),'Mark ready');assert.match($('toast-message').textContent,/required/i);assert.deepEqual(knott.changes(),[]);
+  await edit('title','Editorial test knot');await $('source-tab').fire('click');const source=$('detail').querySelector('textarea'),valid=source.value;source.value='[unfinished';await source.fire('input');
+  await $('close').fire('click');await $('records').querySelector('.unfinished-row').fire('click');assert.equal($('detail').querySelector('textarea').value,'[unfinished');assert.deepEqual(knott.changes(),[]);
+  await click($('inspector-actions'),'Mark ready');assert.deepEqual(knott.changes(),[]);assert.equal($('detail').querySelector('textarea').value,'[unfinished');
+  const reopened=$('detail').querySelector('textarea');reopened.value=valid;await reopened.fire('input');await click($('inspector-actions'),'Mark ready');assert.ok((await knott.get('games')).some(r=>r.title==='Editorial test knot'));assert.equal($('edit-state').textContent,'Ready');assert.equal($('records').querySelectorAll('.unfinished-row').length,0);
+  await $('close').fire('click');await click($('knot-status-filter'),'Ready (1)');assert.ok($('records').textContent.includes('Editorial test knot'));assert.ok(!$('records').textContent.includes('Azul'));
+  await click($('knot-status-filter'),`Published (${before.length})`);assert.ok($('records').textContent.includes('Azul'));assert.ok(!$('records').textContent.includes('Editorial test knot'));
+  await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('a saved draft revision never replaces an independently changed knot without review',async()=>{
+  await record('Azul');await edit('notes','Unfinished revision');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+  await knott.update('games','azul',{notes:'Newer approved revision'});await settleUI();await $('records').querySelector('.unfinished-row').fire('click');
+  await click($('inspector-actions'),'Mark ready');assert.match($('toast-message').textContent,/underlying knot changed/i);assert.equal((await knott.get('games','azul')).notes,'Newer approved revision');
+  assert.equal($('detail').querySelectorAll('textarea').find(n=>n.name==='notes').value,'Unfinished revision');
+  await click($('record-actions'),'Discard draft');assert.equal($('records').querySelectorAll('.unfinished-row').length,0);assert.equal((await knott.get('games','azul')).notes,'Newer approved revision');await knott.resetDrafts();await settleUI();
+});
+
+await test('contextual hints overlay, switch, dismiss outside and restore focus on Escape',async()=>{
+  await $('appearance').fire('click');const hints=$('project-detail').querySelectorAll('.field-help');assert.ok(hints.length>=2);
+  const first=hints[0],second=hints[1],a=first.querySelector('summary'),b=second.querySelector('summary');
+  await dispatch(documentEvents,'click',{target:a});assert.equal(first.open,true);assert.ok(first.querySelector('p').style.left.endsWith('px'));
+  await dispatch(documentEvents,'click',{target:b});assert.equal(first.open,false);assert.equal(second.open,true);
+  await dispatch(documentEvents,'click',{target:second.querySelector('p')});assert.equal(second.open,true);
+  await dispatch(documentEvents,'keydown',{key:'Escape',target:b});assert.equal(second.open,false);assert.equal(document.activeElement,b);assert.equal($('project-dialog').open,true);
+  await dispatch(documentEvents,'click',{target:a});await dispatch(documentEvents,'click',{target:$('project-title')});assert.equal(first.open,false);
+  await $('project-close').fire('click');
 });

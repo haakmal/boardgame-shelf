@@ -5,7 +5,7 @@ export function mountGettingStarted({ host, actions, onWorkbench, onRepository, 
   const guide = el('div', null, 'getting-started');
   guide.append(
     el('p', 'A String is a collection. A knot is one record, and fields describe its values.'),
-    el('p', 'Save keeps a draft in this browser. Publish sends reviewed files to GitHub; GitHub Actions builds and deploys the website.', 'muted')
+    el('p', 'Save draft keeps an unfinished Knot in this browser. Mark ready validates it for publication. Publish sends reviewed files to GitHub; GitHub Actions builds and deploys the website.', 'muted')
   );
 
   const connectionNode = el('p', '', 'small muted');

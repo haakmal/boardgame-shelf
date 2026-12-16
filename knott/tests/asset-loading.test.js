@@ -21,7 +21,7 @@ const changedModules = [
 ];
 const changedStyles = ['knott/workbench/styles/workbench.css', 'knott/workbench/styles/loom.css', 'fabric/weaves/style.css'];
 const patchedAssets = new Set([
-  'knott/workbench/workbench.js', 'knott/workbench/records.js', 'knott/workbench/styles/workbench.css', 'knott/workbench/styles/loom.css', 'knott/workbench/loom.js', 'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js', 'knott/core/knott.js', 'knott/core/github.js', 'knott/workbench/site-appearance.js', 'fabric/weaves/style.css'
+  'knott/workbench/workbench.js', 'knott/workbench/records.js', 'knott/workbench/styles/workbench.css', 'knott/workbench/styles/loom.css', 'knott/workbench/loom.js', 'fabric/weaves/runtime.js', 'fabric/weaves/input.js', 'fabric/weaves/input-config.js', 'knott/core/knott.js', 'knott/core/github.js', 'knott/workbench/site-appearance.js', 'knott/workbench/getting-started.js', 'fabric/weaves/style.css'
 ]);
 
 async function verifyFreshGraph(root, basePath) {
@@ -52,6 +52,10 @@ async function verifyFreshGraph(root, basePath) {
   for(const file of ['knott/core/knott.js','knott/core/github.js'])oldCache.set(new URL(`${file}?v=${version}&patch=04.11`,base).href,'OLD_CORE');
   for (const file of ['knott/workbench/workbench.js','knott/workbench/styles/workbench.css']) oldCache.set(new URL(`${file}?v=${version}&patch=04.13.2`,base).href,'OLD_LOGIN');
   oldCache.set(new URL('knott/workbench/local-lock.js?v=04.9.1',base).href,'OLD_LOGIN');
+  for(const file of ['knott/workbench/workbench.js','knott/workbench/site-appearance.js','knott/core/knott.js'])oldCache.set(new URL(`${file}?v=${version}&patch=04.15`,base).href,'OLD_EDITORIAL');
+  oldCache.set(new URL('knott/workbench/theme-configuration.js?v=04.15',base).href,'OLD_EDITORIAL');
+  oldCache.set(new URL(`knott/workbench/styles/workbench.css?v=${version}&patch=04.14.3`,base).href,'OLD_EDITORIAL');
+  oldCache.set(new URL(`knott/workbench/styles/loom.css?v=${version}&patch=04.9.4`,base).href,'OLD_EDITORIAL');
   const responses = new Map();
   const modules = new Set();
   const styles = new Set();
@@ -105,15 +109,15 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
-    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), file==='knott/workbench/workbench.js'?'04.15':file==='knott/workbench/styles/workbench.css'?'04.14.3':file==='knott/workbench/records.js'?'04.14.2':file==='fabric/weaves/runtime.js'?'04.15':['knott/core/github.js','fabric/weaves/input.js','fabric/weaves/input-config.js'].includes(file)?'04.14.1':['knott/workbench/site-appearance.js','knott/workbench/loom.js','knott/core/knott.js','fabric/weaves/style.css'].includes(file)?'04.15':'04.9.4', `${file}: maintenance patch is missing`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), ['knott/workbench/workbench.js','knott/workbench/styles/workbench.css','knott/workbench/styles/loom.css','knott/workbench/site-appearance.js','knott/workbench/getting-started.js','knott/core/knott.js'].includes(file)?'04.16':file==='knott/workbench/records.js'?'04.14.2':file==='fabric/weaves/runtime.js'?'04.15':['knott/core/github.js','fabric/weaves/input.js','fabric/weaves/input-config.js'].includes(file)?'04.14.1':['knott/workbench/site-appearance.js','knott/workbench/loom.js','knott/core/knott.js','fabric/weaves/style.css'].includes(file)?'04.15':'04.9.4', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
   assert.ok(modules.has(new URL('knott/workbench/fields.js?v=04.14.3',base).href),'List field editor uses its new asset URL.');
   assert.ok(modules.has(new URL('knott/workbench/configuration.js?v=04.9.4', base).href), 'Configuration uses the current editor.');
   assert.ok(modules.has(new URL('knott/workbench/local-lock.js?v=04.14',base).href));
   assert.ok(modules.has(new URL('knott/core/theme-contract.js?v=04.15',base).href));
-  assert.ok(modules.has(new URL('knott/workbench/theme-configuration.js?v=04.15',base).href));
-  const clientURL = new URL(`knott/core/knott.js?v=${version}&patch=04.15`, base);
+  assert.ok(modules.has(new URL('knott/workbench/theme-configuration.js?v=04.16',base).href));
+  const clientURL = new URL(`knott/core/knott.js?v=${version}&patch=04.16`, base);
   const clients = [...modules].filter(value => new URL(value).pathname === clientURL.pathname);
   assert.deepEqual(clients, [clientURL.href], 'Workbench keeps one current Knott client module.');
   for (const file of ['knott/workbench/loom.js', 'fabric/weaves/runtime.js', 'knott/core/knott.js']) {

@@ -1,16 +1,20 @@
 # Workbench
 
-**Knott 04.8 · 0.6.0-rc.5**
+**Knott 04.16 · 0.6.0-rc.5**
 
 Open `/knott/`. Select a **String** first: a collection such as Games or Play history. Switch between **Knots** to edit its records and **Fields** to edit its structure. In Knots, **Columns** controls the Workbench layout. In Fields, **Order** arranges the schema fields. **String actions → Page fields** controls standard website detail pages.
 
 **Workbench** and **Loom** are separate views selected in the header, with visible labels and distinct icons. Workbench uses the data-table symbol; Loom uses connected nodes. The String selector stays within Workbench. Switching views preserves search, list/table selection, the open editor and unfinished form values. The Loom has its own configuration and preview; see [Loom](loom.md).
 
-Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Columns uses a separate sliders icon; Order uses a list icon. Question icons open hints.
+Select a record to open the right editor; close it for the full-width table. The view control shows the current **Table** or **List** label and matching icon; open it to switch. Table keeps its columns on small screens and scrolls horizontally within the data pane; List wraps the same values into labelled rows. You can also focus the table region and scroll with the arrow keys. Columns uses a separate sliders icon; Order uses a list icon. Question icons open anchored help popups without changing layout. Click outside, click the icon again or press Escape to dismiss.
 
 ## Knots and fields
 
-Choose a record or **New knot**, edit and **Save**. **Source** edits YAML. Invalid input remains available for correction. Saving keeps a browser draft; it does not commit or deploy.
+Choose a record or **New knot**. **Save draft** stores unfinished form values or raw YAML in this browser, even with missing required values or invalid YAML. After the first save, further edits are saved locally. Ctrl/Cmd+S saves a Knot draft. **Mark ready** validates the current record and stages the approved change in the existing file review; it does not commit or deploy. Other editors, including Fields and Loom, keep their existing Save action.
+
+The editorial filters appear in Knots when local unfinished or ready records exist. Choose **Drafts** to resume unfinished work, **Ready** for staged changes or **Published** for records with no staged change. A record and its unfinished revision can coexist. An earlier approved revision remains in the publish queue until replaced by another valid approval or explicitly discarded from the queue. **Publish** reviews whole files and commits only selected approved changes. Unfinished edits never enter a file payload, public collection, Thread or Weave.
+
+Drafts are scoped to this project URL, repository, branch and String. Unassigned drafts can be reviewed when connecting a repository. If the record changed since the draft began, approval is blocked; retain the draft and review the current record before reconciling manually. GitHub conflict review still applies at publication. Browser storage is not a backup: clearing site data loses unfinished drafts, and another browser cannot see them. Unfinished-draft export/import is not included in this release; the existing Export drafts command exports approved file changes only. Do not clear browser storage to troubleshoot.
 
 IDs identify records and references. New published records receive a readable **Page slug** once; title changes leave it alone. Existing records without a slug use their stable ID. Editing a slug changes the URL; redirects are not generated.
 

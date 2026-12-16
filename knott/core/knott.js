@@ -330,10 +330,11 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       return source;
     });
   }
-  async function stageFile(path, source) {
+  async function stageFile(path, source, {expected} = {}) {
     return locked(async () => {
       if (isThemeSettings(path)) throw new Error('Use the Configuration editor to edit theme settings.');
       if (!(await trackedPaths()).has(path)) throw new Error('This file is not managed by Knott. Create a string through the workbench first.');
+      if(expected!==undefined&&expected!==await readFile(path))throw new Error('This file changed while the edit was saving. Reopen and review the newer version. Your input is retained.');
       const value = parse(source), manifest = await config(); let topic = '*';
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
       for (const [name, def] of Object.entries(manifest.strings)) {

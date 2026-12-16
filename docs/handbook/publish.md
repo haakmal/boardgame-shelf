@@ -10,9 +10,9 @@ In Repository, enter the correct fork owner/name, branch and a repository-scoped
 
 ## Save, review and publish
 
-For example, record Azul with three players using Played, then add a note to its Game record. Save each edit. Publish opens the file review; inspect the proposed YAML, select files and Publish to GitHub. Keep dependent files together. The commit and deployment are separate events; check the matching deployment before considering the website updated. If data-only Commit is configured, no site publication is triggered.
+For example, record Azul with three players using Played, then add a note to its Game record. The Played Input stages its existing validated file change. In the Knot editor, Save draft preserves unfinished work, and Mark ready validates and stages the record. Publish opens the file review; inspect the proposed YAML, select files and Publish to GitHub. Keep dependent files together. The commit and deployment are separate events; check the matching deployment before considering the website updated. If data-only Commit is configured, no site publication is triggered.
 
-For local edits, use Repository → Export drafts, review the downloaded files and apply them to your checkout, then use Git. Export alone does not change files. Pull CMS commits before pushing local changes; never force-push over an unreviewed remote edit.
+For local edits, use Repository → Export drafts, review the downloaded files and apply them to your checkout, then use Git. Export alone does not change files. This export covers staged file changes, not unfinished Knot drafts saved in the browser. Pull CMS commits before pushing local changes; never force-push over an unreviewed remote edit.
 
 ## Resolve conflicts
 
