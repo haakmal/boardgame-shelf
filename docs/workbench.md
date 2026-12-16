@@ -188,3 +188,7 @@ Appearance → Website shows appearance controls first, then one optional collap
 ## Collapsible sections
 
 Theme configuration, Field mappings, Regions, Add theme, Visibility and Test locally use a common disclosure section. Its full heading opens and closes the section, without saving or resetting its values. Menus and help popovers remain separate.
+
+### Updates
+
+Settings → Updates checks the public Knott release catalogue independently of the connected content repository. Checking is optional and read-only; a status bar link appears when a newer release is listed. Automatic checking on Workbench open can be disabled. Follow the listed sequence and use the existing local checked installer for now. See [Discovering Knott updates](update-discovery.md) for the release catalogue and maintainer workflow.

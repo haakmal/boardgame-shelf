@@ -1487,3 +1487,18 @@ await test('draft recovery reviews backup and restores unfinished knots without 
   await $('project-close').fire('click');assert.match($('records').textContent,/Recovered test/);
   const restored=store.read().find(d=>d.id===saved.id);store.remove(restored.id,restored.revision);await select('strings','games');
 });
+
+test('Updates settings discovers a newer release without staging files and supports disabling automatic checks',async()=>{
+  const priorFetch=globalThis.fetch, before=JSON.stringify(knott.changes());let calls=0;
+  try {
+    globalThis.fetch=async(url,options)=>{
+      if(String(url)==='https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json'){
+        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.17.1',baseRelease:'04.17',kind:'checked',notes:'Example release',tag:'v04.17.1',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
+      }return priorFetch(url,options);
+    };
+    await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('project-detail').textContent,/04\.17\.1/);assert.match($('project-detail').textContent,/Example release/);assert.equal(JSON.stringify(knott.changes()),before);
+    const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
+    await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
+  }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
+});

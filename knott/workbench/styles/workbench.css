@@ -522,3 +522,12 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
   .inspector-foot.inspector-rail:has(#inspector-actions button:nth-child(2)) #edit-state { order:-1; flex-basis:100%; text-align:right; margin:0; }
   .inspector-foot.inspector-rail:has(#inspector-actions button:nth-child(2)) #inspector-actions { margin-left:auto; }
 }
+
+/* Optional release discovery: quiet status link and editorial settings panel. */
+#update-notice { flex:none; min-height:0; padding:0; font-size:inherit; line-height:inherit; text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }
+#update-notice[hidden] { display:none; }
+.update-summary { display:grid; gap:var(--space-3); min-width:0; padding-top:var(--space-3); border-top:1px solid var(--border); }
+.update-versions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+.update-versions h3 { font-size:20px; font-weight:500; }
+.update-notes { white-space:pre-wrap; overflow-wrap:anywhere; }
+.update-summary a { overflow-wrap:anywhere; }

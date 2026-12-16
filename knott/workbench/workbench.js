@@ -1,3 +1,4 @@
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16.1';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
@@ -54,6 +55,8 @@ let stopObservingTable = () => {};
 let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBaseCache=null;
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
+const updateChecks=updatePreference(projectRoot);
+const updates=createUpdateDiscovery({onChange:renderUpdateStatus});
 const localEditorialScope=draftScope(projectRoot);
 const editorialScope = () => draftScope(projectRoot,repoSettings);
 const visibleEditorialScope = scope => scope===editorialScope()||scope===localEditorialScope;
@@ -268,7 +271,7 @@ function projectPanel(title,kind) {
   projectEditor={kind,dirty:false};
   dialog.classList.toggle('configuration-dialog',kind==='configuration');
   const publishingTabs={repository:'project-settings',publishing:'publishing-settings'};
-  const settingsTabs={appearance:'appearance','local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery'};
+  const settingsTabs={appearance:'appearance','local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings'};
   $('publishing-tabs').hidden=!publishingTabs[kind];$('settings-tabs').hidden=!settingsTabs[kind];
   for(const [section,id] of Object.entries({...publishingTabs,...settingsTabs}))$(id).setAttribute('aria-pressed',String(section===kind));
   $('project-title').textContent=publishingTabs[kind]?'Publishing':settingsTabs[kind]?'Settings':title;$('project-state').textContent='';
@@ -1172,6 +1175,51 @@ function openDraftRecovery(){
   });
 }
 $('draft-recovery').onclick=safe(openDraftRecovery);
+function renderUpdateStatus(){
+  const state=updates.state;
+  $('update-notice').hidden=!(state.plan?.latest);
+  if(projectEditor?.kind==='updates')renderUpdates(projectEditor);
+}
+function openUpdates(){
+  const current=projectPanel('Updates','updates');if(!current)return;
+  const root=$('project-detail');
+  root.append(el('p','Updates are optional. Checking only reads the public Knott release catalogue; it does not change this project, drafts or repository.','hint'));
+  const source=el('a',releaseRepository);source.href=releaseRepository;source.target='_blank';source.rel='noopener noreferrer';root.append(source);
+  const automatic=toggle('Check automatically when Workbench opens',updateChecks.automatic,value=>{
+    if(!updateChecks.setAutomatic(value))notify('Could not save this preference in browser storage. It applies for this visit only.','error');
+    if(value)void updates.check();
+  });root.append(automatic);
+  current.updateBody=el('section',null,'update-summary');current.updateBody.setAttribute('aria-live','polite');root.append(current.updateBody);
+  current.updateCheck=button('Check for updates',safe(()=>updates.check()));$('project-actions').append(current.updateCheck);
+  renderUpdates(current);
+}
+function renderUpdates(current){
+  if(!current.updateBody)return;
+  const state=updates.state, root=current.updateBody, plan=state.plan;
+  root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
+  const versions=el('div',null,'update-versions');
+  for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
+    const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
+  }root.append(versions);
+  if(state.status==='idle')root.append(el('p','Not checked yet.'));
+  if(state.status==='checking')root.append(el('p','Checking release catalogue…'));
+  if(state.status==='error')root.append(el('p',state.error,'hint'),el('p','Workbench remains available. Check again later or use the manual updater.','hint'));
+  if(state.status==='ready'){
+    root.append(el('p',state.checkedAt?`Last checked: ${new Date(state.checkedAt).toLocaleString()}`:'','muted'));
+    if(!plan.latest)root.append(el('p','No newer release is listed in the catalogue.'));
+    else if(!plan.next)root.append(el('p','A newer release is listed, but no supported upgrade path starts at your installed version. Manual reconciliation is required.','hint'));
+    else {
+      const next=plan.next;root.append(el('h3',`Next update: ${next.version}`),el('p',next.notes,'update-notes'));
+      root.append(el('p',next.kind==='manual'?'Manual update required.': 'Checked package available. Install using the existing local installer; in-Workbench installation is not yet available.','hint'));
+      root.append(el('p',next.dataMigration?`Data migration: ${next.dataMigration}`:'No data migration declared.','hint'));
+      if(plan.steps.length>1)root.append(el('p',`Release sequence: ${plan.steps.map(r=>r.version).join(' → ')}`,'muted'));
+      if(plan.gap)root.append(el('p','The listed path does not reach the newest release. Recheck after applying the supported steps.','hint'));
+      const link=el('a','View release and installation files');link.href=releasePage(next);link.target='_blank';link.rel='noopener noreferrer';root.append(link);
+    }
+  }
+}
+$('update-settings').onclick=safe(openUpdates);
+$('update-notice').onclick=safe(openUpdates);
 function exportDrafts() {
   const changes=knott.changes();if(!changes.length){notify('There are no saved drafts to export.');return;}
   download('knott-drafts.tar',tarFiles(changes));notify(`${changes.length} changed file${changes.length===1?'':'s'} exported. Drafts remain here until committed or discarded.`);
@@ -1406,6 +1454,7 @@ try{
 
   preloadLoom();
   void reconnectSavedRepository();
+  if(updateChecks.automatic)void updates.check();
 }
 try{
   const authentication=await publishedAuthentication();let session,device;try{session=globalThis.sessionStorage;}catch{}try{device=globalThis.localStorage;}catch{}
