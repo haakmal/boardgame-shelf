@@ -21,6 +21,7 @@ For copyable filters, counters, shortlists, visitor controls and a less-played p
 | Counter | The number of matching records |
 | Input | A form or compact control that adds or updates a knot as a browser draft |
 | Filter | Interactive controls contributing to a named Thread |
+| Reference matcher | Ranked coverage of selected reference IDs |
 
 Type controls the output; Conditions choose which records it uses. New weaves start as Randomisers. For a game picker supporting four players, use Available **is** Yes, Minimum players **is at most** 4, and Maximum players **is at least** 4. The result label inherits the String's primary field. Numeric, date and Boolean conditions keep their types.
 
@@ -31,6 +32,10 @@ Changing Type preserves the name, String, conditions, selected knots, result lab
 ## Filter Weaves
 
 Choose **Type → Filter** for a visitor-controlled Thread. Name the Thread, add one or more schema-aware controls, and optionally add fixed conditions. The preview displays the matching count and sample Knots; clearing the controls preserves fixed conditions. This is separate from Filtered list, and no data is written by a Filter. See the [Filter Weaves guide](filter-weaves.md) for setup, field types, examples and current integration boundaries.
+
+## Reference matcher
+
+Choose **Type → Reference matcher** to rank Knots by coverage of a direct reference or Structured list reference subfield. The target String supplies visitor choices. See [Reference matcher Weaves](reference-matcher.md) for the scoring rules and headless theme API.
 
 ## Input forms
 

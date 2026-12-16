@@ -1,6 +1,6 @@
 // The publisher rebases this module's script src; its own imports stay stable.
-import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.14.3';
-import { mountWeaves, createThreadRegistry } from './runtime.js?v=0.6.0-rc.5&patch=04.14.1';
+import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.15';
+import { mountWeaves, createThreadRegistry } from './runtime.js?v=0.6.0-rc.5&patch=04.15';
 import { pageKnotContext } from '../../knott/core/routes.js?v=04.5';
 import { applyThemeChromeSettings } from '../../knott/core/theme-chrome.js?v=04.14.3';
 
@@ -14,7 +14,7 @@ let drafts;
 const writer = () => (drafts ??= createKnott());
 const basePath = new URL('../../', import.meta.url).pathname;
 if(document.querySelector?.('[data-knott-region]')) {
-  const {mountRegions}=await import('../regions.js?v=04.13.2');
+  const {mountRegions}=await import('../regions.js?v=04.15');
   try {await mountRegions(document,{knott,theme:document.querySelector('main[data-theme]')?.dataset.theme||undefined});} catch(error){const first=document.querySelector('[data-knott-region]');if(first){const status=document.createElement('p');status.setAttribute('role','status');status.textContent=`Could not load Region: ${error.message}`;first.append(status);}}
 }
 // Empty built regions need no project/schema requests or registry. A source
@@ -29,7 +29,7 @@ if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) 
   await mountConnectedCollections(document,{knott,threads,basePath});
 }
 if(document.querySelector?.('[data-knott-string], [data-knott-knot]')) {
-  const {mountBindings} = await import('../bindings.js?v=04.14.1');
+  const {mountBindings} = await import('../bindings.js?v=04.15');
   await mountBindings(document,{knott,threads,context,basePath});
 }
 }

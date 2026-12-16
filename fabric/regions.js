@@ -1,5 +1,5 @@
 import {regionMarkup} from '../knott/core/fabric-regions.js?v=04.13.2';
-import {loadThemeContract} from '../knott/core/theme-contract.js?v=04.14.3';
+import {loadThemeContract} from '../knott/core/theme-contract.js?v=04.15';
 
 /** Expand unbuilt slots before mounting Weaves, using the page's existing owner. */
 export async function mountRegions(scope,{knott,config,theme,contract}={}) {

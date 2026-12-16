@@ -379,3 +379,36 @@ test('restyling a mounted Filter and connected picker preserves active condition
   config[0].presentation='compact';config[1].presentation='inline';await store.stageFile('fabric/weaves/saved.yaml',stringify(config));await until(()=>a.dataset.knottPresentationResolved==='compact'&&b.dataset.knottPresentationResolved==='inline');
   assert.equal(a.querySelector('input'),input);assert.equal(input.value,'1');assert.match(a.textContent,/2 matching knots/);assert.match(b.textContent,/2 matching knots/);await b.querySelector('button').fire('click');assert.ok(['Wingspan','Cascadia'].includes(b.querySelector('.knott-weave-selection').textContent));stop();
 });
+
+test('visible reference matcher selects references, renders coverage, and clears without changing saved data',async()=>{
+  const {store}=await project(),node=root();
+  const config={type:'reference-matcher',source:'plays',matchField:'game_id',name:'Match games'};
+  const before=store.changes();const stop=await mountWeave(node,{knott:store,config});
+  assert.match(node.textContent,/Select references/);
+  const select=node.querySelector('.knott-weave-match-controls').querySelector('select');
+  select.value='azul';await select.fire('change');
+  assert.match(node.textContent,/1 of 1 references · 100%/);
+  assert.equal(node.querySelectorAll('progress').length,2);
+  assert.match(node.textContent,/2 matching knots of 3/);
+  const remove=node.querySelector('.knott-weave-match-selected').querySelector('button');await remove.fire('click');
+  assert.match(node.textContent,/Select references/);assert.deepEqual(store.changes(),before);stop();
+});
+
+test('Reference matcher shares a source Thread and preserves selection when the pool changes',async()=>{
+  const {store}=await project(),threads=createThreadRegistry({knott:store});
+  const thread=threads.open('history','plays');let latest;
+  const stop=await mountHeadlessWeave({knott:store,threads,config:{type:'reference-matcher',source:'plays',matchField:'game_id',fromThread:'history'},referenceIds:['azul'],onResult:value=>latest=value,onStatus:()=>{}});
+  assert.equal(latest.matchingCount,2);thread.setFilters('players',[{field:'players',operator:'eq',value:3}]);
+  await until(()=>latest.matchingCount===1);assert.deepEqual(latest.referenceIds,['azul']);assert.equal(latest.matches[0].id,'play-01');
+  stop();threads.dispose();
+});
+
+test('saved Reference matcher retains visitor choices when the presentation or target data changes',async()=>{
+  const {store}=await project(),node=embed('match');const config={id:'match',type:'reference-matcher',source:'plays',matchField:'game_id'};
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([config]));const stop=await mountWeaves(node,{knott:store});
+  const choose=node.querySelector('.knott-weave-match-controls').querySelector('select');choose.value='azul';await choose.fire('change');
+  assert.match(node.textContent,/2 matching knots/);
+  await store.stageFile('fabric/weaves/saved.yaml',stringify([{...config,presentation:'compact'}]));
+  await until(()=>node.dataset.knottPresentationResolved==='compact'&&node.textContent.includes('2 matching knots'));
+  assert.equal(node.querySelector('.knott-weave-match-controls').querySelector('select'),choose);stop();
+});

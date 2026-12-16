@@ -78,7 +78,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.equal(view.input('type').value, 'randomiser');
-  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input'], ['filter-controls', 'Filter']]);
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input'], ['filter-controls', 'Filter'], ['reference-matcher', 'Reference matcher']]);
   assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
@@ -1013,4 +1013,14 @@ await test('Loom discovers theme and saved Threads by source and retains manual 
  const choices=view.input('fromThread-choice');assert.ok(choices);assert.ok(choices.children.some(o=>o.value==='shelf'&&o.textContent.includes('Reference shelf')));assert.ok(!choices.children.some(o=>o.value==='sessions'));
  await view.edit('fromThread-choice','shelf','change');assert.equal(view.input('fromThread').value,'shelf');assert.match(view.host.textContent,/Reference shelf \(theme\)/);assert.equal(view.controller.isDirty(),true);
  await view.edit('fromThread-choice',':custom','change');await view.edit('fromThread','tonight');assert.equal(view.input('fromThread').value,'tonight');await view.byId('loom-save').fire('click');await settle();assert.equal((await view.saved()).find(w=>w.id==='game-picker').fromThread,'tonight');view.controller.destroy();
+});
+
+await test('Loom configures a Reference matcher from schema fields and saves its mode',async()=>{
+  const view=await setup({items:[{id:'play-match',name:'Match games',type:'reference-matcher',source:'plays',matchField:'game_id'}]});
+  assert.equal(view.input('matchField').value,'game_id');
+  assert.ok(view.input('matchField').children.some(node=>node.value==='game_id'));
+  assert.match(view.host.textContent,/Select references/);
+  await view.edit('matchMode','complete','change');await view.click('Save');
+  assert.equal((await view.saved())[0].matchMode,'complete');assert.equal((await view.saved())[0].matchField,'game_id');
+  view.controller.destroy();
 });

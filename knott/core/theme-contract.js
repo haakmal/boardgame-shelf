@@ -238,7 +238,7 @@ export function discoverThreads(manifest, weaves, context) {
     add(name,roleSource(def,context),def.label,{kind:'theme',label:context.contract.name});
   }
   for(const weave of weaves||[]){
-    const name=weave.type==='filter-controls'?weave.thread:['filter','randomiser','counter'].includes(weave.type)?weave.fromThread:null;
+    const name=weave.type==='filter-controls'?weave.thread:['filter','randomiser','counter','reference-matcher'].includes(weave.type)?weave.fromThread:null;
     add(name,weave.source,name,{kind:'weave',id:weave.id,label:weave.name||weave.id});
   }
   return [...found.values()].map(item=>({...item,conflict:[...found.values()].some(other=>other.name===item.name&&other.source!==item.source)})).sort((a,b)=>a.name.localeCompare(b.name)||a.source.localeCompare(b.source));

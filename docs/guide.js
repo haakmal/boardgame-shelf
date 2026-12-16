@@ -9,6 +9,8 @@ export const GUIDES = Object.freeze([
   ['handbook-publish', '05 / Publish and operate', 'handbook/publish.md'],
   ['handbook-develop', '06 / Extend and maintain', 'handbook/develop.md'],
   ['structured-content', 'Structured lists and internal references', 'structured-content.md'],
+  ['knott-04-15', 'Knott 04.15 changes', '../knott/updates/04.15.md'],
+  ['reference-matcher', 'Reference matcher Weaves', 'reference-matcher.md'],
   ['knott-04-14-3', 'Knott 04.14.3 changes', '../knott/updates/04.14.3.md'],
   ['knott-04-14-2', 'Knott 04.14.2 changes', '../knott/updates/04.14.2.md'],
   ['knott-04-14-1', 'Knott 04.14.1 changes', '../knott/updates/04.14.1.md'],
@@ -140,10 +142,10 @@ export function renderGuide(source, id = 'getting-started', baseURL = 'https://k
 export const CHAPTERS = Object.freeze(['handbook','handbook-content','handbook-weaves','handbook-fabric','handbook-publish','handbook-develop']);
 export const GUIDE_GROUPS = Object.freeze([
   ['Handbook', CHAPTERS],
-  ['Content and interactions', ['structured-content','getting-started','workbench','loom','weave-recipes','weave-patterns','threads','filter-weaves','connected-weaves','weave-presentation']],
+  ['Content and interactions', ['structured-content','getting-started','workbench','loom','weave-recipes','weave-patterns','threads','filter-weaves','connected-weaves','weave-presentation','reference-matcher']],
   ['Design and development', ['fabric','theme-contracts','fabric-composition','regions','api','weave-runtime','brand']],
   ['Project and maintenance', ['publishing','updating-knott','principles','terminology','capability-baseline','decisions','verification','contributing','notices','readme','overview']],
-  ['Release history', ['knott-04-14-3','knott-04-14-2','knott-04-14-1','knott-04-14','knott-04-13-2','knott-04-13-1','knott-04-13','knott-04-12-3','knott-04-12-2','knott-04-12-1','knott-04-12','knott-04-3-1','updates','changelog']]
+  ['Release history', ['knott-04-15','knott-04-14-3','knott-04-14-2','knott-04-14-1','knott-04-14','knott-04-13-2','knott-04-13-1','knott-04-13','knott-04-12-3','knott-04-12-2','knott-04-12-1','knott-04-12','knott-04-3-1','updates','changelog']]
 ]);
 function element(doc,tag,text){const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
 function guideLink(doc,id,baseURL,label){const guide=guideFor(id),link=element(doc,'a',label||guide.label);link.href=new URL(`?guide=${id}`,baseURL).href;return link;}

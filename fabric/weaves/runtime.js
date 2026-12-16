@@ -3,6 +3,7 @@ import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-co
 import { createThreadRegistry } from '../../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
 export {createThreadRegistry};
 import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=04.12.1';
+import { MATCHER_WEAVE, matchModes, validateMatcher, rankReferences, referenceSelection } from '../../knott/core/reference-matcher.js?v=04.15';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
 import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=04.14.1';
@@ -21,10 +22,10 @@ function applyPresentation(root, mode) {
   if (mode === 'block') delete root.dataset.knottPresentationResolved;
   else root.dataset.knottPresentationResolved = mode;
 }
-const readTypes = new Set(['randomiser', 'filter', 'counter']);
+const readTypes = new Set(['randomiser', 'filter', 'counter', MATCHER_WEAVE]);
 const validThread = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value) && !['constructor','prototype','__proto__'].includes(value);
 const connected = config => readTypes.has(config?.type) && config.fromThread !== undefined;
-const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form', FILTER_WEAVE]);
+const weaveTypes = new Set(['randomiser', 'filter', 'counter', 'form', FILTER_WEAVE, MATCHER_WEAVE]);
 const weaveId = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -54,6 +55,7 @@ export function validateWeave(config, schema) {
   validateConditions(creating ? [] : config.filters || [], schema, {allowContext: true});
   if (config.hideEmpty !== undefined && typeof config.hideEmpty !== 'boolean') throw new Error('Hide empty must be true or false.');
   if (config.type === 'form') validateInputWeave(config, schema);
+  if (config.type === MATCHER_WEAVE) validateMatcher(config, schema);
   return config;
 }
 
@@ -110,6 +112,10 @@ export function randomPicks(knots, count, options = {}) {
 export const counter = knots => knots.length;
 export function runWeave(config, knots, options = {}) {
   const matches = select(knots, config, options);
+  if (config.type === MATCHER_WEAVE) {
+    const result = rankReferences(config, matches, options);
+    return {inputCount: knots.length, matchingCount: result.length, matches: result.map(row=>row.knot), result};
+  }
   let result;
   if (config.type === 'randomiser') {
     const count = config.resultCount === undefined ? 1 : config.resultCount;
@@ -145,13 +151,13 @@ export async function mountWeave(root, options) {
 
 /** Headless read-only mount: no DOM, explicit status and result callbacks, same selection lifecycle. */
 export async function mountHeadlessWeave(options) {
-  if (!readTypes.has(options?.config?.type)) throw new Error('Headless presentation supports Randomiser, Counter and Filtered list.');
+  if (!readTypes.has(options?.config?.type)) throw new Error('Headless presentation supports Randomiser, Counter, Filtered list and Reference matcher.');
   if (typeof options.onResult !== 'function' || typeof options.onStatus !== 'function') throw new Error('Headless Weaves require onResult and onStatus callbacks.');
   validateWeave(options.config);
   return mount({}, options, true);
 }
 
-async function mount(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, onStatus = () => {}, basePath = siteBasePath, linkTarget, observe = true, threads, presentation}, headless) {
+async function mount(root, {knott, config, writer, context = {}, preview = false, onResult = () => {}, onStatus = () => {}, basePath = siteBasePath, linkTarget, observe = true, threads, presentation, referenceIds = []}, headless) {
   let alive = true, ticket = 0;
   const doc = root.ownerDocument || globalThis.document, make = (...args) => element(doc, ...args);
   const mode = resolvePresentation(presentation === undefined ? config?.presentation : presentation);
@@ -178,7 +184,41 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
       clearOwned();
     };
   }
-  let output, status, action;
+  let output, status, action, matcherControls, matcherSelect, matcherSelected, matcherMode, matcherLabels = new Map();
+  let selectedRefs = config?.type === MATCHER_WEAVE ? referenceSelection(referenceIds) : [];
+  let selectedMode = config?.matchMode ?? 'closest', matcherSnapshot, matcherReferenceString;
+  const matchConfig = () => ({...config, matchMode:selectedMode});
+  function updateMatcherControls(choices) {
+    if (!matcherControls) return;
+    const fingerprint = JSON.stringify(choices);
+    if (matcherControls.dataset.choices !== fingerprint) {
+      matcherControls.dataset.choices = fingerprint;
+      const placeholder = make('option', 'Choose a reference…'); placeholder.value = '';
+      matcherSelect.replaceChildren(placeholder, ...choices.map(choice=>{
+        const opt = make('option', choice.label); opt.value = choice.id; return opt;
+      }));
+    }
+    matcherSelect.value = '';
+    matcherSelect.disabled = !choices.length;
+    matcherSelected.replaceChildren(...selectedRefs.map(id=>{
+      const remove = make('button', `${matcherLabels.get(id) ?? id} ×`, 'knott-weave-match-remove');
+      remove.type = 'button'; remove.setAttribute('aria-label', `Remove ${matcherLabels.get(id) ?? id}`);
+      remove.addEventListener('click', async()=>{await setReferences(selectedRefs.filter(value=>value!==id));matcherSelect.focus?.();});
+      return remove;
+    }));
+  }
+  function setReferences(ids) {
+    if (!alive) return;
+    selectedRefs = referenceSelection(ids);
+    return render(false, true);
+  }
+  function setMatchMode(mode) {
+    if (!alive) return;
+    if (!matchModes.includes(mode)) throw new Error('Choose Closest matches or Complete matches.');
+    selectedMode = mode;
+    if (matcherMode) matcherMode.value = mode;
+    return render(false, true);
+  }
   if (!headless) {
     const title = make('h3', config?.name || 'Untitled weave', 'knott-weave-title');
     output = make('div', undefined, 'knott-weave-output');
@@ -192,6 +232,21 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
     action.disabled = true;
     root.replaceChildren(title, output, status);
     if (config?.type === 'randomiser') root.append(action);
+    if (config?.type === MATCHER_WEAVE) {
+      matcherControls = make('div', undefined, 'knott-weave-match-controls');
+      matcherSelect = make('select'); matcherSelect.disabled = true;
+      const selectionLabel = make('label', 'Available references'); selectionLabel.append(matcherSelect);
+      matcherSelected = make('div', undefined, 'knott-weave-match-selected');
+      matcherSelect.addEventListener('change', async()=>{if(matcherSelect.value) await setReferences([...selectedRefs,matcherSelect.value]);});
+      const clear = make('button', 'Clear selection', 'knott-weave-match-remove'); clear.type = 'button';
+      clear.addEventListener('click', ()=>setReferences([]));
+      matcherMode = make('select');
+      for (const [value,label] of [['closest','Closest matches'],['complete','Complete matches']]) {const opt=make('option',label);opt.value=value;matcherMode.append(opt);}
+      matcherMode.value=selectedMode;matcherMode.addEventListener('change',()=>setMatchMode(matcherMode.value));
+      const modeLabel=make('label','Match mode');modeLabel.append(matcherMode);
+      matcherControls.append(selectionLabel,matcherSelected,clear,modeLabel);
+      root.replaceChildren(title,matcherControls,output,status);
+    }
   }
 
   function labelFor(record, manifest, display) {
@@ -212,15 +267,18 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
   function reportStatus(value) {
     try { onStatus(value); } catch (error) { console.error('Headless Weave status callback failed:', error); }
   }
-  async function render(pick = false) {
+  async function render(pick = false, reuse = false) {
     if (!alive || renderOwners.get(root) !== owner) return;
     const current = ++ticket;
+    if (!reuse) matcherSnapshot=undefined;
     if (action) action.disabled = true;
     if (headless) reportStatus({status: 'loading'});
     try {
       validateWeave(config);
       let knots, manifest, schema;
-      if (connected(config)) {
+      if (config.type === MATCHER_WEAVE && reuse && matcherSnapshot) {
+        ({knots, manifest, schema}=matcherSnapshot);
+      } else if (connected(config)) {
         if (!thread) {
           registry = threads || createThreadRegistry({knott}); ownsRegistry = !threads;
           thread = registry.open(config.fromThread, config.source);
@@ -240,12 +298,31 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
       } else [knots, manifest, schema] = await Promise.all([knott.get(config.source), headless ? undefined : knott.config(), knott.schema(config.source)]);
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
       validateWeave(config, schema);
+      if (config.type === MATCHER_WEAVE && !(reuse && matcherSnapshot)) {
+        const spec = validateMatcher(config,schema);
+        matcherReferenceString=spec.field.string;
+        const [targets,targetSchema] = await Promise.all([knott.get(spec.field.string),knott.schema(spec.field.string)]);
+        if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
+        const key = spec.field.display || targetSchema.presentation?.primary || targetSchema.fields?.find(field=>field.type!=='relation')?.name || 'id';
+        const choices = targets.map(record=>({id:record.id,label:textValue(empty(own(record,key)) ? record.id : own(record,key))}));
+        const counts = new Map();for(const choice of choices)counts.set(choice.label,(counts.get(choice.label)||0)+1);
+        for(const choice of choices)if(counts.get(choice.label)>1)choice.label+=` (${choice.id})`;
+        matcherSnapshot={knots,manifest,schema,choices,referenceString:spec.field.string};
+        matcherLabels=new Map(choices.map(choice=>[choice.id,choice.label]));
+      }
+      if (config.type === MATCHER_WEAVE) {
+        selectedRefs=selectedRefs.filter(id=>matcherLabels.has(id));
+        updateMatcherControls(matcherSnapshot.choices);
+      }
       const display = config.display || schema.presentation?.primary || schema.fields?.find(field=>field.type!=='relation')?.name || 'id';
       if (!headless) output.replaceChildren();
       let result;
       if (config.type === 'randomiser' && !pick) {
         const matches=select(knots,config,{context,schema});
         result={inputCount:knots.length,matchingCount:matches.length,matches,result:null};
+      } else if (config.type === MATCHER_WEAVE) {
+        result=runWeave(matchConfig(),knots,{context,schema,referenceIds:selectedRefs});
+        result={...result, referenceIds:[...selectedRefs], referenceString:matcherSnapshot.referenceString, referenceChoices:matcherSnapshot.choices.map(choice=>({...choice})), matchMode:selectedMode};
       } else result=runWeave(config,knots,{context,schema});
       const {matches}=result;
       if (!headless) {
@@ -263,6 +340,21 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
           }
         } else if (config.type === 'counter') {
           output.append(make('p', String(result.result), 'knott-weave-count'));
+        } else if (config.type === MATCHER_WEAVE) {
+          if (!selectedRefs.length) output.append(make('p','Select references to find matches.'));
+          else if (!matches.length) output.append(make('p','No matching knots.'));
+          else {
+            const list=make('ul',undefined,'knott-weave-list knott-weave-match-list');
+            for (const {knot,match} of result.result) {
+              const item=make('li');item.append(labelFor(knot,manifest,display));
+              const summary=make('p',`${match.matched} of ${match.total} references · ${Math.round(match.score*100)}%`,'knott-weave-match-summary');
+              const progress=make('progress');progress.max=1;progress.value=match.score;progress.setAttribute('aria-label',summary.textContent);
+              item.append(summary,progress);
+              if(match.missing) item.append(make('p',`Missing: ${match.missingIds.map(id=>matcherLabels.get(id)??id).join(', ')}`,'knott-weave-note'));
+              list.append(item);
+            }
+            output.append(list);
+          }
         } else if (config.type === 'filter') {
           if (!matches.length) output.append(make('p', 'No matching knots.'));
           else {
@@ -279,6 +371,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
       return result;
     } catch (error) {
       if (!alive || current !== ticket || renderOwners.get(root) !== owner) return;
+      if (config.type === MATCHER_WEAVE) {matcherSnapshot=undefined;if(matcherSelect)matcherSelect.disabled=true;}
       if (headless) reportStatus({status: 'error', error: error?.message || String(error)});
       else {
         root.hidden = false;
@@ -291,7 +384,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
   const pick = () => render(true);
   action?.addEventListener('click', pick);
   const unsubscribe = connected(config)
-    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*') {manifestPromise=undefined;render(false);} })
+    ? knott.subscribe?.('*', event => { if (!event?.string || event.string === '*' || (config.type === MATCHER_WEAVE && event.string === matcherReferenceString)) {manifestPromise=undefined;matcherSnapshot=undefined;render(false);} })
     : observe ? knott.subscribe?.('*', () => render(false)) : null;
   await render(false);
   if (thread) { await thread.ready().catch(()=>{}); if(pendingRender)await pendingRender; }
@@ -301,6 +394,7 @@ async function mount(root, {knott, config, writer, context = {}, preview = false
     clearOwned();
   };
   if (headless && config.type === 'randomiser') dispose.draw = pick;
+  if (headless && config.type === MATCHER_WEAVE) {dispose.setReferences=setReferences;dispose.setMatchMode=setMatchMode;}
   return dispose;
 }
 
@@ -345,12 +439,12 @@ export async function mountWeaves(scope = document, {knott, writer, context = {}
         // saved configuration still takes effect, while Reload entry refreshes data.
         const {presentation, ...behaviour} = config;
         const mode = resolvePresentation(presentation);
-        const formConfig = (['form', FILTER_WEAVE].includes(config.type) || connected(config)) ? JSON.stringify([behaviour, values]) : null;
+        const formConfig = (['form', FILTER_WEAVE, MATCHER_WEAVE].includes(config.type) || connected(config)) ? JSON.stringify([behaviour, values]) : null;
         // Styling alone must not discard unfinished Input or live Filter values.
         if (formConfig && state.formConfig === formConfig && state.dispose) { applyPresentation(root, mode); return; }
         state.dispose?.(); state.dispose = null;
         state.formConfig = formConfig;
-        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id, threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
+        const dispose = await mountWeave(root, {knott, config, writer, context: values, preview, basePath, linkTarget, observe: !id || config.type === MATCHER_WEAVE, threads: (config.type===FILTER_WEAVE || connected(config)) ? (threads || (ownedThreads ??= createThreadRegistry({knott}))) : undefined});
         if (!state.alive || ticket !== state.ticket) { dispose(); return; }
         state.dispose = dispose;
       } catch (error) {

@@ -115,3 +115,7 @@ Saved-ID snippets copied before 03C.2 also contained inline imports. Working sni
 ## Presentation (04.12.3)
 
 Optional `presentation: inline` or `presentation: compact` changes layout only; Block remains the default. `data-knott-presentation` overrides a saved mode per placement. `mountHeadlessWeave` shares the read lifecycle without DOM output and supports explicit status/result callbacks, disposal and Randomiser `draw()`. See [Weave presentation](../../docs/weave-presentation.md) for the complete API and examples.
+
+## Reference matcher
+
+`reference-matcher` is a read-only Weave. See [Reference matcher Weaves](../../docs/reference-matcher.md) for saved configuration, score semantics, standard output and headless `setReferences` / `setMatchMode` methods. The standard view exposes `.knott-weave-match-controls`, `.knott-weave-match-selected`, `.knott-weave-match-list` and `.knott-weave-match-summary` for theme CSS.
