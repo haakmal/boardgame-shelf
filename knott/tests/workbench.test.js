@@ -1472,3 +1472,18 @@ await test('contextual hints overlay, switch, dismiss outside and restore focus 
   await dispatch(documentEvents,'click',{target:a});await dispatch(documentEvents,'click',{target:$('project-title')});assert.equal(first.open,false);
   await $('project-close').fire('click');
 });
+
+await test('draft recovery reviews backup and restores unfinished knots without staging file changes',async()=>{
+  const {draftScope,createKnotDraftStore}=await import('../workbench/knot-drafts.js');
+  const {encodeDraftBackup}=await import('../workbench/draft-recovery.js');
+  const scope=draftScope(projectBase.href),store=createKnotDraftStore(()=>localStorage,scope);
+  const fake=new Map(),other=createKnotDraftStore(()=>({getItem:k=>fake.get(k)??null,setItem:(k,v)=>fake.set(k,v)}),scope);
+  const saved=other.save({id:'recover-test',string:'games',originalId:null,base:null,data:{title:'Recovered test'},tab:'source',source:'[unfinished'});
+  const payload=encodeDraftBackup(scope,[saved]);const before=knott.changes();
+  await $('draft-recovery').fire('click');assert.equal($('draft-recovery').getAttribute('aria-pressed'),'true');
+  const input=$('project-detail').querySelector('input');input.files=[{size:payload.length,text:async()=>payload}];await input.fire('change');
+  assert.match($('project-detail').textContent,/Ready to restore: 1/);assert.equal(store.read().some(d=>d.id===saved.id),false);
+  await click($('project-actions'),'Restore drafts');assert.equal(store.read().find(d=>d.id===saved.id).source,'[unfinished');assert.deepEqual(knott.changes(),before);
+  await $('project-close').fire('click');assert.match($('records').textContent,/Recovered test/);
+  const restored=store.read().find(d=>d.id===saved.id);store.remove(restored.id,restored.revision);await select('strings','games');
+});

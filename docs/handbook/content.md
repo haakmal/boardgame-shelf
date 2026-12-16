@@ -68,7 +68,7 @@ For the Games String, keep Title as the primary label, categories and player ran
 
 ## Inspect the files
 
-`knott.yaml` registers Strings and their paths. The starter stores schemas in `data/schemas/` and records in `data/strings/`. For example, `data/schemas/games.yaml` describes the Fields and `data/strings/games.yaml` stores the Knots. Keep these paths as declared in the manifest. Git tracks their history, not the browser's unfinished form state.
+`knott.yaml` registers Strings and their paths. The starter stores schemas in `data/schemas/` and records in `data/strings/`. For example, `data/schemas/games.yaml` describes the Fields and `data/strings/games.yaml` stores the Knots. Keep these paths as declared in the manifest. Git tracks their history, not the browser's unfinished form state. Use Settings → Drafts to download JSON backups of unfinished Knots and restore them later to the same project and repository branch. Save your open form first; review any skipped or conflicting entries. This is separate from the approved-file export.
 
 **Reference:** [Workbench controls and Field types](../workbench.md), [data API](../api.md), [next: configure Weaves](weaves.md).
 

@@ -1,4 +1,5 @@
-import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16';
+import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
+import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16.1';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
 import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
@@ -267,7 +268,7 @@ function projectPanel(title,kind) {
   projectEditor={kind,dirty:false};
   dialog.classList.toggle('configuration-dialog',kind==='configuration');
   const publishingTabs={repository:'project-settings',publishing:'publishing-settings'};
-  const settingsTabs={appearance:'appearance','local-lock':'local-lock-settings',configuration:'configuration'};
+  const settingsTabs={appearance:'appearance','local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery'};
   $('publishing-tabs').hidden=!publishingTabs[kind];$('settings-tabs').hidden=!settingsTabs[kind];
   for(const [section,id] of Object.entries({...publishingTabs,...settingsTabs}))$(id).setAttribute('aria-pressed',String(section===kind));
   $('project-title').textContent=publishingTabs[kind]?'Publishing':settingsTabs[kind]?'Settings':title;$('project-state').textContent='';
@@ -1122,6 +1123,55 @@ async function openRepository() {
   }),'quiet destructive');reset.disabled=!changes.length;
   $('project-detail').append(exportButton,reset);
 }
+// Recovery works only on unfinished editorial drafts, separate from the file queue.
+function openDraftRecovery(){
+  const current=projectPanel('Drafts','drafts');if(!current)return;
+  const root=$('project-detail'), actions=$('project-actions');
+  root.append(el('p','Back up unfinished Knots in this browser. Backups contain draft values, including incomplete YAML, but no repository credentials or approved file changes. Keep them private.','hint'));
+  const scopes=[...new Set([editorialScope(),localEditorialScope])];
+  for(const scope of scopes){
+    const store=editorialStore(scope), label=scope===localEditorialScope?'Unassigned / local project':'Connected repository / branch';
+    const section=el('section');section.append(el('h3',label));
+    let drafts;try{drafts=store.read();}catch(error){section.append(el('p',error.message,'hint'));root.append(section);continue;}
+    section.append(el('p',`${drafts.length} unfinished draft${drafts.length===1?'':'s'}.`,'muted'));
+    const exp=button('Export unfinished drafts',safe(()=>{
+      if(!visibleEditorialScope(scope))throw new Error('Repository changed. Reopen Drafts.');
+      if(editor?.dirty)throw new Error('Save or discard the current unsaved form before exporting.');
+      const latest=store.read();if(!latest.length)throw new Error('There are no unfinished drafts in this scope.');
+      download(`knott-unfinished-${scope===localEditorialScope?'local':'repository'}-${new Date().toISOString().slice(0,10)}.json`,encodeDraftBackup(scope,latest),'application/json');
+      notify(`${latest.length} unfinished drafts exported. Nothing was published.`,'success');
+    }));exp.disabled=!drafts.length;section.append(exp);root.append(section);
+  }
+  root.append(el('h3','Restore backup'),el('p','Choose a backup from this exact project URL and repository branch. Existing drafts are never replaced. Missing Strings and conflicting entries are skipped.','hint'));
+  const input=el('input');input.type='file';input.accept='.json,application/json';input.setAttribute('aria-label','Unfinished draft backup');root.append(input);
+  const review=el('div');review.setAttribute('aria-live','polite');root.append(review);
+  const restore=button('Restore drafts',safe(()=>{}),'primary');restore.disabled=true;actions.append(restore);
+  let ticket=0;
+  input.onchange=safe(async()=>{
+    const attempt=++ticket;restore.disabled=true;review.replaceChildren();
+    const file=input.files?.[0];if(!file)return;
+    try{
+      if(file.size>backupLimit)throw new Error('Choose a draft backup no larger than 10 MiB.');
+      const backup=decodeDraftBackup(await file.text());if(projectEditor!==current||attempt!==ticket)return;
+      if(!visibleEditorialScope(backup.scope))throw new Error('This backup belongs to a different project URL, repository or branch. Connect to the original destination first.');
+      const store=editorialStore(backup.scope), strings=new Set(Object.keys(manifest.strings));
+      const plan=store.previewRecovery(backup,strings), expected=recoveryFingerprint(plan);
+      for(const [key,label] of [['add','Ready to restore'],['skipped','Already present'],['conflicts','Conflicting local draft (kept unchanged)'],['missing','String missing (not restored)']]){
+        review.append(el('p',`${label}: ${plan[key].length}`));
+        if(plan[key].length){const list=el('ul');for(const d of plan[key])list.append(el('li',`${d.string} / ${d.originalId||(typeof d.data.title==='string'&&d.data.title)||(typeof d.data.id==='string'&&d.data.id)||'Untitled knot'}`));review.append(list);}
+      }
+      restore.disabled=!plan.add.length;
+      restore.onclick=safe(()=>{
+        if(projectEditor!==current||attempt!==ticket)return;
+        if(!visibleEditorialScope(backup.scope))throw new Error('Repository changed. Reopen Drafts.');
+        if(editor?.dirty)throw new Error('Save or discard the current unsaved form before restoring.');
+        const count=store.restore(backup,new Set(Object.keys(manifest.strings)),expected);
+        renderRecords();openDraftRecovery();notify(`${count} unfinished drafts restored. Mark ready is still required before publication.`,'success');
+      });
+    }catch(error){if(projectEditor===current&&attempt===ticket)review.append(el('p',error.message,'hint'));}
+  });
+}
+$('draft-recovery').onclick=safe(openDraftRecovery);
 function exportDrafts() {
   const changes=knott.changes();if(!changes.length){notify('There are no saved drafts to export.');return;}
   download('knott-drafts.tar',tarFiles(changes));notify(`${changes.length} changed file${changes.length===1?'':'s'} exported. Drafts remain here until committed or discarded.`);

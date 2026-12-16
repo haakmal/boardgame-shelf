@@ -1,3 +1,4 @@
+import {planDraftRecovery,recoveryFingerprint} from './draft-recovery.js?v=04.16.1';
 // Unfinished editorial work is deliberately separate from core file snapshots.
 // Nothing in this module stages a file or publishes data.
 export function draftScope(project, repository = {}) {
@@ -25,5 +26,14 @@ export function createKnotDraftStore(storage, scope) {
     if (!current || current.revision!==revision) throw new Error('This draft changed in another tab. Reopen it before discarding.');
     storage().setItem(key, JSON.stringify({version:1,drafts:drafts.filter(d=>d.id!==id)}));
   }
-  return {key,read,save,remove};
+  function previewRecovery(backup,strings){return planDraftRecovery(backup,scope,read(),strings);}
+  function restore(backup,strings,expected){
+    const drafts=read(), plan=planDraftRecovery(backup,scope,drafts,strings);
+    if(recoveryFingerprint(plan)!==expected)throw new Error('Drafts changed since review. Review the backup again.');
+    if(!plan.add.length)return 0;
+    const restored=plan.add.map(d=>({...structuredClone(d),revision:crypto.randomUUID()}));
+    storage().setItem(key,JSON.stringify({version:1,drafts:[...drafts,...restored]}));
+    return restored.length;
+  }
+  return {key,read,save,remove,previewRecovery,restore};
 }
