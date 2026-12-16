@@ -8,6 +8,10 @@ Appearance → Website selects a theme and shows its declared settings. Index, E
 
 For example, map Boardgame Shelf's duration role to the numeric `playing_time` Field, select the existing Game filters Weave and keep `shelf` as the catalogue Thread. Save stages the manifest. Reload a source preview after saving and publish for other browsers. Use theme value removes an override. Theme selection does not replace an authored homepage.
 
+### Site identity and core links
+
+Every theme configuration also provides a collapsed **Site identity and links** section. It can change a marked site name, hide or relabel Workbench, Handbook, Themes and Home links. These are common project overrides stored under the selected theme in `knott.yaml`; they do not edit `settings.js` or the theme's source HTML. A theme declares supported controls in the optional `chrome` list in `theme.yaml`, then marks a wrapper with `data-knott-chrome="workbench"` (or `handbook`, `themes`, `home`, `site-name`) and, for visible text, a child with the matching `data-knott-chrome-label` value. Legacy themes without a contract can use the common controls once they add the same HTML markers. For an icon-only link, Knott updates its accessible label and title. Unmarked elements remain controlled by the theme's HTML and CSS. For example, Boardgame Shelf can hide its Workbench icon or rename its Handbook link without changing the theme controller. The static publisher applies these choices to built pages; the browser runtime applies them in source previews.
+
 ## Write a theme
 
 A theme is ordinary HTML/CSS/JS. Copy `fabric/themes/index/` into a new folder, e.g. `fabric/themes/my-shelf/`, and keep its `index.html`, `knot.html` and `style.css`. Update the theme identity and stylesheet paths. Register the folder via Appearance → Website → Add theme after it is served by the project. The root `index.html` remains the homepage; the theme templates are used for generated collection and Knot routes.

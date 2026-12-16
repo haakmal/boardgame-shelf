@@ -27,7 +27,7 @@ export function assertThemeSetting(def, value, strings) {
 
 export function assertThemeContract(value) {
   validateData(value);
-  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions'],'contract');
+  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions','chrome'],'contract');
   if(value.format!==1)fail('unsupported format; expected 1.');
   text(value.name,'name');
   for(const key of ['version','description'])if(own(value,key))text(value[key],key);
@@ -72,6 +72,15 @@ export function assertThemeContract(value) {
     if(!validKey(def.id)||regionIds.has(def.id))fail(`invalid or duplicate Region ${def.id}.`);
     if(own(def,'description'))text(def.description,`${def.id} description`);
     regionIds.add(def.id);
+  }
+  const chromeIds=new Set();
+  for(const def of items(value.chrome??[],'chrome')){
+    allowed(def,['id','label','kind','defaultLabel','description'],'chrome control');
+    if(!validKey(def.id)||chromeIds.has(def.id))fail(`invalid or duplicate chrome control ${def.id}.`);
+    text(def.label,`${def.id} label`);if(!['identity','link'].includes(def.kind))fail(`${def.id}: chrome kind must be identity or link.`);
+    if(own(def,'defaultLabel'))text(def.defaultLabel,`${def.id} default label`);
+    if(own(def,'description'))text(def.description,`${def.id} description`);
+    chromeIds.add(def.id);
   }
   return value;
 }
@@ -123,12 +132,13 @@ export function assertThemeSettingsShape(value) {
   object(value,'themeSettings');validateData(value);
   for(const [id,entry] of Object.entries(value)){
     if(!validKey(id))fail('invalid theme settings folder.');
-    allowed(entry,['settings','roles','regions'],id);
+    allowed(entry,['settings','roles','regions','chrome'],id);
     for(const group of ['settings','roles'])if(own(entry,group)){
       object(entry[group],`${id}.${group}`);
       for(const [key,v] of Object.entries(entry[group]))if(!validKey(key)||!['string','number','boolean'].includes(typeof v)||(group==='roles'&&!validKey(v)))fail(`invalid ${id}.${group}.${key}.`);
     }
     if(own(entry,'regions')){object(entry.regions,`${id}.regions`);for(const [key,ids] of Object.entries(entry.regions))if(!validKey(key)||!Array.isArray(ids)||ids.some(v=>!threadId(v))||new Set(ids).size!==ids.length)fail(`invalid ${id}.regions.${key}.`);}
+    if(own(entry,'chrome')){object(entry.chrome,`${id}.chrome`);for(const [key,settings] of Object.entries(entry.chrome)){if(!validKey(key))fail(`invalid ${id}.chrome key.`);allowed(settings,['visible','label'],`${id}.chrome.${key}`);if(own(settings,'visible')&&typeof settings.visible!=='boolean')fail(`invalid ${id}.chrome.${key}.visible.`);if(own(settings,'label')&&(typeof settings.label!=='string'||!settings.label.trim()||settings.label.length>100))fail(`invalid ${id}.chrome.${key}.label.`);}}
   }
 }
 
@@ -137,12 +147,26 @@ export function mergeThemeSettings(existing={}, patch) {
   assertThemeSettingsShape(existing);object(patch,'themeSettings patch');validateData(patch);
   const result=copy(existing);
   for(const [id,entry] of Object.entries(patch)){
-    if(!validKey(id))fail('invalid theme folder.');allowed(entry,['settings','roles','regions'],id);
+    if(!validKey(id))fail('invalid theme folder.');allowed(entry,['settings','roles','regions','chrome'],id);
     const next=copy(result[id]||{});
     for(const group of ['settings','roles','regions'])if(own(entry,group)){
       object(entry[group],group);const values={...next[group]};
       for(const [key,value] of Object.entries(entry[group])){if(!validKey(key))fail(`invalid ${group} key.`);if(value===null)delete values[key];else values[key]=value;}
       if(Object.keys(values).length)next[group]=values;else delete next[group];
+    }
+    if(own(entry,'chrome')){
+      object(entry.chrome,'chrome');const values={...next.chrome};
+      for(const [key,patch] of Object.entries(entry.chrome)){
+        if(!validKey(key))fail('invalid chrome key.');
+        if(patch===null){delete values[key];continue;}
+        object(patch,`chrome.${key}`);const current={...values[key]};
+        for(const [property,value] of Object.entries(patch)){
+          if(!['visible','label'].includes(property))fail(`unknown chrome property ${property}.`);
+          if(value===null)delete current[property];else current[property]=value;
+        }
+        if(Object.keys(current).length)values[key]=current;else delete values[key];
+      }
+      if(Object.keys(values).length)next.chrome=values;else delete next.chrome;
     }
     if(Object.keys(next).length)result[id]=next;else delete result[id];
   }
@@ -176,7 +200,10 @@ export async function loadThemeContext(knott, manifest, id=manifest.fabric?.them
 /** Validate explicit overrides only; legacy themes and unmapped optional roles stay valid. */
 export async function validateThemeOverrides(knott, manifest, id, {fresh=false}={}) {
   const saved=manifest.fabric?.themeSettings?.[id];if(!saved)return;
-  const context=await loadThemeContext(knott,manifest,id,{fresh});if(!context)fail(`${id}: settings need a theme.yaml contract.`);
+  const context=await loadThemeContext(knott,manifest,id,{fresh});
+  assertThemeSettingsShape({[id]:{chrome:saved.chrome||{}}});
+  if(!context){if(Object.keys(saved).some(key=>key!=='chrome'))fail(`${id}: theme settings need a theme.yaml contract.`);return;}
+  if(Array.isArray(context.contract.chrome)){const declared=new Set(context.contract.chrome.map(item=>item.id));for(const key of Object.keys(saved.chrome||{}))if(!declared.has(key))fail(`${id}: unknown chrome control ${key}.`);}
   for(const [key,value] of Object.entries(saved.settings||{})){
     const def=context.contract.settings?.find(item=>item.key===key);if(!def)fail(`${id}: unknown setting ${key}.`);assertThemeSetting(def,value,manifest.strings);
   }

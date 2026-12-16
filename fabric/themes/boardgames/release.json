@@ -1,10 +1,10 @@
 {
   "name": "boardgames",
-  "version": "01.12",
-  "date": "2026-12-15",
+  "version": "01.12.1",
+  "date": "2026-12-16",
   "requiresKnott": "0.6.0-rc.5",
-  "requiresKnottRelease": "04.13.2",
-  "archive": "knott-boardgames-01.12-regions-update.tar",
+  "requiresKnottRelease": "04.14.3",
+  "archive": "knott-boardgames-01.12.1-theme-chrome-update.tar",
   "walkthrough": "docs/WALKTHROUGH.md",
   "changelog": "docs/CHANGELOG.md"
 }

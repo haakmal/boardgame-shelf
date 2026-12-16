@@ -2,7 +2,7 @@
 // owns its Knott client and registry, so ordinary embeds and collections share it.
 import {bindingSpec,bindingData,renderBindingScope,bindingOutput} from '../knott/core/fabric-bindings.js?v=04.14.1';
 import {stringPath,normalizeBasePath} from '../knott/core/routes.js';
-import {loadThemeContext,roleSource} from '../knott/core/theme-contract.js?v=04.13.2';
+import {loadThemeContext,roleSource} from '../knott/core/theme-contract.js?v=04.14.3';
 const mounted=new WeakSet();
 export async function mountBindings(scope,{knott,threads,context={},basePath='/'}={}){
   const roots=[...scope.querySelectorAll('[data-knott-string], [data-knott-knot]')];

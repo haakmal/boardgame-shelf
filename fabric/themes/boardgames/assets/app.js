@@ -1,6 +1,7 @@
-import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.13.2';
+import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.14.3';
+import {applyThemeChromeSettings} from '../../../../knott/core/theme-chrome.js?v=04.14.3';
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.13.2';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.14.3';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
 import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
 import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
@@ -67,6 +68,7 @@ export async function mountBoardgames({
   let initialConfig, initialError, configurationError, themeContract;
   try {
     initialConfig=await client.config();
+    applyThemeChromeSettings(document,initialConfig,'boardgames');
     const saved=initialConfig.fabric?.themeSettings?.boardgames;
     if(saved){
       themeContract=await loadThemeContract(client,'boardgames');

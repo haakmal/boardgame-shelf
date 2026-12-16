@@ -1,6 +1,6 @@
 format: 1
 name: Boardgame Shelf
-version: "01.12"
+version: "01.12.1"
 description: Cover-led catalogue with connected filters, picker and play history.
 settings:
   - key: title
@@ -149,3 +149,16 @@ regions:
   - id: game_extras
     label: Game extras
     description: Saved Weaves on individual game pages.
+chrome:
+  - id: workbench
+    label: Workbench link
+    kind: link
+    defaultLabel: Workbench
+  - id: handbook
+    label: Handbook link
+    kind: link
+    defaultLabel: Knott guide
+  - id: home
+    label: Collection link
+    kind: link
+    defaultLabel: Collection

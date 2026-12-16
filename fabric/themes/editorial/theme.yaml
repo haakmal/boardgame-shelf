@@ -1,6 +1,6 @@
 format: 1
 name: Editorial
-version: "04.13.2"
+version: "04.14.3"
 description: Numbered, reading-oriented collection layout.
 settings:
   - key: density
@@ -32,3 +32,20 @@ regions:
   - id: after_collection
     label: After collection
     description: Below the collection on its published page.
+chrome:
+  - id: workbench
+    label: Workbench link
+    kind: link
+    defaultLabel: Workbench
+  - id: handbook
+    label: Handbook link
+    kind: link
+    defaultLabel: Handbook
+  - id: themes
+    label: Themes link
+    kind: link
+    defaultLabel: Themes
+  - id: home
+    label: Home link
+    kind: link
+    defaultLabel: Home

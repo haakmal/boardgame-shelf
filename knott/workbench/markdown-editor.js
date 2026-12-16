@@ -24,7 +24,7 @@ export function continueMarkdownList(text,position){
 }
 export function searchReferenceChoices(choices,query){
   const terms=String(query??'').toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return choices.filter(choice=>{const text=`${choice.label} ${choice.value}`.toLowerCase();return terms.every(term=>text.includes(term));});
+  return choices.filter(choice=>{const text=`${choice.label} ${choice.source||''} ${choice.part||''} ${choice.itemId||''} ${choice.value}`.toLowerCase();return terms.every(term=>text.includes(term));});
 }
 export function mountMarkdownEditor(wrapper,input,commit,references){
   const toolbar=el('div',null,'markdown-toolbar');toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Markdown formatting');
@@ -52,7 +52,8 @@ export function mountMarkdownEditor(wrapper,input,commit,references){
     function choose(choice){if(!choice)return;const value=`[[${choice.value}]]`;closePicker();apply({start,end,value,selectStart:start+value.length,selectEnd:start+value.length});}
     function show(){matches=searchReferenceChoices(choices,search.value);results.replaceChildren();buttons=[];
       status.textContent=matches.length?`${matches.length} ${matches.length===1?'reference':'references'}`:'No matching references';
-      for(const choice of matches){const control=el('button',null,'reference-result');control.type='button';control.append(el('span',choice.label),el('small',choice.value));control.addEventListener('click',()=>choose(choice));buttons.push(control);results.append(control);}
+      if(matches.length){const headings=el('div',null,'reference-result-heading');for(const label of ['Reference','Source','Part'])headings.append(el('span',label));results.append(headings);}
+      for(const choice of matches){const control=el('button',null,'reference-result');control.type='button';control.dataset.reference=choice.value;control.title=choice.value;control.append(el('span',choice.label,'reference-result-label'),el('span',choice.source||'Recipe','reference-result-source'),el('span',choice.part||'Field','reference-result-part'));control.addEventListener('click',()=>choose(choice));buttons.push(control);results.append(control);}
     }
     insert.addEventListener('mousedown',event=>event.preventDefault());
     insert.addEventListener('click',()=>{if(!picker.hidden){closePicker(true);return;}start=input.selectionStart??input.value.length;end=input.selectionEnd??start;choices=references.choices();search.value='';show();picker.hidden=false;insert.setAttribute('aria-expanded','true');search.focus();});

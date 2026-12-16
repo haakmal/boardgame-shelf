@@ -7,7 +7,7 @@ import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { referenceSpecs } from './structured-list.js';
 import { fieldDefaults } from './field-values.js?v=04.14.1';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
-import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=04.13.2';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=04.14.3';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 

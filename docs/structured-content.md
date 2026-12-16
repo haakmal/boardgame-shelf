@@ -28,7 +28,7 @@ Open a String's Fields, create a Structured list, and expand Item Fields. Define
   internalReferences: true
 ```
 
-The item format is plain text with `{field_key}` placeholders; it is not executable. An omitted format joins nonempty subfields in order. Empty placeholders disappear and spaces collapse; punctuation and grammar are the author's responsibility. Use decimals for fractional quantities (0.5 for half); the core does not convert units or pluralise them. A Reference subfield stores the target Knot ID and renders its configured display label. Its target String and referenced Knot must exist. Relations still invert top-level Reference Fields only.
+The item format is plain text with `{field_key}` placeholders; it is not executable. In the Structured list editor, Boolean subfields and schema flags such as Required and Whole numbers only appear in a separate **Options** section beneath the value inputs, rather than occupying an input-grid position. An omitted format joins nonempty subfields in order. Empty placeholders disappear and spaces collapse; punctuation and grammar are the author's responsibility. Use decimals for fractional quantities (0.5 for half); the core does not convert units or pluralise them. A Reference subfield stores the target Knot ID and renders its configured display label. Its target String and referenced Knot must exist. Relations still invert top-level Reference Fields only.
 
 ## Edit a Knot
 
@@ -54,7 +54,7 @@ A required Structured list must contain at least one item. Required subfields mu
 
 ## Reference values inside Markdown
 
-Enable **Internal Field references** in the Markdown Field settings. The editor adds an Insert reference action. Search by Field label, item label or stable key, then choose a result (Enter selects the first match; arrow keys move between results). Escape closes the picker without changing the Markdown. You can also type the syntax directly:
+Enable **Internal Field references** in the Markdown Field settings. The editor adds an Insert reference action. Search by Field label, item label, subfield label or stable key, then choose a result. Suggestions use three compact columns—Reference, Source and Part—so the item, its Structured list and the selected subfield remain distinct. Long values truncate within their columns; the full reference syntax remains available as a tooltip. Enter selects the first match; arrow keys move between results. Escape closes the picker without changing the Markdown. You can also type the syntax directly:
 
 | Syntax | Resolves to |
 | --- | --- |

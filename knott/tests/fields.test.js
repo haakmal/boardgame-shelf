@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import { recordFields } from '../workbench/fields.js';
+import { structuredRecordEditor, structuredSchemaEditor } from '../workbench/structured-editor.js';
 
 class Element {
   constructor(tag) {
@@ -273,8 +274,28 @@ test('structured item editor preserves IDs across add, reorder and typed edits; 
  assert.equal(data.ingredients[1].quantity,0.5);
  await findButton('Move milk up').fire('click');assert.deepEqual(data.ingredients.map(x=>x.id),['milk','flour']);
  const md=form.querySelector('textarea');md.selectionStart=md.selectionEnd=md.value.length;md.setRangeText=function(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);};
- await findButton('Insert reference').fire('click');const picker=form.querySelector('.reference-picker'),search=picker.querySelector('input');search.value='milk';await search.fire('input');const result=picker.querySelectorAll('.reference-result').find(n=>n.querySelector('small').textContent==='ingredients.id=milk');assert.ok(result);await result.fire('click');assert.equal(data.method,'Mix [[ingredients.id=milk]]');
+ await findButton('Insert reference').fire('click');const picker=form.querySelector('.reference-picker'),search=picker.querySelector('input');search.value='milk';await search.fire('input');const result=picker.querySelectorAll('.reference-result').find(n=>n.dataset.reference==='ingredients.id=milk');assert.ok(result);await result.fire('click');assert.equal(data.method,'Mix [[ingredients.id=milk]]');
  findButton('Preview').onclick();assert.match(form.querySelector('.markdown-preview').innerHTML,/0.5 milk/);
  inputs=form.querySelectorAll('.structured-item')[0].querySelectorAll('input');inputs[1].value='2';await inputs[1].fire('input');assert.match(form.querySelector('.markdown-preview').innerHTML,/2 milk/);
  await findButton('Remove milk').fire('click');assert.match(form.querySelector('.markdown-preview').innerHTML,/knott-reference-missing/);assert.ok(changes.includes('ingredients')&&changes.includes('method'));
+});
+
+
+test('Structured list checkboxes occupy a separate Options section from labelled inputs',async t=>{
+  installDocument(t);
+  const field={name:'ingredients',label:'Ingredients',type:'structured-list',fields:[{name:'ingredient',label:'Ingredient',type:'text'},{name:'optional',label:'Optional',type:'boolean'}]};
+  const data={ingredients:[{id:'parsley',ingredient:'Parsley',optional:false}]};
+  const record=await structuredRecordEditor(field,data,noReferences,()=>{});
+  const item=record.querySelector('.structured-item'),inputs=item.querySelector('.structured-controls'),options=item.querySelector('.structured-options');
+  assert.equal(inputs.querySelectorAll('input').length,1);
+  assert.equal(inputs.querySelectorAll('input').some(control=>control.type==='checkbox'),false);
+  assert.equal(options.querySelectorAll('input').filter(control=>control.type==='checkbox').length,1);
+  assert.match(options.textContent,/Optional/);
+
+  const definition={name:'quantity',label:'Quantity',type:'number',integer:true,required:true};
+  const schema=structuredSchemaEditor({name:'ingredients',fields:[definition]}, {}, ()=>{});
+  const schemaItem=schema.querySelector('.structured-item'),schemaInputs=schemaItem.querySelector('.structured-controls'),schemaOptions=schemaItem.querySelector('.structured-options');
+  assert.equal(schemaInputs.querySelectorAll('input').filter(control=>control.type==='checkbox').length,0);
+  assert.equal(schemaOptions.querySelectorAll('input').filter(control=>control.type==='checkbox').length,2);
+  assert.match(schemaOptions.textContent,/Required/);assert.match(schemaOptions.textContent,/Whole numbers only/);
 });

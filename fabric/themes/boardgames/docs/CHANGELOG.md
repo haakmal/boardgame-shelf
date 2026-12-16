@@ -159,3 +159,10 @@ Requires Knott **04.3 / 0.6.0-rc.5** with the publisher update included in this 
 - Included a Loom walkthrough, placement examples and four reference recipes. Installation adds theme files; existing collections, saved weaves, root README and homepage are retained until explicitly edited.
 
 Requires Knott **04.3 / 0.6.0-rc.5**. This is a website theme; the CMS core and Workbench are unchanged.
+
+## 01.12.1 — Site chrome integration
+
+- Marked the Workbench, Handbook and Collection links for Knott's Appearance → Site identity and links controls.
+- Applied project chrome overrides in the Boardgame Shelf browser controller.
+- Updated the theme contract and release requirement to Knott 04.14.3.
+- No catalogue, picker, play logging, Thread or settings.js behaviour changed.

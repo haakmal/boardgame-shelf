@@ -75,3 +75,22 @@ test('Region placements are ordered manifest overrides; invalid IDs leave prior 
  assert.throws(()=>assertThemeContract({...contract,regions:[{id:'x',label:'First'},{id:'x',label:'Second'}]}),/duplicate Region/);
  assert.throws(()=>assertThemeContract({...contract,regions:[{id:'../x',label:'Unsafe'}]}),/invalid/);
 });
+
+
+test('theme chrome declarations expose only marked controls and save per-theme visibility and labels',async()=>{
+ const {store,files}=fixture();const withChrome={...contract,chrome:[{id:'workbench',label:'Workbench link',kind:'link',defaultLabel:'Workbench'},{id:'handbook',label:'Handbook link',kind:'link',defaultLabel:'Handbook'}]};
+ files.set('fabric/themes/shelf/theme.yaml',stringify(withChrome));
+ await store.setFabric({themeSettings:{shelf:{chrome:{workbench:{visible:false,label:'Workspace'},handbook:{label:'Guide'}}}}});
+ assert.deepEqual((await store.config()).fabric.themeSettings.shelf.chrome,{workbench:{visible:false,label:'Workspace'},handbook:{label:'Guide'}});
+ const before=store.changes();await assert.rejects(store.setFabric({themeSettings:{shelf:{chrome:{'site-name':{visible:false}}}}}),/unknown chrome control/);assert.deepEqual(store.changes(),before);
+ await store.setFabric({themeSettings:{shelf:{chrome:{workbench:{visible:null,label:null}}}}});
+ assert.deepEqual((await store.config()).fabric.themeSettings.shelf.chrome,{handbook:{label:'Guide'}});
+ assert.throws(()=>assertThemeContract({...contract,chrome:[{id:'bad/id',label:'Bad',kind:'link'}]}),/chrome/);
+ assert.throws(()=>assertThemeContract({...contract,chrome:[{id:'workbench',label:'Workbench',kind:'unknown'}]}),/chrome/);
+});
+
+test('legacy themes without theme.yaml can still use the common chrome overrides',async()=>{
+ const {store}=fixture();
+ await store.setFabric({themeSettings:{index:{chrome:{workbench:{visible:false,label:'Workspace'}}}}});
+ assert.deepEqual((await store.config()).fabric.themeSettings.index.chrome,{workbench:{visible:false,label:'Workspace'}});
+});

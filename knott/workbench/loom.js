@@ -1,4 +1,4 @@
-import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.13.2';
+import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.14.3';
 import {threadChoice} from './thread-choice.js?v=04.13';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';

@@ -44,11 +44,11 @@ export function resolveInternalReference(token,schema,record,refs={}){
 export function internalReferenceChoices(schema,record,refs={}){
   return (schema?.fields||[]).flatMap(field=>{
     if(['markdown','relation'].includes(field.type))return [];
-    const title=field.label||field.name;
-    const choices=[{value:field.name,label:title}];
+    const source=field.label||field.name;
+    const choices=[{value:field.name,label:source,source:'Current Knot',part:'Field',kind:'field'}];
     if(field.type==='structured-list'&&Array.isArray(record[field.name]))for(const row of record[field.name]){
-      const key=`${field.name}.id=${row.id}`,label=`${title} / ${formatStructuredItem(field,row,refs)||row.id}`;
-      choices.push({value:key,label},...field.fields.map(child=>({value:`${key}.${child.name}`,label:`${label} / ${child.label||child.name}`})));
+      const key=`${field.name}.id=${row.id}`,label=formatStructuredItem(field,row,refs)||row.id;
+      choices.push({value:key,label,source,part:'Whole item',kind:'item',itemId:row.id},...field.fields.map(child=>({value:`${key}.${child.name}`,label,source,part:child.label||child.name,kind:'subfield',itemId:row.id})));
     }
     return choices;
   });

@@ -4,7 +4,7 @@ Knott 04.13 adds optional `theme.yaml` contracts. The three-file theme (`index.h
 
 ## Configure an installed theme
 
-Open **Appearance → Website**, select or register a theme and open its **Theme configuration** only when additional configuration is needed. Appearance settings stay visible; Content, Connections and Other settings are grouped within the collapsed area. Field mappings are nested and grouped by source String. Themes with no exposed settings show a short default-configuration note. The visible controls are declared by the theme, not a fixed set imposed by Knott. Field roles offer compatible existing Fields for the selected String. Changing a role does not rename a Field, copy a Knot or modify its schema. A missing or incompatible inherited mapping is displayed as unavailable; choose an existing Field if needed. `Use theme value` removes an explicit override. Save stages one `knott.yaml` draft; Publish follows the ordinary Git workflow. The preview link opens the source page without saving unsaved modal edits. A theme that uses the draft-aware client can see saved browser drafts after opening or refreshing its preview. Theme authors must use the configuration API to make settings affect their site; declaring settings does not magically change HTML or CSS.
+Open **Appearance → Website**, select or register a theme. The common **Site identity and links** section is available for every theme; theme-specific settings remain grouped in the collapsed **Theme configuration** area. Field mappings are nested and grouped by source String. Themes with no exposed settings show a short default-configuration note. Common site identity and core-link controls are provided by Knott; the theme declares which of those controls it exposes. Theme-specific settings are declared by the theme contract. Field roles offer compatible existing Fields for the selected String. Changing a role does not rename a Field, copy a Knot or modify its schema. A missing or incompatible inherited mapping is displayed as unavailable; choose an existing Field if needed. `Use theme value` removes an explicit override. Save stages one `knott.yaml` draft; Publish follows the ordinary Git workflow. The preview link opens the source page without saving unsaved modal edits. A theme that uses the draft-aware client can see saved browser drafts after opening or refreshing its preview. Theme authors must use the configuration API to make settings affect their site; declaring settings does not magically change HTML or CSS.
 
 ## Declare a contract
 
@@ -40,9 +40,22 @@ threads:
     nameSetting: thread
     sourceSetting: collection
     label: Catalogue
+chrome:
+  - id: workbench
+    label: Workbench link
+    kind: link
+    defaultLabel: Workbench
+  - id: handbook
+    label: Handbook link
+    kind: link
+    defaultLabel: Handbook
+  - id: home
+    label: Home link
+    kind: link
+    defaultLabel: Home
 ```
 
-`format: 1` and `name` are required; `version` (quote it) and `description` are optional. The settings, roles and threads lists and layouts mapping are optional. Keys are unique lowercase identifiers like Field keys. Settings have `key`, `label`, `type`, optional `description` and `default`. In 04.13.1, optional `group` is one of `appearance`, `content`, `connections`, `advanced` (otherwise inferred conservatively). A text setting may declare `weaveType` (`filter-controls`, `randomiser`, `counter`, `filter`, `form`) and optionally `weaveSourceSetting` naming a String setting. The editor offers saved Weave names with matching type and source; unavailable existing values remain visible and editable, and a failed catalogue read falls back to manual ID entry. These hints change only presentation, not storage or runtime validation. Named `layouts` may declare collection and knot HTML templates in `layouts/`; see [Fabric composition](fabric-composition.md). Supported types are `text` (optional `required`), `number` (`min`, `max`, `integer`), `boolean`, `select` (nonempty list of unique text `options`), `string` (registered String ID), and `thread` (valid Thread name). String IDs must exist when explicitly saved. Each role has a `key`, `label`, optional `description`, `types` (existing Field types), optional `default` Field key, and exactly one of `source` (fixed String ID) or `sourceSetting` (key of a String setting). A role with reference type may specify `referenceSourceSetting` to limit choices to references into that String. Each declared Thread has `id`, `label`, the same source choice, and optionally `nameSetting` (key of a Thread setting). A dynamic name supersedes the declared default ID; it is not a second Thread.
+`format: 1` and `name` are required; `version` (quote it) and `description` are optional. The settings, roles, threads, chrome and regions lists and layouts mapping are optional. Keys are unique lowercase identifiers like Field keys. Settings have `key`, `label`, `type`, optional `description` and `default`. In 04.13.1, optional `group` is one of `appearance`, `content`, `connections`, `advanced` (otherwise inferred conservatively). A text setting may declare `weaveType` (`filter-controls`, `randomiser`, `counter`, `filter`, `form`) and optionally `weaveSourceSetting` naming a String setting. The editor offers saved Weave names with matching type and source; unavailable existing values remain visible and editable, and a failed catalogue read falls back to manual ID entry. These hints change only presentation, not storage or runtime validation. Named `layouts` may declare collection and knot HTML templates in `layouts/`; see [Fabric composition](fabric-composition.md). Supported types are `text` (optional `required`), `number` (`min`, `max`, `integer`), `boolean`, `select` (nonempty list of unique text `options`), `string` (registered String ID), and `thread` (valid Thread name). String IDs must exist when explicitly saved. Each role has a `key`, `label`, optional `description`, `types` (existing Field types), optional `default` Field key, and exactly one of `source` (fixed String ID) or `sourceSetting` (key of a String setting). A role with reference type may specify `referenceSourceSetting` to limit choices to references into that String. Each declared Thread has `id`, `label`, the same source choice, and optionally `nameSetting` (key of a Thread setting). A dynamic name supersedes the declared default ID; it is not a second Thread. Each `chrome` declaration has an `id`, `label`, and `kind` (`identity` or `link`), with an optional `defaultLabel` and `description`. The theme's HTML opts in using `data-knott-chrome="workbench"` on the link or identity wrapper and `data-knott-chrome-label="workbench"` on its visible text. Appearance exposes only the declared controls. `visible: false` hides the marked element; `label` changes the marked text, or the accessible name/title of an icon-only link. Unmarked HTML remains under the theme author's control.
 
 Explicit project overrides are stored per theme:
 
@@ -55,9 +68,11 @@ fabric:
         density: compact
       roles:
         cover: box_art
+      chrome:
+        workbench: {visible: false, label: Workspace}
 ```
 
-Unchanged themes and other entries remain intact. `knott.setFabric({themeSettings: {"my-theme": {settings: {density: "compact"}, roles: {cover: "box_art"}}}})` merges only the supplied keys; `null` in this API patch removes an override (not a stored null value). Invalid settings or incompatible explicit role mappings fail before staging. The source editor validates changes, and publication validates the active contract and explicit settings against the on-disk schemas before replacing a good build. If you rename or remove a mapped Field/ String, update the affected mapping before publishing. Inactive themes retain their settings when switching away.
+Unchanged themes and other entries remain intact. `knott.setFabric({themeSettings: {"my-theme": {settings: {density: "compact"}, roles: {cover: "box_art"}}}})` merges only the supplied keys; `null` in this API patch removes an override (not a stored null value). Invalid settings, undeclared chrome controls or incompatible explicit role mappings fail before staging. The source editor validates changes, and publication validates the active contract and explicit settings against the on-disk schemas before replacing a good build. If you rename or remove a mapped Field/ String, update the affected mapping before publishing. Inactive themes retain their settings when switching away.
 
 ## Consume settings in a theme
 

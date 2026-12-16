@@ -1,6 +1,6 @@
 format: 1
 name: Index
-version: "04.13.2"
+version: "04.14.3"
 description: A quiet list of records.
 settings:
   - key: density
@@ -27,3 +27,20 @@ layouts:
     - id: directory
       label: Directory grid
       template: layouts/directory.html
+chrome:
+  - id: workbench
+    label: Workbench link
+    kind: link
+    defaultLabel: Workbench
+  - id: handbook
+    label: Handbook link
+    kind: link
+    defaultLabel: Handbook
+  - id: themes
+    label: Themes link
+    kind: link
+    defaultLabel: Themes
+  - id: home
+    label: Home link
+    kind: link
+    defaultLabel: Home

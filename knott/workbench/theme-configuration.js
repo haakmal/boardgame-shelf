@@ -1,8 +1,9 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
 import {el, button} from './dom.js';
-import {formField} from './forms.js';
+import {formField,toggle} from './forms.js';
 import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.14.1';
-import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=04.13.2';
+import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=04.14.3';
+import {THEME_CHROME_OPTIONS} from '../core/theme-chrome.js?v=04.14.3';
 
 const own=(o,k)=>Object.hasOwn(o,k);
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&a.every((v,i)=>v===b[i]):Object.is(a,b);
@@ -10,7 +11,7 @@ const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&a.ever
 export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,onError}) {
   const pending={}, contexts=new Map(); let selected='', request=0, roleRequest=0, roleHost;
   let savedWeaves=[], weaveError='';
-  const expanded=new Set(), rolesExpanded=new Set(), regionsExpanded=new Set();
+  const expanded=new Set(), rolesExpanded=new Set(), regionsExpanded=new Set(), chromeExpanded=new Set();
   const changed=()=>onChange();
   function overrides(id) { return mergeThemeSettings(manifest.fabric?.themeSettings||{},pending)[id]||{}; }
   function set(id,group,key,value) {
@@ -20,6 +21,36 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
     if((!own(baseline,key)&&(value===null||same(value,inherited)))||(own(baseline,key)&&same(value,baseline[key])))delete values[key];else values[key]=value;
     if(Object.keys(values).length)entry[group]=values;else delete entry[group];
     if(Object.keys(entry).length)pending[id]=entry;else delete pending[id];changed();
+  }
+  function setChrome(id,key,property,value) {
+    const saved=manifest.fabric?.themeSettings?.[id]?.chrome?.[key]||{}, entry=pending[id]||{}, group=entry.chrome||{}, values={...group[key]};
+    const inherited=property==='visible'?true:null, hasSaved=own(saved,property);
+    if((hasSaved&&Object.is(value,saved[property]))||(!hasSaved&&Object.is(value,inherited)))delete values[property];
+    else if(Object.is(value,inherited))values[property]=null;
+    else values[property]=value;
+    if(Object.keys(values).length)group[key]=values;else delete group[key];
+    if(Object.keys(group).length)entry.chrome=group;else delete entry.chrome;
+    if(Object.keys(entry).length)pending[id]=entry;else delete pending[id];changed();
+  }
+  function renderChrome(id,base) {
+    const definitions=base?.contract&&Object.hasOwn(base.contract,'chrome')?base.contract.chrome:THEME_CHROME_OPTIONS;
+    const {root,body}=disclosure('Site identity and links',{open:chromeExpanded.has(id),onToggle:open=>open?chromeExpanded.add(id):chromeExpanded.delete(id)});
+    body.append(el('p','These controls apply to matching elements marked by the selected theme. Unmarked elements remain under the theme’s HTML and CSS.','field-hint'));
+    if(!definitions.length)body.append(el('p','This theme has no declared site identity or core links. Add chrome markers and declarations to expose controls here.','field-hint'));
+    for(const raw of definitions){
+      const def={...(THEME_CHROME_OPTIONS.find(item=>item.id===raw.id)||{}),...raw};
+      const row=el('div',null,'theme-chrome-item'),current=()=>overrides(id).chrome?.[def.id]||{};
+      const head=el('div',null,'theme-chrome-item-head');let reset;
+      function updateReset(){if(reset)reset.hidden=!own(current(),'label')&&!own(current(),'visible');}
+      const visibility=toggle(def.kind==='identity'?'Show site name':`Show ${def.label.toLowerCase()} link`,current().visible!==false,value=>{setChrome(id,def.id,'visible',value?true:false);updateReset();});
+      const visibilityInput=visibility.querySelector('input');if(visibilityInput)visibilityInput.name=`theme-chrome-${def.id}-visible`;
+      head.append(visibility);
+      const control=formField(def.kind==='identity'?'Site name':'Link label',current().label||'',value=>{setChrome(id,def.id,'label',value.trim()?value.trim():null);updateReset();},{hint:def.description});
+      control.input.placeholder=def.defaultLabel;control.input.name=`theme-chrome-${def.id}-label`;
+      reset=button('Use theme value',()=>{setChrome(id,def.id,'visible',true);setChrome(id,def.id,'label',null);render(id,contexts.get(id));},'quiet');
+      updateReset();row.append(head,control.wrapper,reset);body.append(row);
+    }
+    host.append(root);
   }
   function currentContext(id,base) { return resolveThemeContext(base.contract,overrides(id),base.hint); }
   function resetControl(wrapper,id,group,def,render) {
@@ -47,7 +78,7 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
     }
   }
   function render(id,base) {
-    host.replaceChildren();roleHost=null;
+    host.replaceChildren();roleHost=null;renderChrome(id,base);
     if(!base){host.append(el('p','This theme uses its default configuration.','field-hint'));return;}
     const {contract}=base,context=currentContext(id,base);
     if(contract.description)host.append(el('p',contract.description,'field-hint'));

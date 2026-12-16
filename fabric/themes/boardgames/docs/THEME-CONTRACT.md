@@ -9,3 +9,7 @@ The static legacy settings inspector does not evaluate JavaScript. When a settin
 ## Regions
 
 In Appearance → Website → Theme configuration → Regions, place saved Weaves in Collection extras or Game extras. Existing homepages with the `data-bg-extra-weaves` area are supported; the controller creates an empty slot only if placements exist, and preserves other authored embeds. Supplied collection/detail templates declare slots for static publishing. All use the existing shared Thread registry; do not add another embed loader. The selected-game picker and Played controls remain independently owned. Reload after Save; publish for other browsers.
+
+## Site identity and core links
+
+Boardgame Shelf declares the Workbench, Handbook and Collection links in its `theme.yaml` `chrome` list. The corresponding HTML uses `data-knott-chrome` and `data-knott-chrome-label` markers. Knott's Appearance → Website controls can hide these links or change their labels without editing the theme. The Workbench icon remains accessible through its updated `aria-label` and `title`.

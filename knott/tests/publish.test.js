@@ -140,7 +140,7 @@ for (const count of [1, 2]) test(`${count} saved embed${count === 1 ? '' : 's'} 
   }
   const loader = await read(root, 'dist/fabric/weaves/embed.js');
   const imports = [...loader.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]);
-  assert.equal(imports.length, 3);
+  assert.equal(imports.length, 4);
   assert.ok(imports.some(ref => ref.includes("core/routes.js")));
   for (const ref of imports) {
     const resolved = new URL(ref, new URL('fabric/weaves/embed.js', site));
@@ -521,7 +521,7 @@ test('reference theme settings, Regions and the directory partial publish withou
  const homepage=await read(root,'index.html');await publish({root,baseURL:'https://example.test/fork/'});
  const home=await read(root,'dist/index.html'),collection=await read(root,'dist/games/index.html');
  assert.match(home,/data-knott-density="compact"/);assert.match(collection,/data-knott-width="wide"/);assert.match(collection,/class="index-directory"/);assert.match(collection,/data-knott-region="introduction" data-knott-region-built=""><section class="knott-weave" data-knott-weave="total"/);
- assert.match(collection,/href="\/fork\/games\/azul\/"/);assert.match(collection,/href="\/fork\/fabric\/themes\/">Themes/);assert.doesNotMatch(collection,/knott:include/);assert.doesNotMatch(home,/data-knott-weave="total"/);assert.equal(await read(root,'index.html'),homepage);
+ assert.match(collection,/href="\/fork\/games\/azul\/"/);assert.match(collection,/href="\/fork\/fabric\/themes\/" data-knott-chrome="themes"><span data-knott-chrome-label="themes">Themes/);assert.doesNotMatch(collection,/knott:include/);assert.doesNotMatch(home,/data-knott-weave="total"/);assert.equal(await read(root,'index.html'),homepage);
  const previous=collection;config.fabric.themeSettings.index.regions.introduction=['missing'];await write(root,'knott.yaml',config);
  await assert.rejects(publish({root,baseURL:'https://example.test/fork/'}),/missing Weave missing/);assert.equal(await read(root,'dist/games/index.html'),previous);
 });

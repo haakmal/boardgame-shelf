@@ -1,6 +1,6 @@
 format: 1
 name: Table
-version: "04.13.2"
+version: "04.14.3"
 description: A structured comparison of record Fields.
 settings:
   - key: density
@@ -22,3 +22,20 @@ regions:
   - id: after_collection
     label: After collection
     description: Below the collection on its published page.
+chrome:
+  - id: workbench
+    label: Workbench link
+    kind: link
+    defaultLabel: Workbench
+  - id: handbook
+    label: Handbook link
+    kind: link
+    defaultLabel: Handbook
+  - id: themes
+    label: Themes link
+    kind: link
+    defaultLabel: Themes
+  - id: home
+    label: Home link
+    kind: link
+    defaultLabel: Home
