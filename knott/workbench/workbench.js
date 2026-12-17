@@ -1,4 +1,5 @@
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17';
+import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.1';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17.1';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16.1';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
@@ -45,7 +46,7 @@ if(reportIssue){reportIssue.hidden=!reportUrl;if(reportUrl)reportIssue.href=repo
 let manifest, stringName, schema, knots = [], selected = null, view = 'table';
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {}, relationLabels = new Map();
 let uiBusy = false, bench = 'knots';
-let publication = null, publicationMonitor = null;
+let publication = null, publicationMonitor = null, updateReceipt = null;
 let activeWorkspace = 'workbench', loom = null, loomMount = null, loomModule = null, workspaceRequest = 0;
 let benchPending = new Set(), benchRefresh = null;
 let projectManifest, projectConfigTicket=0;
@@ -960,6 +961,7 @@ function appearance() {
 function savePreference(key,value) { try{localStorage.setItem(key,value);}catch{notify('This preference will last for this visit only.');} }
 function rememberPublication(value) {
   publication = value;
+  if(updateReceipt&&projectEditor?.kind==='updates'&&!uiBusy)renderUpdates(projectEditor);
   savePreference(publicationKey,JSON.stringify(value));
   updateStatus();
 }
@@ -1178,7 +1180,7 @@ $('draft-recovery').onclick=safe(openDraftRecovery);
 function renderUpdateStatus(){
   const state=updates.state;
   $('update-notice').hidden=!(state.plan?.latest);
-  if(projectEditor?.kind==='updates')renderUpdates(projectEditor);
+  if(projectEditor?.kind==='updates'&&!projectEditor.installReview&&!uiBusy)renderUpdates(projectEditor);
 }
 function openUpdates(){
   const current=projectPanel('Updates','updates');if(!current)return;
@@ -1190,13 +1192,14 @@ function openUpdates(){
     if(value)void updates.check();
   });root.append(automatic);
   current.updateBody=el('section',null,'update-summary');current.updateBody.setAttribute('aria-live','polite');root.append(current.updateBody);
-  current.updateCheck=button('Check for updates',safe(()=>updates.check()));$('project-actions').append(current.updateCheck);
+  current.updateCheck=button('Check for updates',safe(async()=>{current.installReview=null;await updates.check();if(projectEditor===current)renderUpdates(current);}));$('project-actions').append(current.updateCheck);
   renderUpdates(current);
 }
 function renderUpdates(current){
   if(!current.updateBody)return;
   const state=updates.state, root=current.updateBody, plan=state.plan;
   root.replaceChildren();current.updateCheck.disabled=state.status==='checking';
+  if(updateReceipt){renderUpdateReceipt(root);return;}
   const versions=el('div',null,'update-versions');
   for(const [label,value] of [['Installed version',installedRelease],['Available version',plan?.latest?.version||'—']]){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
@@ -1210,13 +1213,52 @@ function renderUpdates(current){
     else if(!plan.next)root.append(el('p','A newer release is listed, but no supported upgrade path starts at your installed version. Manual reconciliation is required.','hint'));
     else {
       const next=plan.next;root.append(el('h3',`Next update: ${next.version}`),el('p',next.notes,'update-notes'));
-      root.append(el('p',next.kind==='manual'?'Manual update required.': 'Checked package available. Install using the existing local installer; in-Workbench installation is not yet available.','hint'));
+      root.append(el('p',next.kind==='manual'?'Manual update required.':next.browserSha256?'Checked browser package available. Review before installing.':'Checked package available. Use the local installer for this release.','hint'));
       root.append(el('p',next.dataMigration?`Data migration: ${next.dataMigration}`:'No data migration declared.','hint'));
       if(plan.steps.length>1)root.append(el('p',`Release sequence: ${plan.steps.map(r=>r.version).join(' → ')}`,'muted'));
       if(plan.gap)root.append(el('p','The listed path does not reach the newest release. Recheck after applying the supported steps.','hint'));
       const link=el('a','View release and installation files');link.href=releasePage(next);link.target='_blank';link.rel='noopener noreferrer';root.append(link);
+      if(next.kind==='checked'&&next.browserSha256){
+        const review=button('Review update',safe(()=>beginUpdateReview(current,next)),'primary');
+        review.disabled=!repository;root.append(el('p',repository?`Destination: ${repository.repository} / ${repository.branch}`:'Connect the destination repository under Publishing before reviewing an update.','hint'),review);
+      }
     }
   }
+}
+function guardUpdate(connected){
+  if(repository!==connected||!connected)throw Error('The repository connection changed. Review again.');
+  if(connected.branch!==(projectManifest?.publishing?.branch||'main'))throw Error('Connect to the configured project publishing branch before updating.');
+  if(workspacesDirty()||knott.changes().length)throw Error('Save unfinished forms and publish or export and resolve approved file changes before updating.');
+}
+async function beginUpdateReview(current,release){
+  if(projectEditor!==current||uiBusy||updateReceipt)return;
+  const connected=repository;guardUpdate(connected);
+  const result=await operation(async()=>{const pkg=await fetchUpdatePackage(release);guardUpdate(connected);return reviewUpdate(connected,pkg);});
+  if(projectEditor!==current||repository!==connected)return;
+  current.installReview=result;renderInstallReview(current,connected,result);
+}
+function renderInstallReview(current,connected,result){
+  const root=current.updateBody;root.replaceChildren();
+  const conflicts=result.files.filter(f=>f.status==='conflict'), ready=result.files.filter(f=>f.status==='ready');
+  root.append(el('h3',`Review update to ${result.release}`),el('p',`${result.repository} / ${result.branch}`),el('p',`Reviewed commit: ${result.head.slice(0,12)}`,'muted'),el('p',`${ready.length} ready · ${conflicts.length} conflicts · ${result.files.length-ready.length-conflicts.length} already applied`,'hint'));
+  const list=el('div',null,'update-file-list');
+  for(const f of result.files){const row=el('section',null,'reconcile-file');row.append(el('p',f.path),el('p',`${f.status==='ready'?(f.before===null?'Add':'Replace'):f.status==='already-applied'?'Already applied':'Conflict'}${f.reason?' — '+f.reason:''}`,'hint'));list.append(row);}
+  root.append(list,el('p',conflicts.length?'No files will be changed. Resolve conflicts locally.':'Only the listed core files will be committed. Unfinished browser drafts are kept. Back up drafts before continuing.','hint'));
+  const apply=button('Install update',safe(async()=>{
+    if(projectEditor!==current||current.installReview!==result||uiBusy)return;guardUpdate(connected);
+    if(!confirm(`Install Knott ${result.release} in ${result.repository} on ${result.branch}? This creates a separate Git commit.`))return;
+    const receipt=await operation(()=>installReviewedUpdate(connected,result,{guard:()=>guardUpdate(connected)}));
+    updateReceipt={...receipt,release:result.release,repository:result.repository,branch:result.branch};current.installReview=null;
+    if(receipt.files&&publishingEnabled())trackPublication(receipt.sha);
+    if(projectEditor===current)renderUpdates(current);notify('Update committed to GitHub. Wait for deployment before reloading.','success');
+  }),'primary');apply.disabled=!!conflicts.length||!ready.length;
+  const back=button('Back to updates',safe(()=>{current.installReview=null;renderUpdates(current);}),'quiet');root.append(back,apply);
+  if(!conflicts.length&&!ready.length)root.append(el('p','This release is already present in the destination. Check deployment, then reload Workbench.','hint'));
+}
+function renderUpdateReceipt(root){
+  const r=updateReceipt;root.append(el('h3',`Update ${r.release} committed`),el('p',`${r.repository} / ${r.branch}`),el('p','The currently loaded Workbench has not changed. Check the deployment before reloading.','hint'));
+  if(r.url){const link=el('a','View update commit');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';root.append(link);}
+  if(publication?.sha===r.sha){const link=el('a',publication.label);link.href=publication.url;link.target='_blank';link.rel='noopener noreferrer';root.append(link);}
 }
 $('update-settings').onclick=safe(openUpdates);
 $('update-notice').onclick=safe(openUpdates);

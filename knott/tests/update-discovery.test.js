@@ -32,7 +32,7 @@ test('automatic preference is project-scoped and storage failure remains non-fat
   const unavailable=updatePreference('a',()=>{throw Error('unavailable')});assert.equal(unavailable.setAutomatic(false),false);assert.equal(unavailable.automatic,false);
 });
 test('coalesces concurrent checks, reports failure and permits retry',async()=>{
-  let calls=0,finish,states=[];const d=createUpdateDiscovery({load:()=>{calls++;return new Promise((resolve,reject)=>finish={resolve,reject});},onChange:s=>states.push(s.status)});
+  let calls=0,finish,states=[];const d=createUpdateDiscovery({installed:'04.17',load:()=>{calls++;return new Promise((resolve,reject)=>finish={resolve,reject});},onChange:s=>states.push(s.status)});
   const first=d.check();assert.equal(first,d.check());await Promise.resolve();finish.reject(Error('offline'));await first;assert.equal(d.state.status,'error');assert.equal(calls,1);
   const second=d.check();await Promise.resolve();finish.resolve(validateCatalogue(catalogue(release('04.17.1','04.17'))));await second;assert.equal(d.state.plan.next.version,'04.17.1');assert.deepEqual(states,['checking','error','checking','ready']);
 });

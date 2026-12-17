@@ -1,5 +1,5 @@
 // Read-only release discovery. Never uses the connected repository session.
-export const installedRelease = '04.17';
+export const installedRelease = '04.17.1';
 export const releaseRepository = 'https://github.com/haakmal/knott';
 export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json';
 const limit = 256 * 1024;
@@ -23,8 +23,9 @@ export function validateCatalogue(value) {
     if(!['checked','manual'].includes(r.kind) || typeof r.notes!=='string' || r.notes.length>4000 || !assetName(r.tag) || !assetName(r.archive)) throw new Error('Invalid release metadata.');
     if(!Object.hasOwn(r,'dataMigration') || !(r.dataMigration===null || (typeof r.dataMigration==='string' && r.dataMigration.trim() && r.dataMigration.length<=500))) throw new Error('Invalid migration declaration.');
     if(r.kind==='checked' && (r.dataMigration!==null || !assetName(r.manifest))) throw new Error('Checked releases require a manifest and no migration.');
+    if(Object.hasOwn(r,'browserSha256') && (r.kind!=='checked'||typeof r.browserSha256!=='string'||! /^[a-f0-9]{64}$/.test(r.browserSha256)))throw new Error('Invalid browser package checksum.');
     seen.add(r.version);bases.add(r.baseRelease);
-    return {version:r.version,baseRelease:r.baseRelease,kind:r.kind,notes:r.notes,tag:r.tag,archive:r.archive,manifest:r.kind==='checked'?r.manifest:null,dataMigration:r.dataMigration};
+    return {version:r.version,baseRelease:r.baseRelease,kind:r.kind,notes:r.notes,tag:r.tag,archive:r.archive,manifest:r.kind==='checked'?r.manifest:null,dataMigration:r.dataMigration,...(r.browserSha256?{browserSha256:r.browserSha256}:{})};
   }).sort((a,b)=>compareReleases(a.version,b.version));
 }
 export function planUpdates(installed,releases) {
