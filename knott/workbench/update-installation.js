@@ -1,5 +1,5 @@
 // Checked, text-only core updates. Public release bytes never use destination credentials.
-import {compareReleases, catalogueURL} from './update-discovery.js?v=04.17.1';
+import {compareReleases, catalogueURL} from './update-discovery.js?v=04.17.2';
 const hashPattern=/^[a-f0-9]{64}$/;
 const shaPattern=/^[a-f0-9]{40,64}$/;
 const maxPackage=8*1024*1024, maxFile=900*1024;
