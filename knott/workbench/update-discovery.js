@@ -1,5 +1,5 @@
 // Read-only release discovery. Never uses the connected repository session.
-export const installedRelease = '04.17.2';
+export const installedRelease = '04.17.3';
 export const releaseRepository = 'https://github.com/haakmal/knott';
 export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json';
 const limit = 256 * 1024;

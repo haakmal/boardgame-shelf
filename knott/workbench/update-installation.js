@@ -1,5 +1,5 @@
 // Checked, text-only core updates. Public release bytes never use destination credentials.
-import {compareReleases, catalogueURL} from './update-discovery.js?v=04.17.2';
+import {compareReleases, catalogueURL} from './update-discovery.js?v=04.17.3';
 const hashPattern=/^[a-f0-9]{64}$/;
 const shaPattern=/^[a-f0-9]{40,64}$/;
 const maxPackage=8*1024*1024, maxFile=900*1024;
@@ -25,11 +25,12 @@ export async function validateUpdatePackage(value,release){
   if(!version||!version.before||JSON.parse(version.source).version!==release.version)throw Error('Update must include matching core version metadata.');
   return {release:release.version,baseRelease:release.baseRelease,files};
 }
-export async function fetchUpdatePackage(release,{fetcher=globalThis.fetch,timeout=20000}={}){
+export async function fetchUpdatePackage(release,{fetcher=globalThis.fetch,timeout=20000,onProgress=()=>{}}={}){
   if(!release||release.kind!=='checked'||release.dataMigration!==null||!/^\d{2}\.\d+(?:\.\d+)?$/.test(release.version)||!hashPattern.test(release.browserSha256||''))throw Error('This release requires the manual installer.');
   const url=new URL(`packages/${release.version}.json`,catalogueURL).href;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
   try{
+    onProgress({stage:'download'});
     const response=await fetcher(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal});
     if(!response.ok)throw Error(`Update package unavailable (HTTP ${response.status}).`);
     if(Number(response.headers?.get('content-length'))>maxPackage)throw Error('Update package too large.');
@@ -37,6 +38,7 @@ export async function fetchUpdatePackage(release,{fetcher=globalThis.fetch,timeo
     const reader=response.body.getReader(),chunks=[];let size=0;
     try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxPackage){await reader.cancel();throw Error('Update package too large.');}chunks.push(value);}}finally{reader.releaseLock();}
     const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+    onProgress({stage:'verify'});
     if(await sha256(bytes)!==release.browserSha256)throw Error('Release package checksum mismatch.');
     return await validateUpdatePackage(JSON.parse(decoder.decode(bytes)),release);
   }finally{clearTimeout(timer);}
@@ -60,13 +62,16 @@ async function exactFile(repository,tree,path){
   const source=decoder.decode(bytes);bytesOf(source);
   return {source,hash:await sha256(bytes)};
 }
-export async function reviewUpdate(repository,pkg){
+export async function reviewUpdate(repository,pkg,{onProgress=()=>{}}={}){
+  onProgress({stage:'repository'});
   const {head}=await repository.connect(),tree=await treeAt(repository,head),files=[];
+  onProgress({stage:'files',checked:0,total:pkg.files.length});
   for(const file of pkg.files){
-    let current;try{current=await exactFile(repository,tree,file.path);}catch(error){files.push({...file,status:'conflict',reason:error.message});continue;}
+    let current;try{current=await exactFile(repository,tree,file.path);}catch(error){files.push({...file,status:'conflict',reason:error.message});onProgress({stage:'files',checked:files.length,total:pkg.files.length});continue;}
     const digest=current?.hash??null;
     const status=digest===file.after?'already-applied':digest===file.before?'ready':'conflict';
     files.push({...file,status,base:current?.source??null,reason:status==='conflict'?'Repository file differs from the expected original and replacement.':''});
+    onProgress({stage:'files',checked:files.length,total:pkg.files.length});
   }
   const version=files.find(f=>f.path==='knott/version.json');
   if(!version)throw Error('Missing destination version metadata.');
@@ -77,9 +82,10 @@ export async function reviewUpdate(repository,pkg){
   }
   return {head,repository:repository.repository,branch:repository.branch,release:pkg.release,files};
 }
-export async function installReviewedUpdate(repository,review,{guard=()=>{}}={}){
+export async function installReviewedUpdate(repository,review,{guard=()=>{},onProgress=()=>{}}={}){
   if(review.repository!==repository.repository||review.branch!==repository.branch||review.files.some(f=>f.status==='conflict'))throw Error('Update has conflicts or the destination changed. Review again.');
   if(!review.files.some(f=>f.status==='ready'))return {sha:review.head,files:0};
   guard();
-  return repository.commit(review.files.map(f=>({path:f.path,source:f.source,base:f.base})),`Update Knott to ${review.release}`,{beforeWrite:head=>{guard();if(head!==review.head)throw Error('Repository changed after review. Review the update again.');}});
+  onProgress({stage:'recheck'});
+  return repository.commit(review.files.map(f=>({path:f.path,source:f.source,base:f.base})),`Update Knott to ${review.release}`,{beforeWrite:head=>{guard();if(head!==review.head)throw Error('Repository changed after review. Review the update again.');onProgress({stage:'commit'});}});
 }

@@ -39,3 +39,7 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 ## Lucide line-squiggle (04.9.5)
 
 `line-squiggle.svg` now uses the exact path published in [lucide-solid 1.21.0](https://app.unpkg.com/lucide-solid@1.21.0/files/dist/esm/icons/line-squiggle.mjs), matching [Lucide line-squiggle](https://lucide.dev/icons/line-squiggle). Bundled locally under ISC; see `LUCIDE-LICENSE.txt`.
+
+## Processing states (04.17.3)
+
+`loader-circle.svg`, `circle-check.svg` and `circle-x.svg` use Lucide outline geometry, bundled under the existing `LUCIDE-LICENSE.txt`. The loader rotates only while an operation is pending; reduced-motion preferences suppress rotation.

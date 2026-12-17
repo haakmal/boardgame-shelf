@@ -1,5 +1,6 @@
-import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.2';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17.2';
+import {processingStatus} from './processing.js?v=04.17.3';
+import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17.3';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16.1';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
@@ -153,14 +154,15 @@ function notify(message, kind = 'info') { toaster.show(message, { kind }); }
 function draftNotice(action = 'Draft saved') {
   return knott.status().storageAvailable ? `${action} locally.` : `${action} for this visit only. Export drafts before leaving.`;
 }
-async function operation(action) {
+async function operation(action,{announce=false}={}) {
   if (uiBusy) return;
   uiBusy = true;
   $('workspace').inert = true;
   $('loom-workspace').inert = true;
   $('project-detail').inert = true; $('project-actions').inert = true;
   document.querySelector('.top').inert = true;
-  document.body.setAttribute('aria-busy','true');
+  // The update panel announces through the non-inert project-state live region.
+  if(!announce)document.body.setAttribute('aria-busy','true');
   updateStatus();
   try { return await action(); }
   finally {
@@ -1180,7 +1182,7 @@ $('draft-recovery').onclick=safe(openDraftRecovery);
 function renderUpdateStatus(){
   const state=updates.state;
   $('update-notice').hidden=!(state.plan?.latest);
-  if(projectEditor?.kind==='updates'&&!projectEditor.installReview&&!uiBusy)renderUpdates(projectEditor);
+  if(projectEditor?.kind==='updates'&&!projectEditor.installReview&&!projectEditor.updateError&&!projectEditor.updateProcessing&&!uiBusy)renderUpdates(projectEditor);
 }
 function openUpdates(){
   const current=projectPanel('Updates','updates');if(!current)return;
@@ -1193,7 +1195,7 @@ function openUpdates(){
     if(value)void updates.check();
   });root.append(automatic);
   current.updateBody=el('section',null,'update-summary');current.updateBody.setAttribute('aria-live','polite');root.append(current.updateBody);
-  current.updateCheck=button('Check for updates',safe(async()=>{current.installReview=null;await updates.check();if(projectEditor===current)renderUpdates(current);}));$('project-actions').append(current.updateCheck);
+  current.updateCheck=button('Check for updates',safe(async()=>{current.installReview=null;current.updateError=null;await updates.check();if(projectEditor===current)renderUpdates(current);}));$('project-actions').append(current.updateCheck);
   renderUpdates(current);
 }
 function renderUpdates(current){
@@ -1206,11 +1208,11 @@ function renderUpdates(current){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions);
   if(state.status==='idle')root.append(el('p','Not checked yet.'));
-  if(state.status==='checking')root.append(el('p','Checking release catalogue…'));
-  if(state.status==='error')root.append(el('p',state.error,'hint'),el('p','Workbench remains available. Check again later or use the manual updater.','hint'));
+  if(state.status==='checking')root.append(processingStatus({title:'Checking release catalogue…'}).node);
+  if(state.status==='error')root.append(processingStatus({state:'error',title:'Could not check for updates',detail:state.error}).node,el('p','Workbench remains available. Check again later or use the manual updater.','hint'));
   if(state.status==='ready'){
     root.append(el('p',state.checkedAt?`Last checked: ${new Date(state.checkedAt).toLocaleString()}`:'','muted'));
-    if(!plan.latest)root.append(el('p','No newer release is listed in the catalogue.'));
+    if(!plan.latest)root.append(processingStatus({state:'success',title:'No newer release is listed in the catalogue.'}).node);
     else if(!plan.next)root.append(el('p','A newer release is listed, but no supported upgrade path starts at your installed version. Manual reconciliation is required.','hint'));
     else {
       const next=plan.next;root.append(el('h3',`Next update: ${next.version}`),el('p',next.notes,'update-notes'));
@@ -1231,24 +1233,51 @@ function guardUpdate(connected){
   if(connected.branch!==(projectManifest?.publishing?.branch||'main'))throw Error('Connect to the configured project publishing branch before updating.');
   if(workspacesDirty()||knott.changes().length)throw Error('Save unfinished forms and publish or export and resolve approved file changes before updating.');
 }
+// Keep the panel populated while the normal operation lock protects all writes.
+const updateStageLabels={download:'Retrieving release package…',verify:'Verifying package checksums…',repository:'Reading repository tree…',files:'Checking repository files…',recheck:'Rechecking repository files and branch…',commit:'Creating Git commit…'};
+async function runUpdateOperation(current,title,action,failureTitle){
+  const view=processingStatus({title,detail:'Preparing…'});
+  const announce=$('project-state');current.updateProcessing=true;current.updateError=null;
+  current.updateBody.replaceChildren(view.node);current.updateCheck.disabled=true;
+  $('project-close').disabled=true;
+  const report=({stage,checked,total})=>{
+    const detail=updateStageLabels[stage]||'';
+    view.set({title,detail,checked,total});
+    announce.textContent=Number.isInteger(checked)?`${checked} of ${total} files checked`:detail;
+  };
+  announce.textContent=title;
+  try{return await operation(()=>action(report),{announce:true});}
+  catch(error){
+    if(projectEditor===current){
+      current.installReview=null;current.updateError=true;
+      const root=current.updateBody;
+      root.replaceChildren(processingStatus({state:'error',title:failureTitle,detail:error.message||String(error)}).node,
+        el('p','Check the repository before retrying an installation. Review the update again to continue.','hint'),
+        button('Back to updates',safe(()=>{current.updateError=null;renderUpdates(current);}),'quiet'));
+    }
+    throw error;
+  }finally{
+    current.updateProcessing=false;current.updateCheck.disabled=updates.state.status==='checking';$('project-close').disabled=false;announce.textContent='';
+  }
+}
 async function beginUpdateReview(current,release){
   if(projectEditor!==current||uiBusy||updateReceipt)return;
-  const connected=repository;guardUpdate(connected);
-  const result=await operation(async()=>{const pkg=await fetchUpdatePackage(release);guardUpdate(connected);return reviewUpdate(connected,pkg);});
+  const connected=repository;
+  const result=await runUpdateOperation(current,'Reviewing update…',async report=>{guardUpdate(connected);const pkg=await fetchUpdatePackage(release,{onProgress:report});guardUpdate(connected);return reviewUpdate(connected,pkg,{onProgress:report});},'Update review failed');
   if(projectEditor!==current||repository!==connected)return;
   current.installReview=result;renderInstallReview(current,connected,result);
 }
 function renderInstallReview(current,connected,result){
   const root=current.updateBody;root.replaceChildren();
   const conflicts=result.files.filter(f=>f.status==='conflict'), ready=result.files.filter(f=>f.status==='ready');
-  root.append(el('h3',`Review update to ${result.release}`),el('p',`${result.repository} / ${result.branch}`),el('p',`Reviewed commit: ${result.head.slice(0,12)}`,'muted'),el('p',`${ready.length} ready · ${conflicts.length} conflicts · ${result.files.length-ready.length-conflicts.length} already applied`,'hint'));
+  root.append(processingStatus({state:conflicts.length?'error':'success',title:conflicts.length?'Review found conflicts':'Review complete'}).node,el('h3',`Review update to ${result.release}`),el('p',`${result.repository} / ${result.branch}`),el('p',`Reviewed commit: ${result.head.slice(0,12)}`,'muted'),el('p',`${ready.length} ready · ${conflicts.length} conflicts · ${result.files.length-ready.length-conflicts.length} already applied`,'hint'));
   const list=el('div',null,'update-file-list');
   for(const f of result.files){const row=el('section',null,'reconcile-file');row.append(el('p',f.path),el('p',`${f.status==='ready'?(f.before===null?'Add':'Replace'):f.status==='already-applied'?'Already applied':'Conflict'}${f.reason?' — '+f.reason:''}`,'hint'));list.append(row);}
   root.append(list,el('p',conflicts.length?'No files will be changed. Resolve conflicts locally.':'Only the listed core files will be committed. Unfinished browser drafts are kept. Back up drafts before continuing.','hint'));
   const apply=button('Install update',safe(async()=>{
-    if(projectEditor!==current||current.installReview!==result||uiBusy)return;guardUpdate(connected);
+    if(projectEditor!==current||current.installReview!==result||uiBusy)return;
     if(!confirm(`Install Knott ${result.release} in ${result.repository} on ${result.branch}? This creates a separate Git commit.`))return;
-    const receipt=await operation(()=>installReviewedUpdate(connected,result,{guard:()=>guardUpdate(connected)}));
+    const receipt=await runUpdateOperation(current,'Installing update…',report=>installReviewedUpdate(connected,result,{guard:()=>guardUpdate(connected),onProgress:report}),'Update installation failed');
     updateReceipt={...receipt,release:result.release,repository:result.repository,branch:result.branch};current.installReview=null;
     if(receipt.files&&publishingEnabled())trackPublication(receipt.sha);
     if(projectEditor===current)renderUpdates(current);notify('Update committed to GitHub. Wait for deployment before reloading.','success');
@@ -1257,9 +1286,13 @@ function renderInstallReview(current,connected,result){
   if(!conflicts.length&&!ready.length)root.append(el('p','This release is already present in the destination. Check deployment, then reload Workbench.','hint'));
 }
 function renderUpdateReceipt(root){
-  const r=updateReceipt;root.append(el('h3',`Update ${r.release} committed`),el('p',`${r.repository} / ${r.branch}`),el('p','The currently loaded Workbench has not changed. Check the deployment before reloading.','hint'));
+  const r=updateReceipt;root.append(processingStatus({state:'success',title:`Update ${r.release} committed`}).node,el('p',`${r.repository} / ${r.branch}`),el('p','The currently loaded Workbench has not changed. Check the deployment before reloading.','hint'));
   if(r.url){const link=el('a','View update commit');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';root.append(link);}
-  if(publication?.sha===r.sha){const link=el('a',publication.label);link.href=publication.url;link.target='_blank';link.rel='noopener noreferrer';root.append(link);}
+  if(publication?.sha===r.sha&&publication.repository===r.repository&&publication.branch===r.branch){
+    const state=publication.state==='published'?'success':publication.state==='failed'?'error':['waiting','publishing'].includes(publication.state)?'working':null;
+    if(state)root.append(processingStatus({state,title:publication.label,detail:publication.detail||''}).node);
+    else root.append(el('p',publication.detail||publication.label,'hint'));
+    const link=el('a','View publishing status');link.href=publication.url;link.target='_blank';link.rel='noopener noreferrer';root.append(link);}
 }
 $('update-settings').onclick=safe(openUpdates);
 $('update-notice').onclick=safe(openUpdates);

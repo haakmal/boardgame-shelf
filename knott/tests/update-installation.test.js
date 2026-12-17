@@ -51,3 +51,14 @@ test('actual GitHub adapter builds one non-force commit against the reviewed hea
   const result=await installReviewedUpdate(r,review);assert.equal(result.sha,commitSha);assert.equal(result.files,2);
   const writes=calls.filter(c=>c.method!=='GET');assert.deepEqual(writes.map(c=>c.method),['POST','POST','PATCH']);assert.deepEqual(writes[1].body.parents,[head]);assert.deepEqual(writes[2].body,{sha:commitSha,force:false});assert.equal(writes[0].body.tree[0].content,next);
 });
+
+test('progress reports real file checks and commit stages, including conflicts',async()=>{
+  const pkg=await validateUpdatePackage(await fixture(),release),events=[],r=repo();
+  const report=e=>events.push(e);
+  const review=await reviewUpdate(r,pkg,{onProgress:report});
+  assert.deepEqual(events,[{stage:'repository'},{stage:'files',checked:0,total:2},{stage:'files',checked:1,total:2},{stage:'files',checked:2,total:2}]);
+  events.length=0;await installReviewedUpdate(r,review,{onProgress:report});assert.deepEqual(events,[{stage:'recheck'},{stage:'commit'}]);
+  events.length=0;const conflict=await reviewUpdate(repo({mode:'120000'}),pkg,{onProgress:report});assert.equal(conflict.files[0].status,'conflict');assert.deepEqual(events.at(-1),{stage:'files',checked:2,total:2});
+  const raw=JSON.stringify(await fixture());events.length=0;
+  await fetchUpdatePackage({...release,browserSha256:await hash(raw)},{fetcher:async()=>new Response(raw),onProgress:report});assert.deepEqual(events,[{stage:'download'},{stage:'verify'}]);
+});

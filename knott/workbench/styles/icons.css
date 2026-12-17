@@ -39,3 +39,7 @@
 .icon[data-icon="line-squiggle"] { --icon-url:url("../icons/line-squiggle.svg?v=04.9.5"); }
 .icon[data-icon="square-arrow-left-enter"] { --icon-url:url("../icons/square-arrow-left-enter.svg"); }
 .icon[data-icon="square-arrow-right-enter"] { --icon-url:url("../icons/square-arrow-right-enter.svg"); }
+
+.icon[data-icon="loader-circle"] { --icon-url:url("../icons/loader-circle.svg"); }
+.icon[data-icon="circle-check"] { --icon-url:url("../icons/circle-check.svg"); }
+.icon[data-icon="circle-x"] { --icon-url:url("../icons/circle-x.svg"); }

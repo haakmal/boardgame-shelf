@@ -1,4 +1,4 @@
-@import url('./icons.css?v=04.9.5');
+@import url('./icons.css?v=04.17.3');
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; height:100dvh; min-height:0; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:var(--font-size)/1.5 var(--font); }
@@ -531,3 +531,17 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .update-versions h3 { font-size:20px; font-weight:500; }
 .update-notes { white-space:pre-wrap; overflow-wrap:anywhere; }
 .update-summary a { overflow-wrap:anywhere; }
+
+/* Shared processing feedback: monochrome, stable icon and real progress only. */
+.processing-status { display:flex; align-items:flex-start; gap:var(--space-3); min-width:0; padding-block:var(--space-2); }
+.processing-status > .icon { width:24px; height:24px; flex:0 0 24px; margin-top:2px; }
+.processing-status[data-state="working"] > .icon { animation:processing-turn 1.1s linear infinite; }
+.processing-status .processing-copy { flex:1; min-width:0; display:grid; gap:var(--space-1); overflow-wrap:anywhere; }
+.processing-status .processing-title { font-weight:500; }
+.processing-status progress { display:block; width:100%; height:4px; appearance:none; border:0; border-radius:0; color:var(--text); background:var(--border); }
+.processing-status progress[hidden] { display:none; }
+.processing-status progress::-webkit-progress-bar { background:var(--border); }
+.processing-status progress::-webkit-progress-value { background:currentColor; }
+.processing-status progress::-moz-progress-bar { background:currentColor; }
+@keyframes processing-turn { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .processing-status[data-state="working"] > .icon { animation:none; } }
