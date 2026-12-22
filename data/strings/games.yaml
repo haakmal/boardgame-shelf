@@ -1111,3 +1111,17 @@
   complexity: 3
   id: 92f9737d-d543-416a-85fd-9de47a6b397b
   slug: the-lord-of-the-rings-fate-of-the-fellowship
+- available: true
+  expansion: false
+  categories:
+    - Card Game
+    - Engine Building
+    - Sci-Fi
+  title: Moon Colony Bloodbath
+  image: https://cf.geekdo-images.com/KDrRxEKQMmHyM0QQ2ONX4Q__itemrep@2x/img/G9WjQKjOoiawudn74nbMZUuDAxM=/fit-in/492x600/filters:strip_icc()/pic8638247.jpg
+  min_players: 1
+  max_players: 5
+  play_time: 90
+  complexity: 2.5
+  id: c848c118-1497-403b-bd20-945f813cef55
+  slug: moon-colony-bloodbath
