@@ -299,3 +299,12 @@ test('Structured list checkboxes occupy a separate Options section from labelled
   assert.equal(schemaOptions.querySelectorAll('input').filter(control=>control.type==='checkbox').length,2);
   assert.match(schemaOptions.textContent,/Required/);assert.match(schemaOptions.textContent,/Whole numbers only/);
 });
+
+test('focused record editor retains conditional visibility from fields outside the editing subset',async t=>{
+ installDocument(t);
+ const schema={fields:[{name:'show',type:'boolean'},{name:'notes',type:'text',required:true,visibleWhen:[{field:'show',operator:'eq',value:true}]},{name:'other',type:'text'}]};
+ const data={show:false,notes:'retained',other:'untouched'},changes=[];
+ const form=await recordFields(schema,data,noReferences,name=>changes.push(name),{only:new Set(['notes'])});
+ const [notes]=controls(form);assert.equal(controls(form).length,1);assert.equal(notes.name,'notes');assert.equal(notes.disabled,true);assert.equal(notes.parentElement.hidden,true);assert.deepEqual(data,{show:false,notes:'retained',other:'untouched'});
+ const visible=await recordFields(schema,{...data,show:true},noReferences,()=>{},{only:new Set(['notes'])});assert.equal(controls(visible)[0].disabled,false);assert.equal(controls(visible)[0].required,true);assert.deepEqual(changes,[]);
+});

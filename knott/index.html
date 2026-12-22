@@ -13,7 +13,7 @@
   </script>
   <link rel="stylesheet" href="workbench/themes/default.css">
   <link rel="stylesheet" href="../fabric/weaves/style.css?v=0.6.0-rc.5&amp;patch=04.15">
-  <link rel="stylesheet" href="workbench/styles/workbench.css?v=0.6.0-rc.5&amp;patch=04.17.3">
+  <link rel="stylesheet" href="workbench/styles/workbench.css?v=0.6.0-rc.5&amp;patch=04.18.4">
   <link rel="stylesheet" href="workbench/styles/brand.css?v=0.4.9">
   <link rel="stylesheet" href="workbench/styles/loom.css?v=0.6.0-rc.5&amp;patch=04.16">
   <link rel="icon" href="brand/favicon.svg?v=0.4.8" type="image/svg+xml">
@@ -59,16 +59,17 @@
           </div>
           <div class="bench-switch" role="group" aria-label="String view"><button id="bench-knots" type="button" aria-pressed="true">Knots</button><button id="bench-fields" type="button" aria-pressed="false">Fields</button></div>
           <details class="menu" id="string-menu"><summary class="button quiet" aria-label="String Actions" title="String Actions"><span class="icon" data-icon="line-squiggle" aria-hidden="true"></span><span class="string-actions-label">String Actions</span></summary><div class="menu-popover"><button id="new-string"><span class="icon" data-icon="plus" aria-hidden="true"></span>New string</button><button id="page-fields"><span class="icon" data-icon="eye" aria-hidden="true"></span>Page fields</button><button id="export-string"><span class="icon" data-icon="file-export" aria-hidden="true"></span>Export string</button><button id="remove-string" class="destructive"><span class="icon" data-icon="trash" aria-hidden="true"></span>Remove string</button></div></details>
-          <button id="columns" aria-label="Columns" title="Columns" class="quiet" type="button" aria-pressed="false"><span class="icon" data-icon="sliders" aria-hidden="true"></span><span>Columns</span></button><button id="field-order" class="quiet" type="button" aria-pressed="false" hidden><span class="icon" data-icon="list" aria-hidden="true"></span>Order</button>
+          <button id="columns" aria-label="Columns" title="Columns" class="quiet" type="button" aria-pressed="false"><span class="icon" data-icon="sliders" aria-hidden="true"></span><span>Columns</span></button>
         </div>
         <button id="mobile-search" class="icon-button quiet mobile-only" type="button" aria-label="Search" aria-controls="search" aria-expanded="false"><span class="icon" data-icon="magnifying-glass" aria-hidden="true"></span></button><div class="browser-actions"><span id="structure-state" hidden><button id="save-structure" class="primary">Save</button></span><button class="primary" id="new" aria-label="New knot" title="New knot"><span class="icon" data-icon="plus" aria-hidden="true"></span><span id="new-label">New knot</span></button></div>
       </div>
       <div class="toolbar" id="toolbar">
         <div class="search-wrap"><span class="icon" data-icon="magnifying-glass" aria-hidden="true"></span><input id="search" type="search" placeholder="Search" aria-label="Search"></div>
-        <details class="menu" id="view-menu"><summary id="view-options" class="button quiet view-control" aria-label="View options: Table" title="View options: Table"><span id="view-icon" class="icon" data-icon="table" aria-hidden="true"></span><span id="view-label">Table</span></summary><div class="menu-popover"><button id="list-view" aria-pressed="false"><span class="icon" data-icon="list" aria-hidden="true"></span>List</button><button id="table-view" aria-pressed="true"><span class="icon" data-icon="table" aria-hidden="true"></span>Table</button></div></details>
+        <div class="view-tools"><button id="field-order" class="quiet" type="button" aria-label="Field order" title="Field order" aria-pressed="false" hidden><span class="icon" data-icon="list" aria-hidden="true"></span><span>Order</span></button><details class="menu" id="view-menu"><summary id="view-options" class="button quiet view-control" aria-label="View options: Table" title="View options: Table"><span id="view-icon" class="icon" data-icon="table" aria-hidden="true"></span><span id="view-label">Table</span></summary><div class="menu-popover"><button id="list-view" aria-pressed="false"><span class="icon" data-icon="list" aria-hidden="true"></span>List</button><button id="table-view" aria-pressed="true"><span class="icon" data-icon="table" aria-hidden="true"></span>Table</button></div></details>
+        <button id="select-mode" class="quiet" type="button" aria-pressed="false" aria-label="Select knots" title="Select knots" hidden><span class="icon" data-icon="list-checks" aria-hidden="true"></span><span>Select</span></button></div>
         <details class="menu" id="workspace-help"><summary class="icon-button quiet" aria-label="Workspace help" title="Workspace help"><span class="icon" data-icon="circle-question" aria-hidden="true"></span></summary><div class="menu-popover help-popover" id="workspace-hint">Select a string and open a knot to edit it. Close the editor to see all fields.</div></details>
       </div>
-      </div><div id="knot-status-filter" class="knot-status-filter" role="group" aria-label="Editorial status" hidden></div><div id="records"></div>
+      </div><div id="knot-status-filter" class="knot-status-filter" role="group" aria-label="Editorial status" hidden></div><div id="selection-bar" class="selection-bar" hidden role="group" aria-label="Knot selection"></div><div id="records"></div>
     </main>
     <section class="work-surface" aria-label="Work area">
       <div id="placeholder" class="placeholder"><span id="empty-work">Select a knot</span></div>
@@ -83,7 +84,7 @@
     </section>
   </div>
   <main class="loom-workspace" id="loom-workspace" aria-label="Loom" tabindex="-1" hidden></main>
-  <footer class="statusbar"><span class="status-connection"><span class="icon" data-icon="code-branch" aria-hidden="true"></span><span id="connection-status">Local</span></span><span id="status" role="status">Loading…</span><span class="grow"></span><a id="publication-status" target="_blank" rel="noopener" aria-live="polite" hidden></a><span id="file-status"></span><button id="update-notice" class="quiet" type="button" hidden>Update available</button><span id="knott-version" title="Installed Knott release">Knott 04.17.3</span></footer>
+  <footer class="statusbar"><span class="status-connection"><span class="icon" data-icon="code-branch" aria-hidden="true"></span><span id="connection-status">Local</span></span><span id="status" role="status">Loading…</span><span class="grow"></span><a id="publication-status" target="_blank" rel="noopener" aria-live="polite" hidden></a><span id="file-status"></span><button id="update-notice" class="quiet" type="button" hidden>Update available</button><span id="knott-version" title="Installed Knott release">Knott 04.18.4</span></footer>
   <dialog class="project-dialog" id="project-dialog" aria-labelledby="project-title">
     <div class="inspector-head"><h2 id="project-title" tabindex="-1">Project</h2><div class="editor-tools"><span class="small muted" id="project-state" aria-live="polite"></span><button id="project-close" class="destructive icon-button quiet" type="button" aria-label="Close project settings" title="Close project settings"><span class="icon" data-icon="xmark" aria-hidden="true"></span></button></div></div>
     <div id="publishing-tabs" class="project-tabs" role="group" aria-label="Publishing sections" hidden>
@@ -117,6 +118,6 @@
     </div>
   </main>
   <div id="toast" class="toast" data-kind="info" hidden><svg class="toast-timer" aria-hidden="true" focusable="false" preserveAspectRatio="none"><rect data-toast-progress pathLength="1" x="1" y="1" width="0" height="0" rx="4"/></svg><span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span><button id="toast-close" class="icon-button quiet" type="button" aria-label="Dismiss notification"><span class="icon" data-icon="xmark" aria-hidden="true"></span></button></div>
-  <script type="module" src="workbench/workbench.js?v=0.6.0-rc.5&amp;patch=04.17.3"></script>
+  <script type="module" src="workbench/workbench.js?v=0.6.0-rc.5&amp;patch=04.18.4"></script>
 </body>
 </html>

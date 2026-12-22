@@ -1493,11 +1493,11 @@ test('Updates settings discovers a newer release without staging files and suppo
   try {
     globalThis.fetch=async(url,options)=>{
       if(String(url)==='https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json'){
-        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.17.4',baseRelease:'04.17.3',kind:'checked',notes:'Example release',tag:'v04.17.4',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
+        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.18.5',baseRelease:'04.18.4',kind:'checked',notes:'Example release',tag:'v04.18.5',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('project-detail').textContent,/04\.17\.4/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('project-detail').textContent,/04\.18\.5/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1506,13 +1506,13 @@ test('Updates settings discovers a newer release without staging files and suppo
 await test('browser update review is separate from Publish and requires explicit confirmation',async()=>{
   const priorFetch=globalThis.fetch,originalRequest=GitHubRepository.prototype.request;
   const {sha256}=await import('../workbench/update-installation.js');const hash=s=>sha256(new TextEncoder().encode(s));
-  const old=JSON.stringify({version:'04.17.3'}),next=JSON.stringify({version:'04.17.4'}),path='knott/version.json';
-  const payload=JSON.stringify({format:1,release:'04.17.4',baseRelease:'04.17.3',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next}]});
-  const entry={version:'04.17.4',baseRelease:'04.17.3',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.17.4',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
+  const old=JSON.stringify({version:'04.18.4'}),next=JSON.stringify({version:'04.18.5'}),path='knott/version.json';
+  const payload=JSON.stringify({format:1,release:'04.18.5',baseRelease:'04.18.4',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next}]});
+  const entry={version:'04.18.5',baseRelease:'04.18.4',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.18.5',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
   const queue=JSON.stringify(knott.changes());assert.equal(queue,'[]');
   let failPackage=true, releaseBlob;const blobGate=new Promise(resolve=>releaseBlob=resolve);
   try{
-    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry]})):String(url).endsWith('/packages/04.17.4.json')?(failPackage?new Response('',{status:503}):new Response(payload)):priorFetch(url,opts);
+    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry]})):String(url).endsWith('/packages/04.18.5.json')?(failPackage?new Response('',{status:503}):new Response(payload)):priorFetch(url,opts);
     GitHubRepository.prototype.request=async function(path){if(path.startsWith('git/commits/'))return {tree:{sha:'a'.repeat(40)}};if(path.startsWith('git/trees/'))return {tree:[{path:'knott/version.json',type:'blob',mode:'100644',sha:'b'.repeat(40)}]};if(path.startsWith('git/blobs/')){await blobGate;return {encoding:'base64',content:Buffer.from(old).toString('base64')};}throw Error(path);};
     await withRepositoryUI({},async receipts=>{
       await $('update-settings').fire('click');await click($('project-actions'),'Check for updates');
@@ -1529,7 +1529,204 @@ await test('browser update review is separate from Publish and requires explicit
       confirmAnswer=true;const installing=click($('project-detail'),'Install update');
       try{await settleUI();assert.match($('project-detail').textContent,/Installing update/);assert.match($('project-detail').textContent,/Creating Git commit/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'working');assert.equal($('project-detail').querySelector('progress').hidden,true);assert.equal(receipts.commits.length,0);}
       finally{releaseCommit();await installing;GitHubRepository.prototype.commit=originalCommit;}
-      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.17.4');assert.match($('project-detail').textContent,/Update 04\.17\.4 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await $('project-close').fire('click');
+      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.18.5');assert.match($('project-detail').textContent,/Update 04\.18\.5 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await $('project-close').fire('click');
     });
   }finally{globalThis.fetch=priorFetch;GitHubRepository.prototype.request=originalRequest;confirmAnswer=true;}
+});
+
+await test('multi-select preserves hidden rows, supports list/table and range, and stages only reviewed removals',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  const pick=label=>$('records').querySelectorAll('.selection-control').find(node=>node.getAttribute('aria-label')===`Select ${label}`);
+  await $('select-mode').fire('click');assert.equal($('select-mode').getAttribute('aria-pressed'),'true');
+  await pick('Carcassonne').fire('click');assert.match($('inspector-title').textContent,/1 selected/);
+  $('search').value='Wingspan';await $('search').fire('input');assert.match($('selection-bar').textContent,/1 selected · 1 hidden/);
+  await click($('selection-bar'),'Select visible');assert.match($('inspector-title').textContent,/2 selected/);assert.match($('selection-bar').textContent,/2 selected · 1 hidden/);
+  $('search').value='';await $('search').fire('input');await $('list-view').fire('click');assert.equal(pick('Carcassonne').getAttribute('aria-checked'),'true');assert.equal(pick('Wingspan').getAttribute('aria-checked'),'true');
+  confirmAnswer=false;await click($('inspector-actions'),'Delete 2 selected knots');assert.deepEqual(knott.changes(),[]);
+  confirmAnswer=true;await click($('inspector-actions'),'Delete 2 selected knots');await settleUI();assert.equal(knott.changes().length,1);assert.equal((await knott.get('games')).some(r=>r.id==='carcassonne'||r.id==='wingspan'),false);
+  await knott.resetDrafts();await settleUI();await click($('selection-bar'),'Clear');await $('table-view').fire('click');await pick('Azul').fire('click');await pick('Codenames').fire('click',{shiftKey:true});assert.match($('selection-bar').textContent,/3 selected/);
+  await click($('inspector-actions'),'Delete 3 selected knots');assert.match($('toast-message').textContent,/referenced/);assert.deepEqual(knott.changes(),[]);
+  await dispatch(documentEvents,'keydown',{key:'Escape'});assert.equal($('select-mode').getAttribute('aria-pressed'),'false');assert.equal($('selection-bar').hidden,true);assert.equal($('inspector').hidden,true);
+});
+
+await test('multi-select discards unfinished drafts without changing published records or queue',async()=>{
+  await knott.resetDrafts();await settleUI();await select('strings','games');const before=await knott.get('games');
+  await record('Azul');await edit('notes','Draft revision for selection test');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+  await $('new').fire('click');await edit('title','New draft for selection test');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+  await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(node=>node.getAttribute('aria-label')===`Select ${label}`);
+  // Select the underlying row, not its separate unfinished revision.
+  const published=$('records').querySelectorAll('.selection-control').filter(node=>node.getAttribute('aria-label')==='Select Azul').find(node=>!node.className.includes('unfinished-row'));
+  await published.fire('click');await click($('inspector-actions'),'Delete 1 selected knot');assert.match($('toast-message').textContent,/draft revision/);assert.deepEqual(knott.changes(),[]);
+  await click($('selection-bar'),'Clear');await click($('knot-status-filter'),'Drafts (2)');await click($('selection-bar'),'Select visible');assert.match($('detail').textContent,/0 knots · 2 unfinished drafts/);
+  await click($('inspector-actions'),'Discard 2 selected drafts');assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);assert.equal($('records').querySelectorAll('.unfinished-row').length,0);
+  await $('select-mode').fire('click');await select('strings','games');
+});
+
+await test('narrow selection keeps the list visible until explicit review and closing review keeps selections',async()=>{
+  await knott.resetDrafts();await settleUI();await select('strings','games');await $('table-view').fire('click');
+  const prior=window.innerWidth;window.innerWidth=390;
+  try{
+    await $('select-mode').fire('click');await $('records').querySelector('.selection-control').fire('click');
+    assert.equal($('inspector').hidden,true);assert.match($('selection-bar').textContent,/1 selected/);
+    await click($('selection-bar'),'Review selection');assert.equal($('inspector').hidden,false);
+    await $('close').fire('click');assert.equal($('inspector').hidden,true);assert.match($('selection-bar').textContent,/1 selected/);
+    await select('strings','plays');assert.equal($('select-mode').getAttribute('aria-pressed'),'false');assert.equal($('selection-bar').hidden,true);
+  }finally{window.innerWidth=prior;await select('strings','games');}
+});
+
+await test('bulk editor uses dedicated leading table cell and only applies enabled fields',async()=>{
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+ assert.equal($('select-mode').parentElement.className,'view-tools');
+ const before=await knott.get('games');await $('select-mode').fire('click');
+ const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ assert.equal(pick('Carcassonne').parentElement.className,'selection-column');assert.equal(pick('Carcassonne').parentElement.parentElement.children[0],pick('Carcassonne').parentElement);
+ await pick('Carcassonne').fire('click');await pick('Wingspan').fire('click');
+ assert.match($('detail').textContent,/Mixed values/);const enable=name=>$('detail').querySelectorAll('input').find(n=>n.name===`bulk-enable-${name}`);
+ enable('notes').checked=true;await enable('notes').fire('change');await edit('notes','Shared note');
+ // Confirming selection changes is required while edits are unsaved.
+ confirmAnswer=false;await pick('Codenames').fire('click');assert.match($('selection-bar').textContent,/2 selected/);await click($('inspector-actions'),'Mark ready');assert.deepEqual(knott.changes(),[]);
+ confirmAnswer=true;await click($('inspector-actions'),'Mark ready');assert.equal(knott.changes().length,1);
+ const after=await knott.get('games');assert.deepEqual(after,before.map(r=>['carcassonne','wingspan'].includes(r.id)?{...r,notes:'Shared note'}:r));
+ await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();
+});
+
+await test('bulk drafts remain local and invalid ready batch cannot stage partial records',async()=>{
+ await knott.resetDrafts();await settleUI();await select('strings','games');await $('table-view').fire('click');const before=await knott.get('games');
+ await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ await pick('Carcassonne').fire('click');await pick('Wingspan').fire('click');
+ const enable=name=>$('detail').querySelectorAll('input').find(n=>n.name===`bulk-enable-${name}`);
+ enable('title').checked=true;await enable('title').fire('change');await edit('title','');await click($('inspector-actions'),'Mark ready');assert.match($('toast-message').textContent,/required/);assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);
+ await click($('inspector-actions'),'Save drafts');assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);assert.equal($('records').querySelectorAll('.unfinished-row').length,2);
+ await click($('knot-status-filter'),'Drafts (2)');await click($('selection-bar'),'Select visible');
+ await click($('inspector-actions'),'Discard 2 selected drafts');assert.equal($('records').querySelectorAll('.unfinished-row').length,0);
+ await $('select-mode').fire('click');await select('strings','games');
+});
+
+await test('bulk Mark ready stages existing and new drafts together and cleans only selected drafts',async()=>{
+ await knott.resetDrafts();await settleUI();await select('strings','games');const before=await knott.get('games');
+ await $('new').fire('click');await edit('title','Disposable bulk draft');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+ await $('new').fire('click');await edit('title','Keep this draft');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+ await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ await pick('Carcassonne').fire('click');await pick('Disposable bulk draft').fire('click');
+ const enable=$('detail').querySelectorAll('input').find(n=>n.name==='bulk-enable-notes');enable.checked=true;await enable.fire('change');await edit('notes','Ready together');
+ await click($('inspector-actions'),'Mark ready');assert.equal(knott.changes().length,1);
+ const rows=await knott.get('games');assert.equal(rows.length,before.length+1);assert.equal(rows.find(r=>r.id==='carcassonne').notes,'Ready together');assert.equal(rows.find(r=>r.title==='Disposable bulk draft').notes,'Ready together');assert.equal($('records').querySelectorAll('.unfinished-row').length,1);assert.match($('records').textContent,/Keep this draft/);
+ await click($('knot-status-filter'),'Drafts (1)');await click($('selection-bar'),'Select visible');await click($('inspector-actions'),'Discard 1 selected draft');await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('bulk actions occupy one menu and transformations use explicit operands without replacing other fields',async()=>{
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+ const before=await knott.get('games');await $('select-mode').fire('click');
+ const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ await pick('Carcassonne').fire('click');await pick('Wingspan').fire('click');
+ const rail=$('inspector-actions'),menu=rail.querySelector('.bulk-actions-menu');assert.equal(rail.children.length,1);assert.equal(menu.tagName,'DETAILS');assert.equal(menu.querySelector('summary').textContent,'Actions');
+ const actions=menu.querySelectorAll('button');assert.equal(actions.find(n=>n.textContent.startsWith('Discard')).querySelector('.icon').dataset.icon,'file-x');assert.equal(actions.find(n=>n.textContent.startsWith('Delete')).querySelector('.icon').dataset.icon,'trash');
+ const enable=async name=>{const n=$('detail').querySelectorAll('input').find(n=>n.name===`bulk-enable-${name}`);n.checked=true;await n.fire('change');return n.closest('.bulk-field');};
+ const operation=async(name,value)=>{const n=$('detail').querySelectorAll('select').find(n=>n.name===`bulk-operation-${name}`);n.value=value;await n.fire('change');};
+ const numeric=await enable('max_players');assert.equal(numeric.querySelector('.bulk-field-editor').className,'bulk-field-editor');
+ await operation('max_players','increase');assert.equal(actions.find(n=>n.textContent==='Mark ready').disabled,true);await edit('max_players','1');
+ const tags=await enable('categories');assert.match(tags.querySelector('.bulk-field-editor').className,/bulk-field-editor-wide/);await operation('categories','append');await edit('categories','Favourite\nFavourite');
+ const note=await enable('notes');assert.match(note.querySelector('.bulk-field-editor').className,/bulk-field-editor-wide/);await operation('notes','prepend');await edit('notes','Prefix ');
+ await operation('max_players','decrease');assert.equal(actions.find(n=>n.textContent==='Mark ready').disabled,true);await operation('max_players','increase');assert.equal(actions.find(n=>n.textContent==='Mark ready').disabled,false);
+ menu.open=true;await dispatch(documentEvents,'keydown',{key:'Escape'});assert.equal(menu.open,false);assert.equal($('select-mode').getAttribute('aria-pressed'),'true');
+ menu.open=true;await click(rail,'Mark ready');assert.equal(knott.changes().length,1);assert.equal(menu.open,false);
+ assert.deepEqual(await knott.get('games'),before.map(r=>['carcassonne','wingspan'].includes(r.id)?{...r,max_players:r.max_players+1,categories:[...r.categories,'Favourite'],notes:'Prefix '+r.notes}:r));
+ await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('Fields selection shares leading controls, supports filtered selection and preserves schema values',async()=>{
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await mode('strings');
+ const before=await knott.schema('games'),records=await knott.get('games');await $('select-mode').fire('click');
+ assert.equal($('select-mode').hidden,false);assert.equal($('select-mode').getAttribute('aria-label'),'Select fields');
+ const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ assert.equal(pick('Minimum players').parentElement.className,'selection-column');
+ await pick('Minimum players').fire('click');await pick('Maximum players').fire('click');
+ assert.match($('inspector-title').textContent,/2 fields selected/);
+ $('search').value='notes';await $('search').fire('input');assert.match($('selection-bar').textContent,/2 hidden/);$('search').value='';await $('search').fire('input');
+ const enable=$('detail').querySelectorAll('input').find(n=>n.name==='field-bulk-enable-integer');enable.checked=true;await enable.fire('change');
+ const value=$('detail').querySelectorAll('select').find(n=>n.name==='field-bulk-value-integer');value.value='true';await value.fire('change');
+ await click($('inspector-actions'),'Save field changes');assert.equal(knott.changes().length,1);assert.deepEqual(await knott.get('games'),records);
+ assert.deepEqual((await knott.schema('games')).fields,before.fields.map(f=>['min_players','max_players'].includes(f.name)?{...f,integer:true}:f));
+ assert.equal($('bench-fields').getAttribute('aria-pressed'),'true');await $('select-mode').fire('click');assert.equal($('bench-fields').getAttribute('aria-pressed'),'true');
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');
+});
+
+await test('Fields deletion blocks saved Weave dependencies and preserves data for permitted removal',async()=>{
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await mode('strings');
+ const before=await knott.schema('games'),records=await knott.get('games');await $('select-mode').fire('click');
+ const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ await pick('Title').fire('click');await pick('Notes').fire('click');await click($('inspector-actions'),'Delete 2 selected fields');
+ assert.match($('detail').textContent,/Field deletion blocked/);assert.match($('detail').textContent,/Saved Weave/);assert.deepEqual(knott.changes(),[]);
+ await click($('selection-bar'),'Clear');await pick('Minimum players').fire('click');await pick('Notes').fire('click');
+ confirmAnswer=false;await click($('inspector-actions'),'Delete 2 selected fields');assert.deepEqual(knott.changes(),[]);
+ confirmAnswer=true;await click($('inspector-actions'),'Delete 2 selected fields');assert.equal(knott.changes().length,1);
+ assert.deepEqual((await knott.schema('games')).fields,before.fields.filter(f=>!['min_players','notes'].includes(f.name)));assert.deepEqual(await knott.get('games'),records);
+ await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');
+});
+
+await test('Fields selection on mobile opens only on review, exits without changing bench and supports stored order',async()=>{
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await mode('strings');const before=await knott.schema('games');const width=window.innerWidth;window.innerWidth=390;
+ try{await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ await pick('Notes').fire('click');assert.equal($('inspector').hidden,true);await click($('selection-bar'),'Review selection');assert.equal($('inspector').hidden,false);
+ await $('close').fire('click');assert.equal($('inspector').hidden,true);assert.match($('selection-bar').textContent,/1 selected/);
+ await click($('selection-bar'),'Review selection');await click($('inspector-actions'),'Move selected to start');assert.deepEqual((await knott.schema('games')).fields,[before.fields.find(f=>f.name==='notes'),...before.fields.filter(f=>f.name!=='notes')]);
+ await dispatch(documentEvents,'keydown',{key:'Escape'});assert.equal($('bench-fields').getAttribute('aria-pressed'),'true');assert.equal($('select-mode').getAttribute('aria-pressed'),'false');
+ }finally{window.innerWidth=width;await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');}
+});
+
+await test('bulk required changes reject invalid existing Knots without staging or losing the inspector',async()=>{
+ await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await mode('strings');const before=await knott.schema('games'),rows=await knott.get('games');
+ await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+ await pick('Title').fire('click');await pick('Notes').fire('click');
+ const enable=$('detail').querySelectorAll('input').find(n=>n.name==='field-bulk-enable-required');enable.checked=true;await enable.fire('change');
+ const value=$('detail').querySelectorAll('select').find(n=>n.name==='field-bulk-value-required');value.value='true';await value.fire('change');
+ await click($('inspector-actions'),'Save field changes');assert.match($('toast-message').textContent,/required/);assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.schema('games'),before);assert.deepEqual(await knott.get('games'),rows);assert.equal($('inspector').hidden,false);
+ value.value='false';await value.fire('change');await click($('inspector-actions'),'Save field changes');assert.equal(knott.changes().length,1);assert.equal((await knott.schema('games')).fields.find(f=>f.name==='title').required,false);
+ await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');
+});
+
+await test('sequential editing focuses selected fields, saves independently, revisits and retains selection',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  const before=await knott.get('games');const {createKnotDraftStore}=await import('../workbench/knot-drafts.js');
+  const prefix='knott:knot-drafts:v1:';const stores=()=>[...storage.keys()].filter(k=>k.startsWith(prefix)).map(k=>createKnotDraftStore(()=>localStorage,k.slice(prefix.length)));
+  const findDraft=()=>stores().map(store=>({store,draft:store.read().find(d=>d.originalId==='carcassonne'&&d.data.notes==='First individual note')})).find(x=>x.draft);
+  await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+  await pick('Wingspan').fire('click');await pick('Carcassonne').fire('click');await click($('inspector-actions'),'Edit sequentially');
+  assert.match($('detail').textContent,/2 selected entries/);
+  const start=$('inspector-actions').querySelectorAll('button').find(n=>n.textContent==='Start editing');assert.equal(start.disabled,true);
+  const focus=$('detail').querySelectorAll('input').find(n=>n.name==='sequence-field-notes');focus.checked=true;await focus.fire('change');assert.equal(start.disabled,false);
+  await click($('inspector-actions'),'Start editing');assert.match($('detail').textContent,/1 of 2/);assert.match($('detail').querySelector('.sequence-title').textContent,/Carcassonne/);
+  assert.deepEqual($('detail').querySelectorAll('input,textarea,select').map(n=>n.name),['notes']);
+  await edit('notes','First individual note');confirmAnswer=false;await click($('detail'),'Skip');assert.match($('detail').textContent,/1 of 2/);assert.equal($('detail').querySelector('textarea').value,'First individual note');confirmAnswer=true;
+  await click($('inspector-actions'),'Save draft & next');assert.deepEqual(knott.changes(),[]);assert.ok(findDraft(),$('toast-message').textContent);assert.equal(findDraft().draft.data.notes,'First individual note');assert.deepEqual(await knott.get('games'),before);
+  assert.match($('detail').textContent,/2 of 2/);assert.equal($('detail').querySelector('.sequence-title').textContent,'Wingspan');assert.equal($('detail').querySelector('textarea').value,before.find(r=>r.id==='wingspan').notes);
+  await click($('detail'),'Previous');assert.equal($('detail').querySelector('textarea').value,'First individual note');assert.match($('detail').textContent,/Draft saved/);
+  await click($('detail'),'Skip');await edit('notes','Second individual note');await click($('inspector-actions'),'Mark ready & next');assert.equal(knott.changes().length,1);
+  assert.deepEqual(await knott.get('games'),before.map(r=>r.id==='wingspan'?{...r,notes:'Second individual note'}:r));assert.match($('detail').textContent,/1 drafts saved · 1 marked ready · 0 skipped/);
+  assert.equal($('detail').querySelector('progress').getAttribute('value'),'2');await click($('inspector-actions'),'Done');assert.match($('inspector-title').textContent,/2 selected/);
+  const {draft,store}=findDraft();store.remove(draft.id,draft.revision);await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('sequential approval validates the whole record and detects stale entries; skip does not write',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  const before=await knott.get('games');await $('select-mode').fire('click');const pick=label=>$('records').querySelectorAll('.selection-control').find(n=>n.getAttribute('aria-label')===`Select ${label}`);
+  await pick('Carcassonne').fire('click');await pick('Wingspan').fire('click');await click($('inspector-actions'),'Edit sequentially');const focus=$('detail').querySelectorAll('input').find(n=>n.name==='sequence-field-title');focus.checked=true;await focus.fire('change');await click($('inspector-actions'),'Start editing');
+  await edit('title','');await click($('inspector-actions'),'Mark ready & next');assert.match($('toast-message').textContent,/required/);assert.deepEqual(knott.changes(),[]);assert.equal($('detail').querySelector('input').value,'');assert.match($('detail').textContent,/1 of 2/);
+  // An externally staged update invalidates the reviewed snapshot, not the form.
+  await knott.update('games','carcassonne',{notes:'Another revision'});await settleUI();await edit('title','New title');await click($('inspector-actions'),'Mark ready & next');assert.match($('toast-message').textContent,/changed/);assert.equal((await knott.get('games','carcassonne')).title,before.find(r=>r.id==='carcassonne').title);
+  await click($('detail'),'Skip');assert.match($('detail').textContent,/2 of 2/);await click($('detail'),'Skip');assert.match($('detail').textContent,/0 drafts saved · 0 marked ready · 2 skipped/);assert.equal(knott.changes().length,1);
+  await click($('inspector-actions'),'Done');await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('sequential editing promotes a new draft and skips malformed YAML without altering it',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');const before=await knott.get('games');
+  await $('new').fire('click');await edit('title','Sequence new draft');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+  await $('new').fire('click');await edit('title','Sequence invalid source');await $('source-tab').fire('click');const source=$('detail').querySelector('textarea');source.value='[invalid';await source.fire('input');await click($('inspector-actions'),'Save draft');await $('close').fire('click');
+  await $('select-mode').fire('click');await click($('knot-status-filter'),'Drafts (2)');await click($('selection-bar'),'Select visible');await click($('inspector-actions'),'Edit sequentially');const focus=$('detail').querySelectorAll('input').find(n=>n.name==='sequence-field-notes');focus.checked=true;await focus.fire('change');await click($('inspector-actions'),'Start editing');
+  for(let i=0;i<2;i++){
+    if($('detail').textContent.includes('invalid YAML')){assert.equal($('inspector-actions').querySelectorAll('button').find(n=>n.textContent==='Mark ready & next').disabled,true);await click($('detail'),'Skip');}
+    else{await edit('notes','New draft completed in queue');await click($('inspector-actions'),'Mark ready & next');}
+  }
+  assert.match($('detail').textContent,/0 drafts saved · 1 marked ready · 1 skipped/);const after=await knott.get('games');assert.equal(after.length,before.length+1);assert.equal(after.find(r=>r.title==='Sequence new draft').notes,'New draft completed in queue');
+  assert.equal(knott.changes().length,1);assert.equal($('records').querySelectorAll('.unfinished-row').length,1);await click($('inspector-actions'),'Done');await click($('selection-bar'),'Clear');await click($('selection-bar'),'Select visible');await click($('inspector-actions'),'Discard 1 selected draft');await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await select('strings','games');
 });

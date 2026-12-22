@@ -43,3 +43,7 @@
 .icon[data-icon="loader-circle"] { --icon-url:url("../icons/loader-circle.svg"); }
 .icon[data-icon="circle-check"] { --icon-url:url("../icons/circle-check.svg"); }
 .icon[data-icon="circle-x"] { --icon-url:url("../icons/circle-x.svg"); }
+
+.icon[data-icon="list-checks"] { --icon-url:url("../icons/list-checks.svg"); }
+
+.icon[data-icon="file-x"] { --icon-url:url("../icons/file-x.svg"); }

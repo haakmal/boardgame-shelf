@@ -21,3 +21,22 @@ test('draft storage refuses to replace unreadable contents or duplicate revision
 test('browser quota failure is reported without replacing an existing saved draft',()=>{
   const {make,storage}=setup();const store=make();const saved=store.save(entry);storage.setItem=()=>{throw new Error('Quota exceeded')};assert.throws(()=>store.save({...entry,source:'next'},saved.revision),/Quota/);assert.deepEqual(store.read(),[saved]);
 });
+
+test('batch draft discard checks every revision before one storage write',()=>{
+  const {make,storage}=setup();const store=make();
+  const a=store.save(entry),b=store.save({...entry,id:'second'}),c=store.save({...entry,id:'third'});
+  const newer=store.save({...b,data:{title:'Changed'}},b.revision);
+  assert.throws(()=>store.removeMany([a,b]),/another tab/);
+  assert.equal(store.read().length,3);
+  let writes=0;const set=storage.setItem;storage.setItem=(...args)=>{writes++;set(...args);};
+  assert.equal(store.removeMany([a,newer]),2);assert.equal(writes,1);assert.deepEqual(store.read(),[c]);
+});
+
+test('batch save checks all revisions before a single storage write',()=>{
+ const {make,storage}=setup(),store=make();const a=store.save(entry), b=store.save({...entry,id:'two'});
+ let writes=0;const set=storage.setItem;storage.setItem=(...args)=>{writes++;set(...args);};
+ assert.throws(()=>store.saveMany([{entry:{...entry,data:{title:'One'}},expected:a.revision},{entry:{...entry,id:'two'},expected:'old'}]),/another tab/);
+ assert.equal(writes,0);assert.deepEqual(store.read(),[a,b]);
+ const saved=store.saveMany([{entry:{...entry,data:{title:'One'}},expected:a.revision},{entry:{...entry,id:'two',data:{title:'Two'}},expected:b.revision}]);
+ assert.equal(writes,1);assert.equal(saved.length,2);assert.equal(store.read()[1].data.title,'Two');
+});

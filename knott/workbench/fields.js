@@ -88,12 +88,13 @@ function listSuggestions(wrapper, input, field, records, commit) {
   });
 }
 
-export async function recordFields(schema, data, knott, onChange, {source} = {}) {
+export async function recordFields(schema, data, knott, onChange, {source, only} = {}) {
+  const fields=only?schema.fields.filter(field=>only.has(field.name)):schema.fields;
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
   let checkboxGroup;
   const entries = [], groups = [], previews=[];
-  const refs=schema.fields.some(field=>field.type==='markdown'&&field.internalReferences)?await referenceLabels(knott,source,schema,undefined,v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'Yes':'No'):String(v??'')):{};
+  const refs=fields.some(field=>field.type==='markdown'&&field.internalReferences)?await referenceLabels(knott,source,schema,undefined,v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'Yes':'No'):String(v??'')):{};
   function updateVisibility() {
     for (const {field,wrapper,input} of entries) {
       const visible = fieldVisible(field,data,schema);
@@ -103,9 +104,9 @@ export async function recordFields(schema, data, knott, onChange, {source} = {})
     for (const group of groups) group.hidden = Array.from(group.children).every(child => child.hidden);
     previews.forEach(refresh=>refresh());
   }
-  const relations=await resolveRelations(knott,source,schema);
-  const listRecords = source && schema.fields.some(field=>field.type==='list') ? await knott.get(source) : [];
-  for (const field of schema.fields) {
+  const relations=fields.some(field=>field.type==='relation')?await resolveRelations(knott,source,schema):new Map();
+  const listRecords = source && fields.some(field=>field.type==='list') ? await knott.get(source) : [];
+  for (const field of fields) {
     const wrapper = el('div', null, 'field');
     const id = `field-${++controlSequence}`;
     const label = el('label', field.label || field.name);

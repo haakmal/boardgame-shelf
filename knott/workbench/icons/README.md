@@ -43,3 +43,7 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 ## Processing states (04.17.3)
 
 `loader-circle.svg`, `circle-check.svg` and `circle-x.svg` use Lucide outline geometry, bundled under the existing `LUCIDE-LICENSE.txt`. The loader rotates only while an operation is pending; reduced-motion preferences suppress rotation.
+
+`list-checks.svg` uses Lucide list-checks outline geometry (ISC, see LUCIDE-LICENSE.txt) for selection mode.
+
+`file-x.svg` is a local outline file/cross symbol for discarding unfinished drafts, visually distinct from the trash symbol for Knot deletion.

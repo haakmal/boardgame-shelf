@@ -1,8 +1,12 @@
+import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
+import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
+import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.17.3';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.4';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
-import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.16.1';
+import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
+import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
 import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
@@ -21,18 +25,18 @@ import { referenceEditor, visibilityEditor, relationEditor } from './reference-e
 import { resolveRelations } from '../core/relations.js';
 import { referenceLabels as buildReferenceLabels } from '../core/references.js?v=04.14.1';
 import { validateConditions } from '../core/conditions.js?v=04.14.1';
-import { assertSchema } from '../core/validation.js?v=04.14.1';
+import { assertSchema, assertRecords } from '../core/validation.js?v=04.14.1';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.16';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.14.2';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.3';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.14.3';
+import { recordFields, fieldTypes } from './fields.js?v=04.18.4';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -55,6 +59,7 @@ let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
 let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBaseCache=null;
+let selectionMode=false, selectionScope=null, selectionKeys=new Set(), selectionAnchor=null, selectionItems=new Map();
 const workspaceFocus = { workbench: null, loom: null };
 const projectRoot = new URL('../../', import.meta.url).href;
 const updateChecks=updatePreference(projectRoot);
@@ -79,7 +84,7 @@ function persistEditorial(current){
 function saveEditorial(){
   if(uiBusy||editor?.kind!=='record')return;
   const first=!editor.draftId;persistEditorial(editor);
-  if(first){$('record-menu').hidden=false;$('record-actions').replaceChildren(button('Discard draft',safe(discardEditorial),'quiet','trash'));}
+  if(first){$('record-menu').hidden=false;$('record-actions').replaceChildren(button('Discard draft',safe(discardEditorial),'quiet','file-x'));}
   renderRecords();notify('Unfinished knot saved in this browser. It is not ready to publish.','success');
 }
 function discardEditorial(){
@@ -341,6 +346,7 @@ function panel(title, tabs = false) {
 }
 function dismiss(force = false) {
   if (!force && !canLeave()) return;
+  resetSelection();
   editor = null; selected = null; $('inspector').hidden = true; $('structure-state').hidden=true;
   bench = 'knots'; markNav(); renderRecords();
 }
@@ -356,6 +362,9 @@ function markNav() {
   $('new-label').textContent=$('new').title;
   $('workspace-hint').textContent=bench==='strings'?'Fields define the selected string. Choose a field to edit it. Order arranges fields for every knot. Save stages the whole structure.':'A string is a collection, such as Games or Recipes. Open a knot to edit it. Columns controls the table layout; Page fields is in String actions.';
   $('view-menu').hidden = bench === 'strings';
+  $('select-mode').hidden=!schema;
+  $('select-mode').title=bench==='strings'?'Select fields':'Select knots';$('select-mode').setAttribute('aria-label',$('select-mode').title);$('selection-bar').setAttribute('aria-label',bench==='strings'?'Field selection':'Knot selection');
+  $('select-mode').setAttribute('aria-pressed',String(selectionMode));
   $('structure-state').hidden = !(editor?.kind==='schema' && editor.dirty && $('inspector').hidden);
   $('bench-knots').disabled = !schema; $('bench-fields').disabled = !schema; $('columns').disabled = !schema; $('field-order').disabled = !schema; $('page-fields').disabled = !schema; $('new').disabled = !schema;
   $('export-string').disabled = !stringName;
@@ -421,6 +430,7 @@ async function referenceMap(name, structure, records) {
 }
 function fieldValue(record, name) { if(relationLabels.has(name))return (relationLabels.get(name).get(record.id)||[]).map(item=>item.label).join(' · ')||'—';const field=schema?.fields.find(field=>field.name===name);if(field?.type==='structured-list')return structuredText(field,record[name],referenceLabels)||'—';return referenceLabels[name]?.[record[name]] ?? display(orderedList(field,record[name])); }
 function emptyWorkspace() {
+  resetSelection();
   request++;editor=null;selected=null;stringName=null;schema=null;knots=[];referenceLabels={};relationLabels=new Map();bench='knots';
   $('inspector').hidden=true;$('structure-state').hidden=true;$('new').hidden=true;$('toolbar').hidden=true;
   markNav();renderRecords();updateStatus();
@@ -432,7 +442,7 @@ async function selectString(name, {initial = false} = {}) {
   if (ticket !== request) return;
   const [labels,relations]=await Promise.all([referenceMap(name,structure,records),resolveRelations(knott,name,structure,{records})]);
   if(ticket!==request)return;
-  editor = null; selected = null; $('inspector').hidden = true;
+  resetSelection();editor = null; selected = null; $('inspector').hidden = true;
   stringName = name; editorialFilter='all'; schema = structure; knots = records; referenceLabels=labels;relationLabels=relations;
   $('new').hidden = false; $('toolbar').hidden = false; $('search').value = '';searchState(false);
   markNav(); renderRecords(); updateStatus();
@@ -451,7 +461,262 @@ function replaceRecords(...nodes) {
   root.replaceChildren(...nodes);
   stopObservingTable = observeTableValues(root);
 }
+function resetSelection(){
+  selectionMode=false;selectionScope=null;selectionKeys=new Set();selectionAnchor=null;selectionItems=new Map();
+  $('selection-bar').hidden=true;$('select-mode').setAttribute('aria-pressed','false');
+}
+function selectionContext(){return JSON.stringify([bench,stringName,editorialScope()]);}
+function isSelectionEditor(){return ['selection','field-selection','sequence'].includes(editor?.kind);}
+function schemaListEditor(){return {kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};}
+function leaveSelection(){if(!canLeave())return;if(bench==='strings'){resetSelection();editor=schemaListEditor();$('inspector').hidden=true;markNav();renderRecords();}else dismiss(true);}
+function visibleSelectionKeys(){return [...$('records').querySelectorAll('.selection-control')].map(node=>node.dataset.selectionKey);}
+function decorateSelection(node,key,label){
+  node.classList.toggle('selection-control',true);node.dataset.selectionKey=key;
+  node.setAttribute('role','checkbox');node.setAttribute('aria-checked',String(selectionKeys.has(key)));node.setAttribute('aria-label',`Select ${label}`);
+  const mark=el('span',selectionKeys.has(key)?'✓':'','selection-mark');mark.setAttribute('aria-hidden','true');node.prepend(mark);
+}
+function selectionChanged(focusKey=null){
+  const before=$('records').querySelector('.table-wrap'),left=before?.scrollLeft||0,top=before?.scrollTop||0,outer=$('records').scrollTop||0;
+  if(!selectionKeys.size&&isSelectionEditor()){editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;}
+  if(selectionKeys.size&&(isSelectionEditor()||window.innerWidth>820))openSelection();else renderRecords();
+  const after=$('records').querySelector('.table-wrap');if(after){after.scrollLeft=left;after.scrollTop=top;}$('records').scrollTop=outer;
+  if(focusKey)[...$('records').querySelectorAll('.selection-control')].find(node=>node.dataset.selectionKey===focusKey)?.focus({preventScroll:true});
+}
+function toggleSelection(key,event={}){
+  if(!selectionMode||uiBusy||!canLeave())return;
+  selectionKeys=changeSelection(selectionKeys,visibleSelectionKeys(),key,selectionAnchor,event.shiftKey===true);
+  selectionAnchor=key;selectionChanged(key);
+}
+function toggleSelectionMode(){
+  if(uiBusy||!schema)return;
+  if(selectionMode){leaveSelection();return;}
+  if(!canLeave())return;
+  editor=null;selected=null;$('inspector').hidden=true;selectionMode=true;selectionScope=selectionContext();markNav();renderRecords();
+}
+function renderSelectionBar(){
+  const host=$('selection-bar');host.hidden=!selectionMode;if(!selectionMode)return;
+  const visible=visibleSelectionKeys(), hidden=[...selectionKeys].filter(key=>!visible.includes(key)).length;
+  const all=visible.length>0&&visible.every(key=>selectionKeys.has(key));
+  const selectAll=button(all?'Deselect visible':'Select visible',()=>{if(!canLeave())return;for(const key of visible)all?selectionKeys.delete(key):selectionKeys.add(key);selectionAnchor=null;selectionChanged();},'quiet');selectAll.disabled=!visible.length;
+  const clear=button('Clear',()=>{if(!canLeave())return;selectionKeys.clear();selectionAnchor=null;selectionChanged();},'quiet');clear.disabled=!selectionKeys.size;
+  const review=button('Review selection',()=>{if(!isSelectionEditor()||$('inspector').hidden)openSelection();$('inspector-title').focus();},'quiet');review.disabled=!selectionKeys.size;
+  const count=el('span',`${selectionKeys.size} selected${hidden?` · ${hidden} hidden`:''}`,'small');count.setAttribute('aria-live','polite');
+  host.replaceChildren(count,selectAll,clear,review);
+}
+function openSelection(){
+  if(!selectionMode||!selectionKeys.size||uiBusy)return;
+  if(bench==='strings')return openFieldSelection();
+  const items=[...selectionKeys].map(key=>selectionItems.get(key)).filter(Boolean);
+  const current={kind:'selection',dirty:false,scope:selectionContext(),string:stringName,items:structuredClone(items),schema:structuredClone(schema),changes:Object.create(null),loading:new Set()};
+  editor=current;selected=null;panel(`${items.length} selected`);
+  const records=items.filter(item=>item.kind==='record'),drafts=items.filter(item=>item.kind==='draft');
+  $('detail').append(el('p',`${records.length} knots · ${drafts.length} unfinished drafts`,'muted'),el('p','Enable only the fields you want to change. Other values stay untouched. Changes are saved locally until publication.','hint'));
+  const list=el('div',null,'selection-review');for(const item of items){const line=el('div',null,'selection-review-row');line.append(el('span',titleOf(item.kind==='record'?item.record:item.draft.data)),el('span',item.kind==='record'?(recordIsReady(item.record)?'Ready':'Published'):'Draft','small muted'));list.append(line);}$('detail').append(list);
+  const menu=el('details',null,'menu bulk-actions-menu'), trigger=el('summary','Actions','button');trigger.prepend(icon('ellipsis'));trigger.setAttribute('aria-label','Bulk actions');
+  const actions=el('div',null,'menu-popover');menu.append(trigger,actions);$('inspector-actions').append(menu);
+  const del=button(`Delete ${records.length} selected knot${records.length===1?'':'s'}`,safe(()=>deleteSelected(current)),'destructive selection-delete','trash');del.disabled=!records.length;
+  const discard=button(`Discard ${drafts.length} selected draft${drafts.length===1?'':'s'}`,safe(()=>discardSelected(current)),'destructive selection-delete','file-x');discard.disabled=!drafts.length;
+  mountBulkEditor(current,actions);
+  actions.append(button('Edit sequentially',safe(()=>openSequence(current)),'bulk-action','list-checks'));
+  if(actions.children.length)actions.append(el('hr',null,'project-menu-divider'));
+  actions.append(discard,del);
+  for(const action of actions.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
+}
+// A sequential session is an in-memory queue; saved revisions retain the existing
+// editorial storage and publication lifecycle. No queue action writes directly to Git.
+function checkSequence(current){
+  if(editor!==current||!selectionMode||selectionContext()!==current.scope||!sameData(schema,current.schema))throw new Error('The String, schema or repository changed. Return to the selection and start again.');
+}
+function openSequence(selection){
+  checkSelectionReview(selection);if(!canLeave())return;
+  const fields=editableFields(selection.schema);if(!fields.length)throw new Error('There are no editable fields in this String.');
+  const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+  const items=queueItems(selection.items,visibleSelectionKeys(),drafts.filter(d=>d.string===selection.string));
+  const current={kind:'sequence',scope:selection.scope,string:selection.string,schema:selection.schema,items,fields:new Set(),index:0,results:new Map(),dirty:false,phase:'setup',generation:0};
+  editor=current;panel('Sequential editing');
+  const root=el('div',null,'sequence-setup');$('detail').append(el('p',`${items.length} selected entries · Choose the fields to edit on each knot. Values are saved individually, not applied to every knot.`,'hint'),root);
+  const start=button('Start editing',safe(async()=>{checkSequence(current);if(!current.fields.size)return;current.phase='edit';await renderSequence(current);}), 'primary','check');start.disabled=true;
+  for(const field of fields){const control=el('input');control.type='checkbox';control.name=`sequence-field-${field.name}`;control.setAttribute('aria-label',`Include ${field.label||field.name}`);const label=el('label',field.label||field.name,'sequence-choice');label.prepend(control);label.append(el('span',field.type,'small muted'));root.append(label);control.addEventListener('change',()=>{control.checked?current.fields.add(field.name):current.fields.delete(field.name);start.disabled=!current.fields.size;});}
+  $('inspector-actions').append(button('Back',safe(()=>returnToSelection(current)),'quiet'),start);
+}
+function returnToSelection(current){checkSequence(current);if(!canLeave())return;current.dirty=false;openSelection();}
+async function sequenceNavigate(current,index,skip=false){
+  checkSequence(current);if(!canLeave())return;
+  if(skip&&current.index<current.items.length&&!current.results.has(current.index))current.results.set(current.index,'skipped');
+  current.index=index;current.dirty=false;await renderSequence(current);
+}
+async function renderSequence(current){
+  checkSequence(current);const ticket=++current.generation;current.dirty=false;current.changes=Object.create(null);current.data=null;current.form=null;
+  const total=current.items.length,done=queueProgress(current.results,total);
+  panel('Sequential editing');const detail=$('detail'),actions=$('inspector-actions');
+  const header=el('div',null,'sequence-header'),row=el('div',null,'sequence-position');
+  row.append(el('span',current.index<total?`${current.index+1} of ${total}`:'Queue complete'),el('span',`${done.handled} of ${total} handled`,'small muted'));header.append(row);
+  const progress=el('progress');progress.setAttribute('max',String(total));progress.setAttribute('value',String(done.handled));progress.setAttribute('aria-label','Entries handled');header.append(progress);detail.append(header);
+  if(current.index>=total){
+    detail.append(el('p',`${done.drafts} drafts saved · ${done.ready} marked ready · ${done.skipped} skipped`,'hint'),el('p','Changes remain local until you publish. You can return to any entry or go back to the selection.','muted'));
+    actions.append(button('Previous',safe(()=>sequenceNavigate(current,total-1)),'quiet'),button('Done',safe(()=>returnToSelection(current)),'primary','check'));return;
+  }
+  const item=current.items[current.index], label=titleOf(item.kind==='record'?item.record:item.draft.data);
+  detail.append(el('h3',label==='—'?'Untitled knot':label,'sequence-title'),el('p',`${item.kind==='draft'?'Unfinished draft':recordIsReady(item.record)?'Ready':'Published'}${current.results.has(current.index)?` · ${current.results.get(current.index)==='draft'?'Draft saved':current.results.get(current.index)==='ready'?'Marked ready':'Skipped'}`:''}`,'small muted'));
+  const nav=el('div',null,'sequence-nav'),previous=button('Previous',safe(()=>sequenceNavigate(current,current.index-1)),'quiet'),skip=button('Skip',safe(()=>sequenceNavigate(current,current.index+1,true)),'quiet');
+  previous.disabled=current.index===0;nav.append(previous,skip);detail.append(nav);
+  const menu=el('details',null,'menu bulk-actions-menu'),trigger=el('summary','Actions','button'),options=el('div',null,'menu-popover');trigger.prepend(icon('ellipsis'));trigger.setAttribute('aria-label','Sequential actions');menu.append(trigger,options);actions.append(menu);
+  const save=button('Save draft & next',safe(()=>saveSequence(current,false)),'bulk-action','floppy-disk'),ready=button('Mark ready & next',safe(()=>saveSequence(current,true)),'bulk-action','check');save.disabled=ready.disabled=true;
+  options.append(save,ready,el('hr',null,'project-menu-divider'),button('Return to selection',safe(()=>returnToSelection(current)),'bulk-action'));
+  for(const action of options.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
+  const host=el('div',null,'sequence-form');host.append(el('p','Loading fields…','muted'));detail.append(host);
+  try{
+    current.baseline=structuredClone(item.kind==='record'?item.record:draftData(item.draft));current.data=structuredClone(current.baseline);
+    const sync=()=>{if(editor!==current||ticket!==current.generation)return;current.changes=focusedChanges(current.baseline,current.data,current.fields);current.dirty=Object.keys(current.changes).length>0;$('edit-state').textContent=current.dirty?'Unsaved':'';save.disabled=ready.disabled=!current.dirty;};
+    const form=await recordFields(current.schema,current.data,knott,sync,{source:current.string,only:current.fields});
+    if(editor!==current||ticket!==current.generation)return;
+    current.form=form;host.replaceChildren(form);sync();
+    host.append(el('p','Only the chosen fields are shown. Conditional fields still follow the full schema; Mark ready validates the entire knot.','small muted'));
+  }catch(error){if(editor===current&&ticket===current.generation)host.replaceChildren(el('p',error.message,'hint'),el('p','Skip this entry or return to the selection to repair it individually.','muted'));}
+}
+async function saveSequence(current,ready){
+  checkSequence(current);if(uiBusy||!current.dirty||!current.form)return;
+  const index=current.index,item=current.items[index],scope=item.kind==='draft'?item.draft.scope:editorialScope();
+  if(!visibleEditorialScope(scope))throw new Error('The repository or branch changed. Reopen the selection.');
+  if(ready&&scope!==editorialScope()&&!confirm('Mark this unassigned draft ready for the connected repository?'))return;
+  let warning='';
+  $('edit-state').textContent=ready?'Marking ready…':'Saving draft…';
+  try{await operation(async()=>{
+    checkSequence(current);const definition=manifest.strings[current.string],path=definition.data;
+    const [expected,liveSchema]=await Promise.all([knott.readFile(path,{fresh:true}),knott.readFile(definition.schema,{fresh:true}).then(parse)]);
+    checkSequence(current);if(!sameData(liveSchema,current.schema))throw new Error('The field structure changed. Reopen the selection.');
+    const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+    const plan=planBulk([item],parse(expected),drafts,liveSchema,current.changes,{string:current.string,scope,ready,pages:definition.publish?.enabled===true});
+    const store=editorialStore(scope);let replacement;
+    if(ready){
+      const targets=new Map([[current.string,Promise.resolve(plan.records)]]),getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
+      await assertRecords(plan.affected,liveSchema,getTarget);
+      await knott.stageFile(path,stringify(plan.records),{expected});
+      try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Marked ready, but draft cleanup failed. Do not mark the same draft ready again: ${error.message}`;}
+      const record=plan.affected[0];replacement={key:recordKey(record.id),kind:'record',record};
+    }else{
+      const draft={...store.saveMany(plan.entries)[0],scope};replacement={key:draftKey(draft),kind:'draft',draft};
+    }
+    // Record the successful write before refreshing. Never repeat it if refresh fails.
+    current.items[index]=replacement;current.results.set(index,ready?'ready':'draft');current.dirty=false;current.changes=Object.create(null);current.form=null;
+    selectionKeys.delete(item.key);selectionKeys.add(replacement.key);selectionAnchor=null;current.index=index+1;
+    try{await reloadCollection();}catch(error){warning=[warning,`Saved, but refreshing failed: ${error.message}`].filter(Boolean).join(' ');}
+  });}catch(error){if(editor===current)$('edit-state').textContent=current.dirty?'Unsaved':'Saved';throw error;}
+  if(editor===current){await renderSequence(current);notify(warning||(ready?draftNotice('Knot marked ready'):'Draft saved in this browser.'),warning?'error':'success');}
+}
+function mountBulkEditor(current,actions){
+  let values;try{values=current.items.map(item=>item.kind==='record'?item.record:draftData(item.draft));}catch(error){$('detail').append(el('p',error.message,'hint'));return;}
+  const fields=editableFields(current.schema), root=el('div',null,'bulk-fields');$('detail').append(root);
+  const save=button('Save drafts',safe(()=>applyBulkSelection(current,false)),'bulk-action','floppy-disk');
+  const ready=button('Mark ready',safe(()=>applyBulkSelection(current,true)),'bulk-action','check');
+  actions.append(save,ready);
+  const sync=()=>{const active=Object.keys(current.changes);current.dirty=active.length>0;$('edit-state').textContent=current.dirty?'Unsaved':'';const blocked=!active.length||current.loading.size>0||active.some(name=>!bulkOperandReady(fields.find(f=>f.name===name),current.changes[name]));save.disabled=ready.disabled=blocked;};
+  sync();
+  for(const field of fields){
+    const initial=sharedValue(values,field.name), wrapper=el('section',null,'bulk-field'), head=el('div',null,'bulk-field-head'), label=el('label',field.label||field.name), enabled=el('input');enabled.type='checkbox';enabled.name=`bulk-enable-${field.name}`;enabled.setAttribute('aria-label',`Edit ${field.label||field.name}`);label.prepend(enabled);head.append(label,el('span',field.type,'small muted'));wrapper.append(head);
+    const summary=el('p',initial.mixed?'Mixed values':(initial.value===undefined?'Not set':field.type==='structured-list'?`${initial.value?.length||0} items`:display(initial.value)),'bulk-field-value');wrapper.append(summary);
+    const wide=['textarea','markdown','list','structured-list'].includes(field.type),controls=el('div',null,`bulk-field-editor${wide?' bulk-field-editor-wide':''}`);controls.hidden=true;wrapper.append(controls);root.append(wrapper);
+    let generation=0, modeValues=new Map();
+    enabled.addEventListener('change',safe(async()=>{
+      ++generation;modeValues=new Map();
+      if(!enabled.checked){delete current.changes[field.name];current.loading.delete(field.name);controls.hidden=true;controls.replaceChildren();summary.hidden=false;sync();return;}
+      summary.hidden=true;controls.hidden=false;
+      const host=el('div',null,'bulk-operand');
+      const action=formField('Operation','set',safe(async value=>renderOperand(value)),{options:bulkOperations(field)});
+      action.input.setAttribute('aria-label',`Operation for ${field.label||field.name}`);action.input.name=`bulk-operation-${field.name}`;
+      controls.replaceChildren(action.wrapper,host);
+      async function renderOperand(mode){
+        const ticket=++generation;
+        if(!modeValues.has(mode))modeValues.set(mode,mode==='set'&&!initial.mixed?structuredClone(initial.value):undefined);
+        const draft={[field.name]:modeValues.get(mode)};
+        const change=()=>{if(editor!==current||ticket!==generation)return;modeValues.set(mode,structuredClone(draft[field.name]));current.changes[field.name]={mode,value:modeValues.get(mode)};sync();};
+        current.changes[field.name]={mode,value:modeValues.get(mode)};
+        if(mode==='clear'){current.loading.delete(field.name);host.hidden=true;host.replaceChildren();controls.classList.toggle('bulk-clear',true);sync();return;}
+        host.hidden=false;controls.classList.toggle('bulk-clear',false);current.loading.add(field.name);sync();host.replaceChildren(el('p','Loading field…','muted'));
+        try{
+          const f={...field,label:mode==='increase'||mode==='decrease'?'Amount':'Value'};delete f.visibleWhen;
+          if(mode!=='set'){delete f.min;delete f.max;f.required=false;}
+          const form=await recordFields({...current.schema,fields:[f]},draft,knott,change,{source:current.string});
+          if(editor!==current||ticket!==generation)return;
+          if(field.type==='boolean'){
+            const control=formField('Value',draft[field.name]===undefined?'':String(draft[field.name]),value=>{draft[field.name]=value===''?undefined:value==='true';change();},{options:[{value:'',label:'Choose…'},{value:'true',label:'True'},{value:'false',label:'False'}]});
+            form.replaceChildren(control.wrapper);
+          }
+          host.replaceChildren(form);
+          const help=mode==='increase'||mode==='decrease'?'Enter a positive amount. Every selected knot must already have a number.':field.type==='list'&&mode==='append'?'Existing items are kept; exact duplicates are skipped.':field.type==='list'&&mode==='remove'?'Remove exact matching items only.':field.type==='structured-list'&&mode==='append'?'Existing items are kept. Item IDs must not collide.':mode==='append'||mode==='prepend'?'Text is joined exactly as entered, including spaces and line breaks.':'';
+          if(help)host.append(el('p',help,'small muted bulk-operation-hint'));
+        }catch(error){if(editor===current&&ticket===generation){enabled.checked=false;delete current.changes[field.name];controls.hidden=true;summary.hidden=false;throw error;}}
+        finally{if(editor===current&&ticket===generation){current.loading.delete(field.name);sync();}}
+      }
+      await renderOperand('set');
+    }));
+  }
+}
+async function applyBulkSelection(current,ready){
+  checkSelectionReview(current);if(current.loading.size)return;
+  if(!Object.keys(current.changes).length)throw new Error('Enable at least one field.');
+  if(Object.entries(current.changes).some(([name,change])=>!bulkOperandReady(current.schema.fields.find(f=>f.name===name),change)))throw new Error('Complete all enabled operations before continuing.');
+  const draftScopes=new Set(current.items.filter(i=>i.kind==='draft').map(i=>i.draft.scope));
+  if(draftScopes.size>1)throw new Error('Select drafts from one storage scope at a time.');
+  const scope=[...draftScopes][0]||editorialScope();
+  if(!visibleEditorialScope(scope))throw new Error('The repository changed. Review the selection again.');
+  if(scope!==editorialScope()&&current.items.some(i=>i.kind==='record'))throw new Error('Edit unassigned drafts separately from connected knots.');
+  const fields=Object.keys(current.changes).map(name=>{const change=current.changes[name];return `${current.schema.fields.find(f=>f.name===name)?.label||name}: ${bulkOperations(current.schema.fields.find(f=>f.name===name)).find(o=>o.value===change.mode)?.label||change.mode}${change.mode==='clear'?'':` ${JSON.stringify(change.value)}`}`;});
+  const names=current.items.map(i=>titleOf(i.kind==='record'?i.record:i.draft.data));
+  if(!confirm(`${ready?'Mark ready':'Save drafts for'} ${current.items.length} selected entries?\n\nFields: ${fields.join(', ')}\nEntries: ${names.join(', ')}${ready&&scope!==editorialScope()?'\nUnassigned drafts will be staged for the connected repository.':''}\n\nOther values remain unchanged. Publish is separate.`))return;
+  let warning='';
+  await operation(async()=>{
+    checkSelectionReview(current);const definition=manifest.strings[current.string], path=definition.data;
+    const [expected,liveSchema]=await Promise.all([knott.readFile(path,{fresh:true}),knott.readFile(definition.schema,{fresh:true}).then(parse)]);
+    if(!sameData(liveSchema,current.schema))throw new Error('The field structure changed. Review the selection again.');
+    const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+    const plan=planBulk(current.items,parse(expected),drafts,liveSchema,current.changes,{string:current.string,scope,ready,pages:definition.publish?.enabled===true});
+    const store=editorialStore(scope);
+    if(ready){
+      // Name the failing entry; the core still validates the complete collection and routes on staging.
+      const targets=new Map([[current.string,Promise.resolve(plan.records)]]);
+      const getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
+      for(const row of plan.affected){try{await assertRecords([row],liveSchema,getTarget);}catch(error){throw new Error(`${titleOf(row)} (${row.id}): ${error.message}`);}}
+      await knott.stageFile(path,stringify(plan.records),{expected});
+      try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Changes marked ready, but draft cleanup failed. Do not mark the same drafts ready again: ${error.message}`;}
+    }else{store.saveMany(plan.entries);}
+    current.dirty=false;selectionKeys.clear();selectionAnchor=null;editor=null;$('inspector').hidden=true;await reloadCollection();
+  });
+  notify(warning||(ready?draftNotice('Selected knots marked ready'):'Selected drafts saved in this browser.'),warning?'error':'success');
+}
+function checkSelectionReview(current){
+  if(editor!==current||!selectionMode||selectionContext()!==current.scope||current.items.length!==selectionKeys.size||current.items.some(item=>!selectionKeys.has(item.key)))throw new Error('Selection changed. Review it again.');
+}
+async function deleteSelected(current){
+  checkSelectionReview(current);const records=current.items.filter(item=>item.kind==='record');if(!records.length)return;
+  if(!canLeave())return;
+  if(!confirm(`Stage deletion of ${records.length} selected knot(s)? Unfinished drafts are not discarded. Publish remains separate.`))return;
+  await operation(async()=>{
+    checkSelectionReview(current);
+    // A single managed file operation validates all remaining records and incoming references.
+    const path=manifest.strings[current.string].data, expected=await knott.readFile(path,{fresh:true});
+    const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+    const next=planKnotDeletion(parse(expected),records.map(item=>item.record),drafts.filter(d=>d.string===current.string));
+    await knott.stageFile(path,stringify(next),{expected});
+    for(const item of records)selectionKeys.delete(item.key);
+    editor=null;$('inspector').hidden=true;await reloadCollection();
+  });
+  notify(draftNotice(`${records.length} knot removal(s) staged`),'success');
+}
+async function discardSelected(current){
+  checkSelectionReview(current);const drafts=current.items.filter(item=>item.kind==='draft');if(!drafts.length)return;
+  const scopes=new Set(drafts.map(item=>item.draft.scope));
+  if(scopes.size!==1)throw new Error('Select drafts from one repository scope at a time. Unassigned and connected drafts use separate browser storage.');
+  const scope=drafts[0].draft.scope;if(!visibleEditorialScope(scope))throw new Error('The repository changed. Review again.');
+  if(!canLeave())return;
+  if(!confirm(`Discard ${drafts.length} unfinished draft(s)? Ready and published versions will remain unchanged.`))return;
+  await operation(async()=>{
+    checkSelectionReview(current);editorialStore(scope).removeMany(drafts.map(item=>item.draft));
+    for(const item of drafts)selectionKeys.delete(item.key);editor=null;$('inspector').hidden=true;renderRecords();
+  });notify(`${drafts.length} unfinished draft(s) discarded.`,'success');
+}
 function renderRecords() {
+  if(selectionMode&&selectionContext()!==selectionScope){resetSelection();if(isSelectionEditor()){editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;}}
   updateViewControl();
   $('knot-status-filter').hidden=true;
   if (!schema) {
@@ -461,6 +726,7 @@ function renderRecords() {
     replaceRecords(...nodes);
     return;
   }
+  if(bench==='strings'&&selectionMode){renderSelectedFields();return;}
   if (bench === 'strings' && editor?.kind === 'schema') { renderFieldList(editor); return; }
   // Only the active collection is retained. New data, schemas or resolved labels
   // replace the snapshot, so search and display never reuse an old revision.
@@ -480,12 +746,16 @@ function renderRecords() {
   const local=editorialDrafts().filter(d=>d.string===stringName);
   const baseline=readyBase();const readyIds=new Set(baseline?knots.filter(record=>recordIsReady(record,baseline)).map(record=>record.id):[]);
   renderEditorialFilter(local.length,readyIds.size,knots.length-readyIds.size);
-  const draftKey=local.map(d=>[d.scope,d.id,d.revision]);
-  const key=JSON.stringify([stringName,query,view,label,sort,editorialFilter,[...readyIds],draftKey,editorialWarning,columns.map(name=>[name,layout.fields.find(f=>f.name===name)?.label||name,layout.fields.find(f=>f.name===name)?.type])]);
+  const draftVersions=local.map(d=>[d.scope,d.id,d.revision]);
+  if(selectionMode){
+    selectionItems=new Map([...knots.map(record=>({key:recordKey(record.id),kind:'record',record})),...local.map(draft=>({key:draftKey(draft),kind:'draft',draft}))].map(item=>[item.key,item]));
+    for(const key of selectionKeys)if(!selectionItems.has(key))selectionKeys.delete(key);
+  }
+  const key=JSON.stringify([stringName,query,view,label,sort,editorialFilter,[...readyIds],draftVersions,editorialWarning,selectionMode,[...selectionKeys],columns.map(name=>[name,layout.fields.find(f=>f.name===name)?.label||name,layout.fields.find(f=>f.name===name)?.type])]);
   if (renderedKnots?.snapshot===recordSnapshot && renderedKnots.key===key) {
-    if (renderedKnots.root) updateRecordSelection(renderedKnots.root,selected);
-    for(const row of $('records').querySelectorAll('.unfinished-row'))row.setAttribute('aria-current',String(row.dataset.draftId===editor?.draftId));
-    return;
+    if (renderedKnots.root&&!selectionMode) updateRecordSelection(renderedKnots.root,selected);
+    if(!selectionMode)for(const row of $('records').querySelectorAll('.unfinished-row'))row.setAttribute('aria-current',String(row.dataset.draftId===editor?.draftId));
+    renderSelectionBar();return;
   }
   const records=editorialFilter==='drafts'?[]:recordSnapshot.index.filter(query).filter(record=>editorialFilter==='all'||(editorialFilter==='ready'?readyIds.has(record.id):!readyIds.has(record.id)));
   const unfinished=el('section',null,'unfinished-knots');
@@ -495,18 +765,18 @@ function renderRecords() {
     const heading=el('div',null,'unfinished-heading');heading.append(el('h3','Drafts'),el('span',String(visibleDrafts.length),'small muted'));unfinished.append(heading);
     for(const draft of visibleDrafts){
       const label=titleOf(draft.data)==='—'?'Untitled knot':titleOf(draft.data);
-      const row=button(label,safe(()=>openEditorial(draft)),'unfinished-row');row.append(el('span',draft.scope===localEditorialScope&&draft.scope!==editorialScope()?'Unassigned':draft.originalId?'Draft revision':'Draft','small muted'));
-      row.dataset.draftId=draft.id;row.setAttribute('aria-current',String(editor?.draftId===draft.id));unfinished.append(row);
+      const row=button(label,selectionMode?event=>toggleSelection(draftKey(draft),event):safe(()=>openEditorial(draft)),'unfinished-row');row.append(el('span',draft.scope===localEditorialScope&&draft.scope!==editorialScope()?'Unassigned':draft.originalId?'Draft revision':'Draft','small muted'));
+      row.dataset.draftId=draft.id;if(selectionMode)decorateSelection(row,draftKey(draft),label);else row.setAttribute('aria-current',String(editor?.draftId===draft.id));unfinished.append(row);
     }
   }
   const draftsNodes=unfinished.children.length?[unfinished]:[];
   if (!records.length) {
     const empty=el('div',null,'empty');empty.append(el('h3',query?'No matches':editorialFilter==='drafts'?'No unfinished drafts':editorialFilter==='ready'?'No ready knots':editorialFilter==='published'?'No published knots':'No knots'));
-    replaceRecords(...draftsNodes,...(visibleDrafts.length?[]:[empty]));renderedKnots={snapshot:recordSnapshot,key,root:null};return;
+    replaceRecords(...draftsNodes,...(visibleDrafts.length?[]:[empty]));renderedKnots={snapshot:recordSnapshot,key,root:null};renderSelectionBar();return;
   }
   const root=recordView({schema:layout,records,selected,view,fullDetails,label,
-    fieldValue:recordSnapshot.index.value,referenceSummary:recordSnapshot.summary,onOpen:safe(openRecord),sort,onSort:changeSort});
-  replaceRecords(...draftsNodes,root);renderedKnots={snapshot:recordSnapshot,key,root};
+    fieldValue:recordSnapshot.index.value,referenceSummary:recordSnapshot.summary,onOpen:safe(openRecord),sort,onSort:changeSort,multi:selectionMode?{has:record=>selectionKeys.has(recordKey(record.id)),toggle:(record,event)=>toggleSelection(recordKey(record.id),event),decorate:(node,record,label)=>decorateSelection(node,recordKey(record.id),label)}:null});
+  replaceRecords(...draftsNodes,root);renderedKnots={snapshot:recordSnapshot,key,root};renderSelectionBar();
 }
 
 function defaults() {
@@ -539,7 +809,7 @@ function renderEditorialFilter(drafts,ready,published){
     const control=button(`${label} (${count})`,()=>{editorialFilter=value;renderRecords();},'quiet');control.setAttribute('aria-pressed',String(editorialFilter===value));return control;
   }));
 }
-function newRecord() { return openRecord(defaults(), true); }
+function newRecord() { if(!canLeave())return;if(selectionMode)resetSelection();return openRecord(defaults(), true,true); }
 async function openRecord(record, isNew = false, skipGuard = false) {
   if (!skipGuard && !canLeave()) return;
   if(!isNew){const saved=editorialDrafts().find(d=>d.string===stringName&&d.originalId===record.id);if(saved)return openEditorial(saved,true);}
@@ -634,7 +904,7 @@ async function renderEditor() {
     }),'quiet','copy'));
   }
   if(isRecord){
-    if(current.draftId){$('record-menu').hidden=false;$('record-actions').append(button('Discard draft',safe(discardEditorial),'quiet','trash'));}
+    if(current.draftId){$('record-menu').hidden=false;$('record-actions').append(button('Discard draft',safe(discardEditorial),'quiet','file-x'));}
     if(current.originalId&&recordIsReady(current.base||current.data))$('detail').append(el('p','An earlier approved revision is pending publication. Saving unfinished edits does not withdraw it. Mark ready again to replace it.','field-hint'));
     const draft=button('Save draft',safe(saveEditorial),'quiet','floppy-disk');draft.title='Keep incomplete work in this browser';actions.append(draft);
     const ready=button('Mark ready',safe(saveEditor),'primary','check');ready.title='Validate and stage this knot for publication';actions.append(ready);
@@ -684,6 +954,66 @@ async function reloadCollection() {
   }
   updateStatus();
 }
+function renderSelectedFields(){
+  selectionItems=new Map(schema.fields.map(field=>[fieldKey(field.name),{key:fieldKey(field.name),field}]));
+  for(const key of selectionKeys)if(!selectionItems.has(key))selectionKeys.delete(key);
+  if(!selectionKeys.size&&editor?.kind==='field-selection'){editor=schemaListEditor();$('inspector').hidden=true;}
+  replaceRecords(fieldsTable({fields:schema.fields,query:$('search').value.trim().toLowerCase(),label:manifest.strings[stringName]?.label||stringName,sort:sortPreference(),onSort:changeSort,multi:{has:field=>selectionKeys.has(fieldKey(field.name)),toggle:(field,event)=>toggleSelection(fieldKey(field.name),event),decorate:(node,field,label)=>decorateSelection(node,fieldKey(field.name),label)}}));
+  renderSelectionBar();
+}
+function openFieldSelection(){
+  const items=[...selectionKeys].map(key=>selectionItems.get(key)).filter(Boolean);
+  const current={kind:'field-selection',scope:selectionContext(),string:stringName,items:structuredClone(items),schema:structuredClone(schema),changes:Object.create(null),dirty:false};
+  editor=current;selected=null;panel(`${items.length} fields selected`);
+  $('detail').append(el('p','Edit shared schema properties. Field keys and types stay unchanged. Stored Knot values are never removed by field deletion.','hint'));
+  const list=el('div',null,'selection-review');for(const {field} of items){const line=el('div',null,'selection-review-row');line.append(el('span',field.label||field.name),el('span',field.type,'small muted'));list.append(line);}$('detail').append(list);
+  const menu=el('details',null,'menu bulk-actions-menu'),trigger=el('summary','Actions','button'),actions=el('div',null,'menu-popover');trigger.prepend(icon('ellipsis'));trigger.setAttribute('aria-label','Bulk field actions');menu.append(trigger,actions);$('inspector-actions').append(menu);
+  const save=button('Save field changes',safe(()=>applyFieldSelection(current,'edit')),'bulk-action','floppy-disk');save.disabled=true;
+  const first=button('Move selected to start',safe(()=>applyFieldSelection(current,'first')),'bulk-action','arrow-up'),last=button('Move selected to end',safe(()=>applyFieldSelection(current,'last')),'bulk-action','arrow-down');
+  const remove=button(`Delete ${items.length} selected field${items.length===1?'':'s'}`,safe(()=>applyFieldSelection(current,'delete')),'destructive selection-delete','trash');
+  actions.append(save,first,last,el('hr',null,'project-menu-divider'),remove);
+  for(const action of actions.querySelectorAll('button'))action.addEventListener('click',()=>{menu.open=false;if(editor===current)trigger.focus({preventScroll:true});});
+  const root=el('div',null,'bulk-fields');$('detail').append(root);
+  const fields=items.map(i=>i.field),enabled=new Set();current.enabled=enabled;const sync=()=>{current.dirty=enabled.size>0;save.disabled=!enabled.size||[...enabled].some(key=>!Object.hasOwn(current.changes,key));$('edit-state').textContent=current.dirty?'Unsaved':'';};
+  for(const prop of fieldProperties(fields)){
+    const section=el('section',null,'bulk-field'),head=el('div',null,'bulk-field-head'),label=el('label',prop.label),enable=el('input');enable.type='checkbox';enable.name=`field-bulk-enable-${prop.key}`;enable.setAttribute('aria-label',`Edit ${prop.label}`);label.prepend(enable);head.append(label);section.append(head);root.append(section);
+    const values=fields.map(f=>f[prop.key]??(prop.type==='boolean'?false:prop.type==='order'?'manual':'')),mixed=values.some(v=>!sameData(v,values[0]));
+    const summary=el('p',mixed?'Mixed values':display(values[0]),'bulk-field-value'),host=el('div',null,'bulk-field-editor bulk-field-editor-wide');host.hidden=true;section.append(summary,host);
+    enable.addEventListener('change',()=>{
+      if(!enable.checked){enabled.delete(prop.key);delete current.changes[prop.key];host.hidden=true;summary.hidden=false;host.replaceChildren();sync();return;}
+      enabled.add(prop.key);const options=prop.type==='boolean'?[{value:'',label:'Choose…'},{value:'true',label:'Yes'},{value:'false',label:'No'}]:prop.type==='order'?[{value:'',label:'Choose…'},{value:'manual',label:'As entered'},{value:'alphabetical',label:'Alphabetical'}]:null;
+      const value=mixed?'':String(values[0]);const set=v=>{if(options&&v==='')delete current.changes[prop.key];else current.changes[prop.key]=prop.type==='boolean'?v==='true':v;sync();};
+      const control=formField('Value',value,set,options?{options}:{type:'textarea'});control.input.name=`field-bulk-value-${prop.key}`;host.replaceChildren(control.wrapper);host.hidden=false;summary.hidden=true;
+      // Mixed text is not silently cleared merely by enabling the control.
+      if(!mixed)set(value);else sync();
+      if(prop.type==='text')host.append(button('Clear help text',()=>{control.input.value='';set('');},'quiet'));
+    });
+  }
+}
+async function applyFieldSelection(current,mode){
+  checkSelectionReview(current);if(mode==='edit'&&(!current.enabled.size||[...current.enabled].some(key=>!Object.hasOwn(current.changes,key))))throw new Error('Choose a value for every enabled property, or disable it.');
+  if(mode!=='edit'&&!canLeave())return;
+  if(mode==='delete'&&loom?.isDirty())throw new Error('Save or discard the unfinished Loom form before removing fields.');
+  await operation(async()=>{
+    checkSelectionReview(current);
+    const config=await knott.config(),definition=config.strings[current.string];if(!definition)throw new Error('String no longer exists.');
+    const expected=await knott.readFile(definition.schema,{fresh:true}),previous=parse(expected);
+    if(!sameData(previous,current.schema))throw new Error('The schema changed. Reopen the selection before editing.');
+    const fields=current.items.map(item=>item.field);
+    if(mode==='delete'){
+      const schemas=Object.fromEntries(await Promise.all(Object.entries(config.strings).map(async([name,def])=>[name,parse(await knott.readFile(def.schema,{fresh:true}))])));
+      const records=parse(await knott.readFile(definition.data,{fresh:true})),source=await knott.readFile(config.weaves||'fabric/weaves/saved.yaml',{fresh:true,optional:true}),weaves=source===null?[]:parse(source);
+      if(!Array.isArray(weaves))throw new Error('Saved Weaves could not be checked.');
+      const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
+      const review=reviewFieldRemoval({source:current.string,schema:previous,selected:fields,schemas,records,drafts:drafts.filter(d=>d.string===current.string),weaves,fabric:config.fabric});
+      if(review.blockers.length){$('detail').querySelector('.field-removal-review')?.remove();const block=el('section',null,'field-removal-review');block.append(el('p','Field deletion blocked. Resolve these dependencies first.'));for(const warning of review.blockers)block.append(el('p',warning,'hint'));$('detail').append(block);throw new Error(review.blockers[0]);}
+      if(!confirm(`Remove ${fields.length} selected field(s) from the schema? ${review.storedValues} stored value(s) across ${review.affectedRecords} knot(s) will remain in YAML. Custom themes and page-local Threads are not automatically checked; review them before publishing. Continue?`))return;
+    }else if(!confirm(mode==='edit'?`Save schema property changes to ${fields.length} selected field(s)? Existing knots must remain valid.`:`Move ${fields.length} selected field(s) to the ${mode==='first'?'start':'end'} of the stored field order?`))return;
+    const next=planFieldChange(previous,fields,current.changes,mode);
+    await knott.stageFile(definition.schema,stringify(next),{expected});
+    current.dirty=false;selectionKeys.clear();selectionAnchor=null;editor=schemaListEditor();$('inspector').hidden=true;await reloadCollection();editor=schemaListEditor();renderRecords();notify(draftNotice('Field changes saved'),'success');
+  });
+}
 function renderFieldList(current) {
   const onOpen = safe(async index => {
     const name=current.data.fields[index]?.name;
@@ -704,6 +1034,7 @@ function renderFieldList(current) {
 }
 
 async function addField() {
+  if(selectionMode){if(!canLeave())return;resetSelection();editor=schemaListEditor();markNav();}
   if(editor?.kind!=='schema')return;
   applySource();editor.tab='form';
   const fields=editor.data.fields;let index=1;while(fields.some(f=>f.name===`field_${index}`))index++;
@@ -848,20 +1179,22 @@ async function renderStructure(current,ticket) {
 }
 async function openStructure({skipGuard=false}={}) {
   if(!skipGuard && !canLeave())return;
-  bench='strings'; markNav(); $('search').value='';searchState(false);
+  resetSelection();bench='strings'; markNav(); $('search').value='';searchState(false);
   selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};$('inspector').hidden=true;renderRecords();
 }
 async function openLayout(mode) {
   if(uiBusy||!schema)return;
-  if(editor?.kind!=='schema') {
+  if(selectionMode||editor?.kind!=='schema') {
     if(!canLeave())return;
+    resetSelection();
     selected=null;editor={kind:'schema',data:structuredClone(schema),dirty:false,tab:'form',source:null,originalKeys:new Set(schema.fields.map(f=>f.name)),openField:null};
   }
-  applySource();editor.tab='form';editor.openField=mode;
+  applySource();editor.tab='form';editor.openField=mode;markNav();
   await renderEditor();
 }
 async function switchBench(next) {
   if(uiBusy||!schema)return;
+  if(selectionMode&&next==='strings'&&bench==='strings')return;
   if(next==='strings'&&editor?.kind==='schema') {
     applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderFieldList(editor);return;
   }
@@ -1472,7 +1805,8 @@ try{setInspectorWidth(localStorage.getItem(inspectorWidthKey)==='wide');}catch{s
 $('inspector-width').onclick=()=>setInspectorWidth($('inspector-width').getAttribute('aria-pressed')!=='true');
 $('mobile-commit').onclick=showCommit;
 $('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclick=()=>{view='table';renderRecords();};
-function closeEditor(){if(uiBusy)return;if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
+$('select-mode').onclick=toggleSelectionMode;
+function closeEditor(){if(uiBusy)return;if(isSelectionEditor()){if(!canLeave())return;editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(appearance);
 $('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
@@ -1498,6 +1832,7 @@ document.addEventListener('keydown',event=>{
     const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];
     if(menus.length){event.preventDefault();menus.forEach(menu=>menu.open=false);return;}
     if(projectEditor){event.preventDefault();closeProject();return;}
+    if(activeWorkspace==='workbench'&&selectionMode){event.preventDefault();leaveSelection();return;}
     if(activeWorkspace==='workbench'&&!$('inspector').hidden)closeEditor();
   }
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
@@ -1506,6 +1841,9 @@ document.addEventListener('keydown',event=>{
     if(projectEditor)return projectEditor.save?.();
     if(activeWorkspace==='loom')return safe(()=>loom?.save())();
     if(editor?.kind==='record')return safe(saveEditorial)();
+    if(editor?.kind==='sequence'&&editor.dirty)return safe(()=>saveSequence(editor,false))();
+    if(editor?.kind==='selection'&&editor.dirty)return safe(()=>applyBulkSelection(editor,false))();
+    if(editor?.kind==='field-selection'&&editor.dirty)return safe(()=>applyFieldSelection(editor,'edit'))();
     if(editor?.kind==='schema')return safe(saveEditor)();
   }
 });
