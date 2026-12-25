@@ -13,3 +13,7 @@ fields:
     label: Date
     type: date
     required: true
+  - name: players
+    label: Players
+    type: number
+    integer: true
