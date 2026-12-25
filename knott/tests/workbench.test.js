@@ -583,7 +583,7 @@ await test('field table labels its columns and preserves schema editing across s
   await $('save-structure').fire('click');assert.ok((await knott.schema('games')).fields.some(f=>f.label==='Studio note'));
   assert.equal($('inspector').hidden,true);assert.equal($('structure-state').hidden,true);
 });
-await test('new knot can be saved using generated form and Source remains accessible',async()=>{await mode('knots');await $('new').fire('click');await edit('title','Test game');await click($('inspector-actions'),'Save');assert.ok((await knott.get('games')).some(g=>g.title==='Test game'));await $('source-tab').fire('click');assert.match($('detail').querySelector('textarea').value,/Test game/);await $('form-tab').fire('click');assert.ok($('detail').querySelector('form'));});
+await test('new knot can be saved using generated form and Source remains accessible',async()=>{await mode('knots');await $('new').fire('click');await edit('title','Test game');await click($('inspector-actions'),'Save');assert.ok((await knott.get('games')).some(g=>g.title==='Test game'));assert.equal($('inspector').hidden,true);await record('Test game');await $('source-tab').fire('click');assert.match($('detail').querySelector('textarea').value,/Test game/);await $('form-tab').fire('click');assert.ok($('detail').querySelector('form'));});
 await test('selecting a different string retains the selected workbench',async()=>{await mode('strings');await select('strings','plays');assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.equal($('strings').value,'plays');assert.ok($('records').textContent.includes('Game'));await record('Game');assert.ok($('detail').querySelector('select'));});
 await test('create a string from its actions menu and keep it in the shared manifest',async()=>{await $('new-string').fire('click');const inputs=$('detail').querySelectorAll('input');inputs[0].value='Design notes';await inputs[0].fire('input');assert.equal(inputs[1].value,'design-notes');await click($('inspector-actions'),'Create string');assert.equal($('strings').value,'design-notes');assert.equal($('bench-fields').attributes['aria-pressed'],'true');assert.ok((await knott.config()).strings['design-notes']);assert.equal((await knott.schema('design-notes')).fields[0].name,'title');});
 await test('project menu preserves repository and publish review access and exposes the configured issue destination',async()=>{
@@ -705,7 +705,7 @@ await test('a knot retains its stable page slug when its title changes and dupli
   const before=(await knott.get('games')).find(knot=>knot.title==='Test game');assert.ok(before.slug);
   await edit('title','Renamed test');await click($('inspector-actions'),'Save');
   assert.equal((await knott.get('games',before.id)).slug,before.slug);
-  await click($('record-actions'),'Duplicate');await click($('inspector-actions'),'Save');
+  await record('Renamed test');await click($('record-actions'),'Duplicate');await click($('inspector-actions'),'Save');
   const duplicate=(await knott.get('games')).find(knot=>knot.title==='Renamed test (copy)');
   assert.ok(duplicate);assert.notEqual(duplicate.slug,before.slug);assert.notEqual(duplicate.id,before.id);
   await $('close').fire('click');
@@ -728,7 +728,7 @@ await test('Entry only keeps the slug and unsaved form values through Source and
 await test('new and duplicated entry-only knots keep their mode without generating a slug',async()=>{
   await $('new').fire('click');await edit('title','Data point');await setEntryOnly(true);await click($('inspector-actions'),'Save');
   const original=(await knott.get('games')).find(knot=>knot.title==='Data point');assert.equal(original.entryOnly,true);assert.equal(original.slug,undefined);
-  await click($('record-actions'),'Duplicate');assert.equal(entryOnlyControl().checked,true);await click($('inspector-actions'),'Save');
+  await record('Data point');await click($('record-actions'),'Duplicate');assert.equal(entryOnlyControl().checked,true);await click($('inspector-actions'),'Save');
   const duplicate=(await knott.get('games')).find(knot=>knot.title==='Data point (copy)');assert.equal(duplicate.entryOnly,true);assert.equal(duplicate.slug,undefined);assert.notEqual(duplicate.id,original.id);
   await $('close').fire('click');
 });
@@ -739,7 +739,7 @@ await test('Entry only remains available for strings without pages and respects 
   const original=await knott.schema('games');await knott.setSchema('games',{...original,fields:[...original.fields,{name:'slug',label:'Custom slug',type:'text'}]});
   await select('strings','games');await record('Azul');await setEntryOnly(true);
   const controls=$('detail').querySelectorAll('input').filter(node=>node.name==='slug');assert.equal(controls.length,1);assert.ok(!controls[0].disabled);
-  await edit('slug','azul-entry');await click($('inspector-actions'),'Save');await setEntryOnly(false);await click($('inspector-actions'),'Save');
+  await edit('slug','azul-entry');await click($('inspector-actions'),'Save');await record('Azul');await setEntryOnly(false);await click($('inspector-actions'),'Save');
   await $('close').fire('click');await knott.setSchema('games',original);await select('strings','games');
 });
 await test('invalid Entry only source leaves saved data and corrective input intact',async()=>{
@@ -900,7 +900,7 @@ await test('Workbench and Loom retain dirty records, view state and focus; short
     assert.match(await knott.readFile((await knott.config()).weaves),/Shared workspace picker/);
     assert.equal((await knott.get('games','azul')).notes,savedNote);assert.equal($('edit-state').textContent,'Unsaved');
     await $('workbench-view').fire('click');await dispatch(documentEvents,'keydown',{key:'s',metaKey:true});
-    assert.equal((await knott.get('games','azul')).notes,savedNote);assert.equal($('edit-state').textContent,'Draft saved');await click($('inspector-actions'),'Mark ready');assert.equal((await knott.get('games','azul')).notes,'Unfinished Workbench note');assert.equal($('edit-state').textContent,'Ready');
+    assert.equal((await knott.get('games','azul')).notes,savedNote);assert.equal($('edit-state').textContent,'Draft saved');await click($('inspector-actions'),'Mark ready');assert.equal((await knott.get('games','azul')).notes,'Unfinished Workbench note');assert.equal($('inspector').hidden,true);
     assert.equal((await dispatch(windowEvents,'beforeunload')).defaultPrevented,false);
   } finally {confirmAnswer=true;}
   await $('close').fire('click');$('search').value='';await $('search').fire('input');await $('table-view').fire('click');
@@ -1448,7 +1448,7 @@ await test('unfinished knot is recoverable without entering the publication queu
   await edit('title','Editorial test knot');await $('source-tab').fire('click');const source=$('detail').querySelector('textarea'),valid=source.value;source.value='[unfinished';await source.fire('input');
   await $('close').fire('click');await $('records').querySelector('.unfinished-row').fire('click');assert.equal($('detail').querySelector('textarea').value,'[unfinished');assert.deepEqual(knott.changes(),[]);
   await click($('inspector-actions'),'Mark ready');assert.deepEqual(knott.changes(),[]);assert.equal($('detail').querySelector('textarea').value,'[unfinished');
-  const reopened=$('detail').querySelector('textarea');reopened.value=valid;await reopened.fire('input');await click($('inspector-actions'),'Mark ready');assert.ok((await knott.get('games')).some(r=>r.title==='Editorial test knot'));assert.equal($('edit-state').textContent,'Ready');assert.equal($('records').querySelectorAll('.unfinished-row').length,0);
+  const reopened=$('detail').querySelector('textarea');reopened.value=valid;await reopened.fire('input');await click($('inspector-actions'),'Mark ready');assert.ok((await knott.get('games')).some(r=>r.title==='Editorial test knot'));assert.equal($('inspector').hidden,true);assert.equal($('records').querySelectorAll('.unfinished-row').length,0);
   await $('close').fire('click');await click($('knot-status-filter'),'Ready (1)');assert.ok($('records').textContent.includes('Editorial test knot'));assert.ok(!$('records').textContent.includes('Azul'));
   await click($('knot-status-filter'),`Published (${before.length})`);assert.ok($('records').textContent.includes('Azul'));assert.ok(!$('records').textContent.includes('Editorial test knot'));
   await knott.resetDrafts();await settleUI();await select('strings','games');
@@ -1493,11 +1493,11 @@ test('Updates settings discovers a newer release without staging files and suppo
   try {
     globalThis.fetch=async(url,options)=>{
       if(String(url)==='https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json'){
-        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.18.5',baseRelease:'04.18.4',kind:'checked',notes:'Example release',tag:'v04.18.5',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
+        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.18.6',baseRelease:'04.18.5',kind:'checked',notes:'Example release',tag:'v04.18.6',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('project-detail').textContent,/04\.18\.5/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('project-detail').textContent,/04\.18\.6/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1506,13 +1506,13 @@ test('Updates settings discovers a newer release without staging files and suppo
 await test('browser update review is separate from Publish and requires explicit confirmation',async()=>{
   const priorFetch=globalThis.fetch,originalRequest=GitHubRepository.prototype.request;
   const {sha256}=await import('../workbench/update-installation.js');const hash=s=>sha256(new TextEncoder().encode(s));
-  const old=JSON.stringify({version:'04.18.4'}),next=JSON.stringify({version:'04.18.5'}),path='knott/version.json';
-  const payload=JSON.stringify({format:1,release:'04.18.5',baseRelease:'04.18.4',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next}]});
-  const entry={version:'04.18.5',baseRelease:'04.18.4',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.18.5',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
+  const old=JSON.stringify({version:'04.18.5'}),next=JSON.stringify({version:'04.18.6'}),path='knott/version.json';
+  const payload=JSON.stringify({format:1,release:'04.18.6',baseRelease:'04.18.5',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next}]});
+  const entry={version:'04.18.6',baseRelease:'04.18.5',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.18.6',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
   const queue=JSON.stringify(knott.changes());assert.equal(queue,'[]');
   let failPackage=true, releaseBlob;const blobGate=new Promise(resolve=>releaseBlob=resolve);
   try{
-    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry]})):String(url).endsWith('/packages/04.18.5.json')?(failPackage?new Response('',{status:503}):new Response(payload)):priorFetch(url,opts);
+    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry]})):String(url).endsWith('/packages/04.18.6.json')?(failPackage?new Response('',{status:503}):new Response(payload)):priorFetch(url,opts);
     GitHubRepository.prototype.request=async function(path){if(path.startsWith('git/commits/'))return {tree:{sha:'a'.repeat(40)}};if(path.startsWith('git/trees/'))return {tree:[{path:'knott/version.json',type:'blob',mode:'100644',sha:'b'.repeat(40)}]};if(path.startsWith('git/blobs/')){await blobGate;return {encoding:'base64',content:Buffer.from(old).toString('base64')};}throw Error(path);};
     await withRepositoryUI({},async receipts=>{
       await $('update-settings').fire('click');await click($('project-actions'),'Check for updates');
@@ -1529,7 +1529,7 @@ await test('browser update review is separate from Publish and requires explicit
       confirmAnswer=true;const installing=click($('project-detail'),'Install update');
       try{await settleUI();assert.match($('project-detail').textContent,/Installing update/);assert.match($('project-detail').textContent,/Creating Git commit/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'working');assert.equal($('project-detail').querySelector('progress').hidden,true);assert.equal(receipts.commits.length,0);}
       finally{releaseCommit();await installing;GitHubRepository.prototype.commit=originalCommit;}
-      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.18.5');assert.match($('project-detail').textContent,/Update 04\.18\.5 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await $('project-close').fire('click');
+      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.18.6');assert.match($('project-detail').textContent,/Update 04\.18\.6 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await $('project-close').fire('click');
     });
   }finally{globalThis.fetch=priorFetch;GitHubRepository.prototype.request=originalRequest;confirmAnswer=true;}
 });
@@ -1586,6 +1586,7 @@ await test('bulk editor uses dedicated leading table cell and only applies enabl
  // Confirming selection changes is required while edits are unsaved.
  confirmAnswer=false;await pick('Codenames').fire('click');assert.match($('selection-bar').textContent,/2 selected/);await click($('inspector-actions'),'Mark ready');assert.deepEqual(knott.changes(),[]);
  confirmAnswer=true;await click($('inspector-actions'),'Mark ready');assert.equal(knott.changes().length,1);
+ assert.equal($('inspector').hidden,true);assert.deepEqual($('records').querySelectorAll('.just-saved').map(n=>n.dataset.workbenchRow).sort(),['carcassonne','wingspan']);
  const after=await knott.get('games');assert.deepEqual(after,before.map(r=>['carcassonne','wingspan'].includes(r.id)?{...r,notes:'Shared note'}:r));
  await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();
 });
@@ -1596,7 +1597,7 @@ await test('bulk drafts remain local and invalid ready batch cannot stage partia
  await pick('Carcassonne').fire('click');await pick('Wingspan').fire('click');
  const enable=name=>$('detail').querySelectorAll('input').find(n=>n.name===`bulk-enable-${name}`);
  enable('title').checked=true;await enable('title').fire('change');await edit('title','');await click($('inspector-actions'),'Mark ready');assert.match($('toast-message').textContent,/required/);assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);
- await click($('inspector-actions'),'Save drafts');assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);assert.equal($('records').querySelectorAll('.unfinished-row').length,2);
+ await click($('inspector-actions'),'Save drafts');assert.deepEqual(knott.changes(),[]);assert.deepEqual(await knott.get('games'),before);assert.equal($('records').querySelectorAll('.unfinished-row').length,2);assert.equal($('records').querySelectorAll('.just-saved').length,2);assert.equal($('inspector').hidden,true);
  await click($('knot-status-filter'),'Drafts (2)');await click($('selection-bar'),'Select visible');
  await click($('inspector-actions'),'Discard 2 selected drafts');assert.equal($('records').querySelectorAll('.unfinished-row').length,0);
  await $('select-mode').fire('click');await select('strings','games');
@@ -1729,4 +1730,29 @@ await test('sequential editing promotes a new draft and skips malformed YAML wit
   }
   assert.match($('detail').textContent,/0 drafts saved · 1 marked ready · 1 skipped/);const after=await knott.get('games');assert.equal(after.length,before.length+1);assert.equal(after.find(r=>r.title==='Sequence new draft').notes,'New draft completed in queue');
   assert.equal(knott.changes().length,1);assert.equal($('records').querySelectorAll('.unfinished-row').length,1);await click($('inspector-actions'),'Done');await click($('selection-bar'),'Clear');await click($('selection-bar'),'Select visible');await click($('inspector-actions'),'Discard 1 selected draft');await $('select-mode').fire('click');await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+
+await test('successful individual saves close inspector, clear controls and highlight stable row; back to top follows scroll container',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','games');await $('table-view').fire('click');
+  await record('Azul');await edit('notes','Completion feedback');await click($('inspector-actions'),'Mark ready');
+  assert.equal($('inspector').hidden,true);assert.equal($('detail').children.length,0);assert.equal($('inspector-actions').children.length,0);assert.match($('toast-message').textContent,/Marked ready/);
+  let highlighted=$('records').querySelectorAll('.just-saved');assert.equal(highlighted.length,1);assert.equal(highlighted[0].dataset.workbenchRow,'azul');assert.notEqual(highlighted[0].querySelector('button').getAttribute('aria-current'),'true');
+  await highlighted[0].fire('animationend');assert.equal($('records').querySelectorAll('.just-saved').length,0);
+  const wrap=$('records').querySelector('.table-wrap'),footer=wrap.querySelector('.records-end');assert.equal(wrap.children.at(-1),footer);wrap.scrollTop=400;$('records').scrollTop=100;await click(footer,'Back to top');assert.equal(wrap.scrollTop,0);assert.equal($('records').scrollTop,0);
+  await $('list-view').fire('click');await record('Azul');await edit('notes','List completion');await click($('inspector-actions'),'Mark ready');highlighted=$('records').querySelectorAll('.just-saved');assert.equal(highlighted[0].dataset.workbenchRow,'azul');assert.equal(highlighted[0].tagName,'BUTTON');$('records').scrollTop=400;await click($('records').querySelector('.records-end'),'Back to top');assert.equal($('records').scrollTop,0);
+  await mode('strings');await record('Notes');const help=$('detail').querySelector('textarea');help.value='New field guidance';await help.fire('input');await click($('inspector-actions'),'Save');
+  assert.equal($('inspector').hidden,true);assert.equal($('bench-fields').getAttribute('aria-pressed'),'true');assert.equal($('records').querySelector('.just-saved').dataset.workbenchRow,'notes');assert.match($('toast-message').textContent,/Saved/);
+  await record('Notes');assert.equal($('detail').querySelector('textarea').value,'New field guidance');await $('close').fire('click');await mode('knots');await knott.resetDrafts();await settleUI();await select('strings','games');await $('table-view').fire('click');
+});
+
+await test('Markdown help is a modal showing supported references and leaves the editing buffer unchanged',async()=>{
+  const {mountMarkdownEditor}=await import('../workbench/markdown-editor.js');
+  const wrapper=new Element(),area=new Element('textarea');wrapper.append(area);area.value='Existing **content**';let commits=0;
+  mountMarkdownEditor(wrapper,area,()=>{commits++;});
+  const trigger=wrapper.querySelector('.markdown-reference-trigger'),dialog=wrapper.querySelector('.markdown-reference-dialog');
+  assert.equal(trigger.getAttribute('aria-haspopup'),'dialog');await trigger.fire('click');assert.equal(dialog.open,true);
+  for(const syntax of ['[[servings]]','[[ingredients]]','[[ingredients.id=butter]]','[[ingredients.id=butter.quantity]]','![Alt text](fabric/media/image.webp)'])assert.ok(dialog.textContent.includes(syntax));
+  assert.match(dialog.textContent,/Enable internal Field references/);await click(dialog,'Close');assert.equal(dialog.open,false);await dialog.fire('close');assert.equal(document.activeElement,trigger);assert.equal(area.value,'Existing **content**');assert.equal(commits,0);
+  const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');assert.match(css,/\.structured-controls \.field-head\s*\{[^}]*min-height:24px/);assert.match(css,/prefers-reduced-motion:reduce[^}]*just-saved/);
 });

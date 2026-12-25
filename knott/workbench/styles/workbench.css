@@ -619,3 +619,20 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .sequence-title { margin:0; overflow-wrap:anywhere; }
 .sequence-nav { border-bottom:1px solid var(--border); padding-bottom:var(--space-2); }
 .sequence-form { max-width:var(--form-width); min-width:0; }
+
+/* Save completion and compact end-of-collection navigation. */
+.records-end { display:flex; justify-content:center; padding:var(--space-3) 0 var(--space-4); min-width:0; }
+.table-wrap>.records-end { position:sticky; left:0; }
+.records-end button { color:var(--muted); }
+@keyframes workbench-saved { from { background-color:var(--selected); } to { background-color:transparent; } }
+.data-table tr.just-saved>td,.record.just-saved,.unfinished-row.just-saved { animation:workbench-saved 1.4s ease-out both; }
+@media(prefers-reduced-motion:reduce) { .data-table tr.just-saved>td,.record.just-saved,.unfinished-row.just-saved { animation-timing-function:steps(1,end); } }
+/* Give the three structured schema controls the same label band. */
+.structured-controls .field-head { min-height:24px; }
+.markdown-reference-content { display:grid; gap:var(--space-4); }
+.markdown-reference-content h3 { margin:0 0 var(--space-2); font-size:14px; }
+.markdown-reference-examples { margin:0; }
+.markdown-reference-examples>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.65fr); gap:var(--space-2); padding:var(--space-2) 0; border-top:1px solid var(--border); }
+.markdown-reference-examples dd { margin:0; min-width:0; }
+.markdown-reference-examples code { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+@media(max-width:420px) { .markdown-reference-examples>div { grid-template-columns:1fr; } }

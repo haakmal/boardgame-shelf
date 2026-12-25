@@ -2,7 +2,7 @@ import {structuredRecordEditor} from './structured-editor.js?v=04.14.3';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';
-import { mountMarkdownEditor } from './markdown-editor.js?v=04.14.3';
+import { mountMarkdownEditor } from './markdown-editor.js?v=04.18.5';
 import { el, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js?v=04.14.1';
 import { fieldVisible } from '../core/visibility.js';
@@ -14,7 +14,6 @@ const fieldHelp = {
   number: 'Enter a number within any defined limits.', boolean: 'Checked is true; unchecked is false.',
   date: 'Choose a calendar date.', list: 'One item per line. Choose a suggestion to reuse an existing value, or enter a new one. Empty lines are ignored.',
   select: 'Choose one of the configured options.', reference: 'Select a knot from the linked string.',
-  markdown: 'Use Markdown for headings (#), bold (**), italic (*), strikethrough (~~), lists (- or 1.), links, images, quotes and code. HTML is displayed as text. Ctrl/Cmd+B, I, Shift+X, Shift+8 and Shift+7 format the selection.',
   url: 'Enter an https:// link, an email link, or a path within this site.',
   image: 'Enter an https:// image URL or a repository path such as fabric/media/cover.jpg.'
 };

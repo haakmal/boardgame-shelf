@@ -205,6 +205,7 @@ export function recordView({
     if(multi){const table=wrapper.querySelector('table');table.classList.toggle('multi-table',true);const heading=el('th',null,'selection-column');heading.scope='col';heading.setAttribute('aria-label','Selection');table.querySelector('thead').children[0].prepend(heading);}
     for (const knot of records) {
       const row = el('tr');
+      row.dataset.workbenchRow=knot.id;
       const primaryParts=referenceSummary?.(knot,primary);
       const recordLabel = primaryParts?summaryText(primaryParts):fieldValue(knot, primary);
       row.classList.toggle('active', multi ? multi.has(knot) : selected === knot.id);
@@ -238,6 +239,7 @@ export function recordView({
   const list = el('div', null, 'record-list');
   for (const knot of records) {
     const row = button('', event => multi ? multi.toggle(knot,event) : onOpen(knot), `record${(multi ? multi.has(knot) : selected === knot.id) ? ' active' : ''}`);
+    row.dataset.workbenchRow=knot.id;
     const recordLabel=fieldValue(knot,primary);
     row.setAttribute('aria-label', `Inspect ${recordLabel}`);
     rows.set(knot.id,{row,control:row});
@@ -269,6 +271,7 @@ export function fieldsTable({ fields, query, label, selected, onOpen, sort, onSo
     if (!`${field.label || ''} ${field.name} ${field.type}`.toLowerCase().includes(query)) return;
     const label = field.label || field.name;
     const row = el('tr');
+    row.dataset.workbenchRow=field.name;
     const name = el('td');
     const select = button(label, event => multi?multi.toggle(field,event):onOpen(index));
     select.title = label;

@@ -1,4 +1,4 @@
-import { el, helpHint } from './dom.js';
+import { el, button } from './dom.js';
 import { renderMarkdown } from '../core/content.js?v=04.14.1';
 
 export function formatMarkdown(text,start,end,kind){
@@ -25,6 +25,38 @@ export function continueMarkdownList(text,position){
 export function searchReferenceChoices(choices,query){
   const terms=String(query??'').toLowerCase().trim().split(/\s+/).filter(Boolean);
   return choices.filter(choice=>{const text=`${choice.label} ${choice.source||''} ${choice.part||''} ${choice.itemId||''} ${choice.value}`.toLowerCase();return terms.every(term=>text.includes(term));});
+}
+let helpSequence=0;
+export const markdownReferenceGroups=[
+  ['Text and structure',[
+    ['Paragraphs','First paragraph\n\nSecond paragraph'],['Line break','First line\nSecond line'],['Headings','# Heading through ###### Heading'],['Bold','**text** or __text__'],['Italic','*text* or _text_'],['Strikethrough','~~text~~'],['Blockquote','> Quote'],['Bulleted list','- Item\n- Item (also * or +)'],['Numbered list','1. First\n2. Second']]],
+  ['Links, images and code',[
+    ['Link','[Label](https://example.com)'],['Image','![Alt text](fabric/media/image.webp)'],['Inline code','`code`'],['Code block','```\ncode\n```'],['Escape formatting','\\*literal asterisk']]],
+  ['Internal Field references',[
+    ['Field value','[[servings]]'],['Whole structured list','[[ingredients]]'],['Whole item','[[ingredients.id=butter]]'],['Item subfield','[[ingredients.id=butter.quantity]]']]],
+  ['Keyboard shortcuts',[
+    ['Bold / Italic','Ctrl/Cmd+B / Ctrl/Cmd+I'],['Strikethrough','Ctrl/Cmd+Shift+X'],['Bulleted / numbered list','Ctrl/Cmd+Shift+8 / Ctrl/Cmd+Shift+7']]]
+];
+function referenceHelp(wrapper){
+  const dialog=el('dialog',null,'project-dialog markdown-reference-dialog'), id=`markdown-reference-${++helpSequence}`;
+  const title=el('h2','Markdown quick reference');title.id=id;dialog.setAttribute('aria-labelledby',id);
+  const head=el('div',null,'inspector-head');head.append(title);
+  const close=button('Close',()=>dialog.close(),'quiet','x');head.append(close);
+  const body=el('div',null,'detail markdown-reference-content');
+  body.append(el('p','Knott supports the following Markdown syntax. Tables, task lists, horizontal rules and raw HTML are not rendered as Markdown features.','hint'));
+  for(const [heading,examples] of markdownReferenceGroups){
+    const section=el('section');section.append(el('h3',heading));
+    if(heading==='Internal Field references')section.append(el('p','Enable internal Field references in the Markdown field settings. Use field keys and stable item IDs from this Knot, not labels or row positions. Markdown and computed relation fields cannot be referenced. Insert reference lists the available tokens.','hint'));
+    const list=el('dl',null,'markdown-reference-examples');
+    for(const [label,syntax] of examples){const row=el('div');const value=el('dd');value.append(el('code',syntax));row.append(el('dt',label),value);list.append(row);}
+    section.append(list);body.append(section);
+  }
+  dialog.append(head,body);wrapper.append(dialog);
+  const trigger=button('',()=>{dialog.showModal();close.focus();},'markdown-command markdown-reference-trigger','circle-question');
+  trigger.title='Markdown quick reference';trigger.setAttribute('aria-label','Markdown quick reference');trigger.setAttribute('aria-haspopup','dialog');
+  dialog.addEventListener('close',()=>trigger.focus({preventScroll:true}));
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
+  return trigger;
 }
 export function mountMarkdownEditor(wrapper,input,commit,references){
   const toolbar=el('div',null,'markdown-toolbar');toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Markdown formatting');
@@ -64,7 +96,7 @@ export function mountMarkdownEditor(wrapper,input,commit,references){
   }
   const refresh=()=>{if(!preview.hidden){const basePath=new URL('../../',import.meta.url).pathname;preview.innerHTML=renderMarkdown(input.value,{basePath,resolveReference:references?.resolveReference});}};
   const toggle=el('button','Preview','markdown-preview-toggle');toggle.type='button';toggle.setAttribute('aria-pressed','false');
-  toggle.onclick=()=>{const opening=preview.hidden;preview.hidden=!opening;input.hidden=opening;controls.forEach(control=>control.disabled=opening);toggle.textContent=opening?'Edit':'Preview';toggle.setAttribute('aria-pressed',String(opening));if(opening){if(picker)closePicker();refresh();}else input.focus();};toolbar.append(toggle,helpHint('Bold **text**, italic *text*, strikethrough ~~text~~, lists - item or 1. item, headings # Heading, quotes > Quote, [link](https://example.com), inline `code` and fenced code. Ctrl/Cmd+B, I, Shift+X, Shift+8 and Shift+7 are formatting shortcuts.','Markdown help'));
+  toggle.onclick=()=>{const opening=preview.hidden;preview.hidden=!opening;input.hidden=opening;controls.forEach(control=>control.disabled=opening);toggle.textContent=opening?'Edit':'Preview';toggle.setAttribute('aria-pressed',String(opening));if(opening){if(picker)closePicker();refresh();}else input.focus();};toolbar.append(toggle,referenceHelp(wrapper));
   input.addEventListener('keydown',event=>{if(event.isComposing||input.disabled)return;let change;
     if((event.ctrlKey||event.metaKey)&&!event.altKey){const key=event.key.toLowerCase(),kind=!event.shiftKey&&key==='b'?'bold':!event.shiftKey&&key==='i'?'italic':event.shiftKey&&key==='x'?'strike':event.shiftKey&&(key==='8'||event.code==='Digit8')?'bullet':event.shiftKey&&(key==='7'||event.code==='Digit7')?'number':null;if(kind)change=formatMarkdown(input.value,input.selectionStart,input.selectionEnd,kind);}
     else if(event.key==='Enter'&&!event.shiftKey&&input.selectionStart===input.selectionEnd)change=continueMarkdownList(input.value,input.selectionStart);
