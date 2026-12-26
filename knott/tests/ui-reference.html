@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knott — UI reference</title>
+<link rel="stylesheet" href="../workbench/themes/default.css?v=04.20.4">
+<link rel="stylesheet" href="../workbench/styles/icons.css?v=04.20.3">
+<link rel="stylesheet" href="../workbench/styles/ui.css?v=04.20.4">
+<style>
+body { height:auto; min-height:100dvh; }
+header { padding:var(--space-4) var(--gutter); border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); }
+header h1 { font-size:20px; font-weight:650; }
+main { width:min(100%,960px); align-self:center; padding:var(--space-6) var(--gutter); display:grid; gap:var(--space-6); }
+section { display:grid; gap:var(--space-3); padding-bottom:var(--space-6); border-bottom:1px solid var(--border); min-width:0; }
+section h2 { font-size:16px; font-weight:600; }
+.samples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:var(--space-6); }
+.sample { display:flex; flex-direction:column; align-items:flex-start; gap:var(--space-3); min-width:0; }
+.sample h3 { font-size:var(--label-size); font-weight:550; }
+.sample>.field,.sample>.disclosure-section,.sample>.processing-status { align-self:stretch; }
+.form-stack { display:grid; gap:var(--space-4); min-width:0; }
+.token { display:flex; align-items:center; gap:var(--space-3); }
+.token span:first-child { width:84px; flex:none; font-family:var(--mono); font-size:var(--hint-size); }
+.token i { display:block; background:var(--selected); border:1px solid var(--strong-border); height:var(--space-3); }
+@media(max-width:460px) { header,main { padding-inline:var(--space-3); } }
+</style>
+</head>
+<body>
+<header><h1>Knott / UI reference</h1><span class="grow"></span><div class="ui-view-switch" role="group" aria-label="Reference appearance"><button type="button" data-theme="light" aria-pressed="true">Light</button><button type="button" data-theme="dark" aria-pressed="false">Dark</button></div><div class="ui-view-switch" role="group" aria-label="Reference density"><button type="button" data-density="comfortable" aria-pressed="true">Comfortable</button><button type="button" data-density="compact" aria-pressed="false">Compact</button></div><a href="../">Workbench</a></header>
+<main>
+<p class="hint">Local reference for 04.20.4. Uses the same tokens, controls, labels, help popovers and disclosures as the authoring workspaces. Sample interactions do not change project data or browser preferences.</p>
+<section><h2>Actions</h2><div class="samples"><div class="sample"><h3>Primary and secondary</h3><div class="ui-actions"><button type="button" class="primary" data-action="Save">Save changes</button><button type="button" data-action="Add"><span class="icon" data-icon="plus" aria-hidden="true"></span>Add item</button><button type="button" disabled>Unavailable</button></div></div><div class="sample"><h3>Contextual actions</h3><div class="ui-actions" role="group" aria-label="Sample item actions"><button type="button" class="icon-button" title="Edit" aria-label="Edit" data-action="Edit"><span class="icon" data-icon="pencil" aria-hidden="true"></span></button><button type="button" class="icon-button" title="Move up" aria-label="Move up" data-action="Move up"><span class="icon" data-icon="arrow-up" aria-hidden="true"></span></button><button type="button" class="icon-button" title="Remove" aria-label="Remove" data-action="Remove"><span class="icon" data-icon="trash" aria-hidden="true"></span></button><button type="button" class="quiet" data-action="Context action">Context action</button></div></div></div><p id="action-result" class="hint" role="status">Choose a sample action.</p></section>
+<section><h2>Navigation and visibility</h2><div class="samples"><div class="sample"><h3>Exclusive view</h3><div class="ui-view-switch" id="sample-views" role="group" aria-label="Editor view"><button type="button" aria-pressed="true">Form</button><button type="button" aria-pressed="false">Source</button></div><p class="hint" id="sample-view-content">Form view selected.</p></div><div class="sample"><h3>Independent panel</h3><button class="ui-panel-toggle" type="button" aria-expanded="true" aria-controls="sample-panel"><span class="icon" data-icon="waypoints" aria-hidden="true"></span>Chains</button><p class="hint" id="sample-panel">Chain panel visible.</p></div></div><div class="ui-tabs" role="group" aria-label="Sample settings section"><button type="button" aria-pressed="true">Appearance</button><button type="button" aria-pressed="false">Connections</button></div><p class="hint" id="sample-tab-content">Appearance section selected.</p></section>
+<section><h2>Fields and hints</h2><div class="samples"><div class="form-stack" id="sample-form"></div><div class="form-stack" id="sample-loom"></div></div><p class="hint">A field label identifies its value. A short persistent hint adds information needed immediately. The question-mark control exposes optional explanation; it does not take the place of required guidance or error feedback.</p></section>
+<section><h2>Disclosure and feedback</h2><div class="samples"><div class="sample" id="sample-disclosure"></div><div class="sample" id="sample-feedback"></div></div><p class="ui-validation">Connect the required input before saving. Validation stays next to the operation it blocks.</p></section>
+<section><h2>Spacing scale</h2><div id="sample-spacing" class="form-stack"></div><p class="hint">2px is reserved for tightly grouped controls. 4px for small internal gaps; 8px between controls; 12px inside groups; 16px between fields; 24px between sections; 32px for larger spatial separation.</p></section>
+</main>
+<script type="module">
+import {el,helpHint} from '../workbench/dom.js';
+import {formField,labelledField,toggle} from '../workbench/forms.js';
+import {disclosure} from '../workbench/disclosure.js';
+import {mountHelpPopups} from '../workbench/help-popups.js';
+import {processingStatus} from '../workbench/processing.js';
+const $=s=>document.querySelector(s);
+function group(root,change){root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const n of root.querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));change(b);});}
+for(const attr of ['theme','density'])group($(`[aria-label="Reference ${attr==='theme'?'appearance':'density'}"]`),b=>document.documentElement.dataset[attr]=b.dataset[attr]);
+for(const b of document.querySelectorAll('[data-action]'))b.addEventListener('click',()=>$('#action-result').textContent=`${b.dataset.action}: sample only.`);
+group($('#sample-views'),b=>$('#sample-view-content').textContent=`${b.textContent} view selected.`);
+group($('.ui-tabs'),b=>$('#sample-tab-content').textContent=`${b.textContent} section selected.`);
+$('.ui-panel-toggle').addEventListener('click',e=>{const b=e.currentTarget,open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(open));$('#sample-panel').hidden=!open;});
+const form=$('#sample-form'),loom=$('#sample-loom');form.append(el('h3','Workbench field'),formField('Title','Azul',()=>{},{hint:'Enter the printed title of the game.'}).wrapper,formField('Description','',()=>{},{type:'textarea'}).wrapper,toggle('Show in collection',true,()=>{}));
+const n=el('input');n.type='number';n.value='3';const sel=el('select');for(const v of ['Games','Play history'])sel.append(el('option',v));loom.append(el('h3','Loom field'),labelledField('Number of players to include when filtering the catalogue',n,{className:'loom-field',headClassName:'field-head loom-field-head',hint:'The same number is supplied to both conditions. Long labels wrap without covering help.'}),labelledField('Source String',sel,{className:'loom-field',headClassName:'field-head loom-field-head'}),toggle('Connect collection output',false,()=>{}));
+const d=disclosure('Advanced settings');d.body.append(formField('Reference','game-id',()=>{}).wrapper,el('p','Only reveal specialist values on request.','hint'));$('#sample-disclosure').append(d.root);
+for(const [state,title,detail] of [['working','Checking files','Measured progress'],['success','Review complete','Ready for your review.'],['error','Review failed','Resolve the file conflict before installing.']])$('#sample-feedback').append(processingStatus({state,title,detail,...(state==='working'?{checked:3,total:8}:{})}).node);
+for(const [key,pixels] of [['half',2],['1',4],['2',8],['3',12],['4',16],['6',24],['8',32]]){const row=el('div',null,'token'),label=el('span',`${pixels}px`),bar=el('i');bar.style.width=`var(--space-${key})`;row.append(label,bar);$('#sample-spacing').append(row);}
+mountHelpPopups();
+</script>
+</body>
+</html>

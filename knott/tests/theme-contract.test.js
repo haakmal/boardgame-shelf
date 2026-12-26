@@ -94,3 +94,11 @@ test('legacy themes without theme.yaml can still use the common chrome overrides
  await store.setFabric({themeSettings:{index:{chrome:{workbench:{visible:false,label:'Workspace'}}}}});
  assert.deepEqual((await store.config()).fabric.themeSettings.index.chrome,{workbench:{visible:false,label:'Workspace'}});
 });
+
+test('theme contracts accept named Chain connections and reject an invalid Action target setting',()=>{
+ const c={format:1,name:'Chain theme',settings:[{key:'plays',label:'Play history',type:'string',default:'plays'},{key:'record',label:'Record play',type:'chain',default:'',chainActionSourceSetting:'plays',legacy:'playChain'}]};
+ assert.deepEqual(assertThemeContract(c),c);
+ assert.deepEqual(applyThemeOverrides(c,{playChain:''},{settings:{record:'record-a-play'}}),{playChain:'record-a-play'});
+ assert.throws(()=>applyThemeOverrides(c,{playChain:''},{settings:{record:'../invalid'}}),/valid chain/);
+ assert.throws(()=>assertThemeContract({...c,settings:[c.settings[0],{...c.settings[1],chainActionSourceSetting:'missing'}]}),/Chain Action source/);
+});

@@ -328,9 +328,8 @@ html[data-bg-startup-view="table"] .bg-published-preview .bg-preview-table { dis
 .bg-preview-table .bg-table { min-width: 28rem; }
 
 /* Optional Record play Chain placement, with the same shelf surface and spacing. */
-.bg-play-chain { border:1px solid var(--line,currentColor); border-radius:var(--radius,4px); margin:1rem 0; min-width:0; }
-.bg-play-chain>summary { cursor:pointer; padding:.8rem 1rem; font-weight:600; }
-.bg-play-chain[open]>summary { border-bottom:1px solid var(--line,currentColor); }
-.bg-play-chain-content { padding:1rem; min-width:0; }
-.bg-play-chain-content .knott-chain-view { max-width:42rem; }
-@media(max-width:480px){.bg-play-chain-content{padding:.75rem;}}
+.bg-chain-play-form { display:flex; align-items:flex-end; gap:.5rem; flex-wrap:wrap; }
+.bg-chain-play-form .bg-field { max-width:8rem; margin:0; }
+.bg-chain-play-form input { width:100%; min-width:0; }
+.bg-chain-play-form + .bg-note { margin:.35rem 0 0; }
+.bg-picker-players { width:6rem; }

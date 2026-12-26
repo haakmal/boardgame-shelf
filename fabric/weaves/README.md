@@ -120,7 +120,7 @@ Optional `presentation: inline` or `presentation: compact` changes layout only; 
 
 `reference-matcher` is a read-only Weave. See [Reference matcher Weaves](../../docs/reference-matcher.md) for saved configuration, score semantics, standard output and headless `setReferences` / `setMatchMode` methods. The standard view exposes `.knott-weave-match-controls`, `.knott-weave-match-selected`, `.knott-weave-match-list` and `.knott-weave-match-summary` for theme CSS.
 
-## Chains (04.20.3)
+## Chains (04.20.7)
 
 `createWeaveChain` creates an isolated, temporary execution context from named typed ports. It does not persist execution values or automatically run any stage. Saved standalone Weaves and their embeds remain independent.
 
@@ -167,15 +167,36 @@ Adapt field names and add all required values from your actual schema. For real 
 
 Use `loadSavedChains(knott)` to load project definitions before constructing a runtime. Schema edits may invalidate mappings; reopen the Chain and review them. Standalone Weaves, their embeds and existing publication remain unchanged.
 
-### Published Chain placements (04.20.3)
+### Published Chain placements (04.20.7)
 
-In Loom, add stages through the panel-local dialog. The gear on each stage opens its input, output and connection settings; read/Action settings remain in the normal Weave editor. Save Chain, publish the pending Chain definition, and use the **Embed Chain** disclosure to copy the stable ID/HTML.
+In Loom, save and publish the Chain definition, then copy its stable ID/HTML from **Embed Chain**. Include the Fabric embed module once per page using the appropriate project-relative path:
 
 ```html
 <section data-knott-chain="chain"></section>
-<script type="module" src="./fabric/weaves/embed.js?v=04.20.3"></script>
+<script type="module" src="./fabric/weaves/embed.js?v=04.20.7"></script>
 ```
 
-Use the existing Weave embed module once per page, with a project-relative path appropriate to the source template; the publisher rebases local asset URLs. The module lazily loads the Chain renderer and scoped stylesheet when placements exist. Each placement has independent temporary execution state and defaults to a no-write test. Stage records requires an explicit draft writer, durable browser storage, and confirmation for each Action. The standard embed supplies the same project draft-client factory as ordinary Inputs; public data reads use the published client. No automatic publishing, credentials or record creation occur on mount. Review staged Knots in Workbench on the same browser/profile and project URL.
+Published placements use the Standard presentation: named stages, ordinary inputs, explicit read/draw/choose/record controls, results, and concise feedback. Test/stage selection, port types and Action diagnostic mappings belong to Loom preview only. Each placement owns its temporary context. A supplied draft writer enables explicit record staging after confirmation; without one the Action is disabled (not simulated). No automatic writes or publication. Review staged records in Workbench in the same browser/profile and project URL.
 
-For a custom theme, call `mountSavedChain(host,{knott,writer,threads,basePath,id,initialMode})` from `fabric/weaves/chain-embed.js?v=04.20.3`. Omit `writer` for a strictly no-write placement. `initialMode:'stage'` selects staging mode but never runs a stage; optional `validate(chain)` enforces theme-specific constraints. Await the function to obtain its disposer. If a Thread registry is passed, it is borrowed; run or reset to consume a fresh snapshot. A saved definition must be published before a read-only visitor can load it. This release does not create a region-picker UI for Chains or a headless Chain presentation.
+For a custom theme call `mountSavedChain(host,{knott,writer,threads,basePath,id,validate})` from `chain-embed.js?v=04.20.7`. The optional `validate(chain)` may reject incompatible definitions. Await the disposer. Legacy `initialMode:'test'` is treated as a read-only placement rather than permitting writes. Preview is kept in Loom via `mountChainPreview`. The publisher rebases local URLs; saved definitions must be published first.
+
+### Headless Chain sessions
+
+`openSavedChainSession` from `fabric/weaves/chain-session.js?v=04.20.7` mounts no interface. It reads a published definition by stable Chain ID, validates the complete dependency graph and opens an independent session. Its frozen `graph` describes typed ports and connections, and `stages` lists stable IDs and display names. Themes can validate their expected stage/port contract via `validate(chain)` before opening the session. Use actual stage IDs listed in Loom’s Embed Chain disclosure under Headless integration, not the display labels.
+
+For a direct play-logging Chain with independent game, players and date Input stages connected to one create Action, trusted theme code can do the following (IDs below are examples):
+
+```js
+import {openSavedChainSession} from './fabric/weaves/chain-session.js?v=04.20.7';
+const session = await openSavedChainSession({knott, id: 'record-play', mode: 'stage', writer: draftClient});
+session.setInput('game', {value: selectedGameId});
+session.setInput('players', {value: playerCount});
+session.setInput('day', {value: localDate});
+// Only inside an explicit confirmed record action in the theme UI:
+const receipt = await session.execute('save');
+session.dispose();
+```
+
+Use `mode:'read'` (the default) for read-only operations; `execute()` rejects in that mode. No writer factory is called in read mode. `mode:'stage'` requires an explicit durable draft writer from the same project. Headless code must present confirmation, validation errors, busy state and staging feedback as appropriate; it must not execute an Action on mount or input change. `run(id)` executes a read stage; `choose(id,recordId)` selects from the connected collection. `snapshot()` and `subscribe(listener)` expose state; changes invalidate dependent outputs. `reset()` clears session state, not persisted records. A completed Action cannot be executed twice without changing context or resetting. Dispose only after in-flight Actions finish; disposal rejects while an Action is writing. A supplied Thread registry is borrowed, otherwise the session owns and disposes its registry. There is no automatic Thread subscription or publishing, nor an authoring UI for mapping theme-specific controls to ports in this release.
+
+Boardgame Shelf 01.14 uses the Standard renderer via its existing optional panel. Clear the connection to hide it while using the standalone contextual Played Weave. A separate theme update will connect its native controls to the headless API; merely changing core cannot change the theme's placement or supply the necessary port mapping.

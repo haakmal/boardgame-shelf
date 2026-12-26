@@ -256,7 +256,7 @@ test('suggestions offer bounded, case-insensitive matches, keep free editing, an
 });
 
 test('Relation direct-child checkbox labels share the standard flex gap and typography',async()=>{
-  const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');
+  const css=await readFile(new URL('../workbench/styles/ui.css',import.meta.url),'utf8');
   assert.match(css,/\.checkbox-label,\.field>\.checkbox-label,\.field-head>\.checkbox-label\s*\{[^}]*display:flex;[^}]*gap:var\(--space-2\)/);
 });
 

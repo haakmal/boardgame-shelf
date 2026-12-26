@@ -19,6 +19,7 @@ export function assertThemeSetting(def, value, strings) {
   if (def.type === 'boolean' && typeof value === 'boolean') return;
   if (def.type === 'number' && typeof value === 'number' && Number.isFinite(value) && (!def.integer || Number.isInteger(value)) && (def.min===undefined || value>=def.min) && (def.max===undefined || value<=def.max)) return;
   if (def.type === 'select' && def.options.includes(value)) return;
+  if (def.type === 'chain' && (value===''||threadId(value))) return;
   if (def.type === 'text' && typeof value === 'string' && (!def.required || value.trim())) return;
   if (def.type === 'thread' && threadId(value)) return;
   if (def.type === 'string' && validKey(value) && (!strings || own(strings,value))) return;
@@ -36,12 +37,13 @@ export function assertThemeContract(value) {
   const definitions=new Map(settings.map(s=>[s.key,s])), paths=new Set();
   function legacy(def){if(!own(def,'legacy'))return;if(!legacyPath(def.legacy)||paths.has(def.legacy))fail(`invalid or duplicate legacy path ${def.legacy}.`);for(const p of paths)if(p.startsWith(def.legacy+'.')||def.legacy.startsWith(p+'.'))fail(`overlapping legacy paths ${p} and ${def.legacy}.`);paths.add(def.legacy);}
   for(const def of settings){
-    allowed(def,['key','label','description','type','default','options','min','max','integer','required','legacy','group','weaveType','weaveSourceSetting'],'setting');text(def.label,def.key);
+    allowed(def,['key','label','description','type','default','options','min','max','integer','required','legacy','group','weaveType','weaveSourceSetting','chainActionSourceSetting'],'setting');text(def.label,def.key);
     if(own(def,'description'))text(def.description,`${def.key} description`);
     if(own(def,'group')&&!['appearance','content','connections','advanced'].includes(def.group))fail(`${def.key}: invalid setting group.`);
     if(own(def,'weaveType')&&(def.type!=='text'||!['filter-controls','randomiser','counter','filter','form'].includes(def.weaveType)))fail(`${def.key}: invalid Weave type.`);
     if(own(def,'weaveSourceSetting')&&(!def.weaveType||definitions.get(def.weaveSourceSetting)?.type!=='string'))fail(`${def.key}: Weave source must name a String setting.`);
-    if(!['text','number','boolean','select','string','thread'].includes(def.type))fail(`${def.key}: unsupported setting type.`);
+    if(own(def,'chainActionSourceSetting')&&(def.type!=='chain'||definitions.get(def.chainActionSourceSetting)?.type!=='string'))fail(`${def.key}: Chain Action source must name a String setting.`);
+    if(!['text','number','boolean','select','string','thread','chain'].includes(def.type))fail(`${def.key}: unsupported setting type.`);
     if(own(def,'options')&&(def.type!=='select'||!Array.isArray(def.options)||!def.options.length||def.options.some(v=>typeof v!=='string')||new Set(def.options).size!==def.options.length))fail(`${def.key}: invalid options.`);
     if(def.type==='select'&&!def.options)fail(`${def.key}: select needs options.`);
     for(const bound of ['min','max'])if(own(def,bound)&&(def.type!=='number'||typeof def[bound]!=='number'||!Number.isFinite(def[bound])))fail(`${def.key}: invalid ${bound}.`);

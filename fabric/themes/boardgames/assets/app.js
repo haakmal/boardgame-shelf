@@ -101,7 +101,7 @@ export async function mountBoardgames({
   const homeURL = sourcePreview && currentURL.pathname.startsWith(new URL(previewURL).pathname) ? previewURL : base.href;
   const listeners = [];
   let alive = true, loading = 0, inputTicket = 0, inputKey = null;
-  let disposeInput = () => {}, disposeExtras = () => {}, extrasStarted = false, disposePlayChain = () => {};
+  let disposeInput = () => {}, disposeExtras = () => {}, extrasStarted = false;
   let manifest, games = [], history = [], stats = new Map(), schema, picker, played, pickerError = '', playedError = '', chosen = null, choiceTrigger = null;
   let pickerPending = !!options.weaves?.picker, playedPending = !!options.weaves?.played;
   let catalogSnapshot = null, pendingPlayedFocus = null;
@@ -135,28 +135,14 @@ export async function mountBoardgames({
     const count=control('drawCount','select','Games per draw');count.className='bg-draw-count';count.hidden=true;$('pick')?.after(count);
     controls.shortlist=make('section',undefined,'bg-shortlist');controls.shortlist.hidden=true;controls.shortlist.setAttribute('aria-label','Random game shortlist');$('selection')?.after(controls.shortlist);
   }
-  // An authored Chain is an optional placement, not a hardcoded replacement for
-  // the existing picker. Do not import or read Chain definitions before opening it.
+  // Headless bindings are optional and load only when used. Existing Weaves
+  // remain the default; no preview panel or Chain-specific layout is mounted.
   const playChainId=typeof options.playChain==='string'?options.playChain.trim():'';
-  if(page==='catalog'&&playChainId){
-    const panel=make('details',undefined,'bg-play-chain');panel.setAttribute('data-bg-play-chain','');
-    const summary=make('summary','Record a play'),body=make('div',undefined,'bg-play-chain-content');
-    body.setAttribute('data-knott-chain',playChainId);panel.append(summary,body);
-    const anchor=$('picker-status')||$('selection');
-    if(anchor)anchor.after(panel);else $('catalog')?.append(panel);
-    let requested=false;
-    listen(panel,'toggle',async()=>{
-      if(!panel.open||requested||!alive)return;requested=true;body.textContent='Loading Chain…';
-      try{
-        const {mountSavedChain}=await import('../../../weaves/chain-embed.js?v=04.20.3');
-        if(!alive)return;
-        const dispose=await mountSavedChain(body,{knott:client,writer:client,threads,basePath,id:playChainId,initialMode:'stage',isCurrent:()=>alive,validate:chain=>{
-          const actions=chain.stages.filter(stage=>stage.kind==='action');
-          if(actions.length!==1||actions[0].weave.source!==options.plays)throw Error('Choose a Chain with one create Action targeting the Play history String.');
-        }});
-        if(alive)disposePlayChain=dispose;else dispose();
-      }catch(error){if(alive){body.textContent=`Could not load Record play: ${error.message}`;requested=false;}}
-    });
+  const pickerChainId=typeof options.pickerChain==='string'?options.pickerChain.trim():'';
+  let pickerSession=null, pickerPlan=null, chosenPlayers=null;
+  if(page==='catalog'&&pickerChainId){
+    const players=control('pickerPlayers','input','Players for game picker');players.type='number';players.min='1';players.step='1';players.value='';players.placeholder='Players';players.className='bg-draw-count bg-picker-players';
+    $('pick')?.after(players);players.hidden=true;
   }
   const preferenceKey = `knott:boardgames:view:${base.href}`;
   try { storage ??= globalThis.localStorage; if (storage?.getItem(preferenceKey) === 'table') view = 'table'; } catch {}
@@ -244,7 +230,7 @@ export async function mountBoardgames({
     return sortGames(localMatches(),stats,order,modelOptions);
   }
   function candidates(records=visibleGames()) {try{return picker ? select(records,picker,{schema:thread?.sourceSnapshot()?.schema}) : [];}catch(error){pickerError=error.message;return [];}}
-  function clearShortlist(){drawEpoch++;shortlist=[];if(controls.shortlist){controls.shortlist.hidden=true;controls.shortlist.replaceChildren();}}
+  function clearShortlist(){drawEpoch++;pickerSession?.dispose();pickerSession=null;shortlist=[];if(controls.shortlist){controls.shortlist.hidden=true;controls.shortlist.replaceChildren();}}
   function updateFilterVisibility(){
     for(const node of [$('players'),$('category'),controls.duration,controls.availability]){
       if(!node)continue;const wrapper=node.closest('label')||node;wrapper.hidden=connectedFilter||(node===controls.duration&&!hasDuration);
@@ -281,6 +267,7 @@ export async function mountBoardgames({
   }
   function changeFilters(){
     if(!manifest)return;
+    if(pickerChainId)pickerError='';
     clearChoice();clearShortlist();
     const revision=thread?.snapshot().revision;
     applyLocalFilters();
@@ -309,12 +296,12 @@ export async function mountBoardgames({
       if(!alive||epoch!==pickerEpoch){stop();return;}pickerMount=stop;renderPicker();
     }catch(error){if(alive&&epoch===pickerEpoch){pickerError=error.message;renderPicker();}}
   }
-  function showShortlist(records){
+  function showShortlist(records,playerCount=null){
     clearChoice();shortlist=records;controls.shortlist.hidden=false;
     const heading=make('h2',`${plural(records.length,'game')} selected`),close=make('button','Close','bg-button bg-button-quiet');close.type='button';close.addEventListener('click',()=>{clearShortlist();$('pick').focus();});
     const header=make('div',undefined,'bg-shortlist-heading');header.append(heading,close);
     const rows=records.map(g=>{const row=make('div',undefined,'bg-shortlist-row'),copy=make('div');copy.append(gameTitle(g),make('p',`${playerLabel(g,modelOptions)} players${hasDuration?` · ${durationLabel(g,modelOptions)}`:''} · ${plural(stats.get(g.id).count,'play')}`,'bg-meta'));
-      const choose=make('button','Choose','bg-button');choose.type='button';choose.addEventListener('click',()=>{if(!shortlist.includes(g))return;clearShortlist();showChoice(g,true,$('pick')).catch(showError);});row.append(cover(g),copy,choose);return row;});
+      const choose=make('button','Choose','bg-button');choose.type='button';choose.addEventListener('click',()=>{if(!shortlist.includes(g))return;try{pickerSession?.choose(g.id);}catch(error){showError(error);return;}clearShortlist();showChoice(g,true,$('pick'),playerCount).catch(showError);});row.append(cover(g),copy,choose);return row;});
     controls.shortlist.replaceChildren(header,...rows);
   }
   function draftStatus() {
@@ -324,13 +311,52 @@ export async function mountBoardgames({
       node.textContent = state.storageWarning || 'Changes last for this visit only. Open Workbench to export them.';
     } else node.textContent = state.dirtyCount ? `${plural(state.dirtyCount, 'file')} with local changes. Open Workbench to publish.` : '';
   }
+  async function bindChainPlayed(host,game,ticket){
+    const current=()=>alive&&ticket===inputTicket;
+    let session,busy=false,closed=false;
+    const form=make('form',undefined,'bg-chain-play-form');
+    const label=make('label',undefined,'bg-field');label.append(make('span','Players'));
+    const input=make('input');input.type='number';input.min='1';input.step='1';input.required=true;input.setAttribute('aria-label','Players');
+    if(page==='catalog'&&chosen?.id===game.id&&chosenPlayers!==null)input.value=String(chosenPlayers);
+    const min=game[fields.games.minPlayers],max=game[fields.games.maxPlayers];
+    if(Number.isSafeInteger(min)&&min>0)input.min=String(min);
+    if(Number.isSafeInteger(max)&&max>0)input.max=String(max);
+    label.append(input);const submit=make('button','Record play','bg-button bg-button-primary');submit.type='submit';
+    const status=make('p','','bg-note');status.setAttribute('role','status');form.append(label,submit);host.replaceChildren(form,status);
+    const stop=()=>{closed=true;if(session&&!busy){session.dispose();session=null;}};disposeInput=stop;
+    // Use the existing project writer, validating this contextual play before
+    // staging it. Never substitute a different game, count or stale form.
+    let expected;
+    const writer={...client,async add(source,values){
+      if(!current()||closed||source!==options.plays||values[fields.plays.game]!==game.id||values[fields.plays.players]!==expected)throw Error('The selected play changed. Reopen Played.');
+      const latest=await client.get(options.games,game.id);if(!latest)throw Error('This game no longer exists.');
+      const lo=latest[fields.games.minPlayers],hi=latest[fields.games.maxPlayers],known=n=>Number.isSafeInteger(n)&&n>0;
+      if(!Number.isSafeInteger(expected)||expected<1||(known(lo)&&expected<lo)||(known(hi)&&expected>hi))throw Error(`Players must fit the supported range (${playerLabel(latest,modelOptions)}).`);
+      if(!current()||closed)throw Error('The selected play changed. Reopen Played.');
+      return client.add(source,values);
+    }};
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();if(busy||closed||submit.disabled||!current())return;
+      expected=Number(input.value);if(!input.value||!Number.isSafeInteger(expected)||expected<1){status.textContent='Enter a positive whole number of players.';return;}
+      busy=true;submit.disabled=true;input.disabled=true;status.textContent='Recording…';
+      try{
+        const {openDirectPlay}=await import('./chains.js?v=boardgames-01.15');
+        if(!current()||closed)return;
+        session=await openDirectPlay({knott:client,writer,id:playChainId,options,fields});if(!current()||closed)return;
+        const receipt=await session.record(game.id,expected);if(!receipt)throw Error('Play was not staged.');
+        if(current()&&!closed){status.textContent='Play recorded locally. Open Workbench to publish.';submit.textContent='Recorded';}
+      }catch(error){if(current()&&!closed){status.textContent=error.message;submit.disabled=false;input.disabled=false;}}
+      finally{busy=false;if(session){session.dispose();session=null;}}
+    });
+  }
   async function bindPlayed(game) {
     const host = $('played'); if (!host) return;
-    const id = options.weaves?.played || '', key = JSON.stringify([game.id, id, played, playedError, playedPending]);
+    const id = options.weaves?.played || '', key = JSON.stringify(playChainId?[game.id,playChainId]:[game.id, id, played, playedError, playedPending]);
     if (key === inputKey) return; // Preserve the Input's completed state on history refresh.
     inputKey = key;
     const ticket = ++inputTicket;
     disposeInput(); disposeInput = () => {};
+    if(playChainId){await bindChainPlayed(host,game,ticket);return;}
     if (playedPending) {
       const message = make('p', 'Loading Played…', 'knott-weave-status'); message.setAttribute('role', 'status');
       host.replaceChildren(message); return;
@@ -372,13 +398,14 @@ export async function mountBoardgames({
   function clearChoice({restoreFocus = false} = {}) {
     const trigger = choiceTrigger;
     choiceTrigger = null; pendingPlayedFocus = null;
-    chosen = null; inputKey = null; inputTicket++;
+    chosen = null; chosenPlayers=null; inputKey = null; inputTicket++;
     disposeInput(); disposeInput = () => {};
     if ($('selection')) $('selection').hidden = true;
     $('played')?.replaceChildren();
     if (restoreFocus) (trigger && doc.documentElement.contains(trigger) ? trigger : $('pick'))?.focus();
   }
-  async function showChoice(game, focus = false, trigger = null) {
+  async function showChoice(game, focus = false, trigger = null, playerCount=null) {
+    if(focus||chosen?.id!==game.id)chosenPlayers=playerCount;
     chosen = game;
     if (trigger) choiceTrigger = trigger;
     const record = stats.get(game.id);
@@ -389,7 +416,7 @@ export async function mountBoardgames({
     link.hidden = !href; if (href) link.href = href;
     await bindPlayed(game);
     if (focus && chosen?.id === game.id) {
-      if (playedPending) pendingPlayedFocus = {id: game.id, trigger};
+      if (playedPending&&!playChainId) pendingPlayedFocus = {id: game.id, trigger};
       else ($('played')?.querySelector('input') || $('played')?.querySelector('button, a'))?.focus();
     }
   }
@@ -461,6 +488,11 @@ export async function mountBoardgames({
     renderPicker(records);
   }
   function renderPicker(records = visibleGames()) {
+    if(pickerChainId){
+      $('pick').disabled=!records.length||filterPending||thread?.snapshot().status!=='ready';
+      $('picker-status').textContent=pickerError||`${plural(records.length,'catalogue game')}`;
+      return;
+    }
     const eligible = candidates(records);
     $('pick').disabled = !eligible.length || !pickerMount || !!pickerError || filterPending || thread?.snapshot().status!=='ready';
     $('picker-status').setAttribute('class', 'bg-note bg-picker-status');
@@ -542,11 +574,11 @@ export async function mountBoardgames({
       // Start independent reads together. Attach rejection handlers immediately:
       // supplementary failures must never hide an otherwise usable shelf.
       const settled = promise => Promise.resolve(promise).then(value => ({value}), error => ({error}));
-      const needsPicker = page === 'catalog' && !!options.weaves?.picker;
+      const needsPicker = page === 'catalog' && !pickerChainId && !!options.weaves?.picker;
       const needsFilter = page === 'catalog' && !!options.weaves?.filters;
       const schemaTask = settled(page === 'detail' || needsPicker || needsFilter ? client.schema(options.games) : Promise.resolve(null));
-      const weaveTask = settled(needsPicker || needsFilter || options.weaves?.played ? loadWeaves(client) : Promise.resolve([]));
-      const playSchemaTask = settled(options.weaves?.played ? client.schema(options.plays) : Promise.resolve(null));
+      const weaveTask = settled(needsPicker || needsFilter || (options.weaves?.played&&!playChainId) ? loadWeaves(client) : Promise.resolve([]));
+      const playSchemaTask = settled(options.weaves?.played && !playChainId ? client.schema(options.plays) : Promise.resolve(null));
       const [nextGames, plays] = await Promise.all([client.get(options.games), client.get(options.plays)]);
       const nextStats = playStats(nextGames, plays, options.recentPlays, modelOptions);
       if (!alive || ticket !== loading) return;
@@ -590,6 +622,7 @@ export async function mountBoardgames({
       const pickerReady = async () => {
         if (page !== 'catalog') return;
         let next = null, problem = '';
+        if(pickerChainId){pickerPending=false;renderPicker();return;}
         if (options.weaves?.picker) try {
           const [saved, structure] = await Promise.all([weaveTask, schemaTask]);
           if (saved.error) throw saved.error;
@@ -606,6 +639,7 @@ export async function mountBoardgames({
       };
       const playedReady = async () => {
         let next = null, problem = '';
+        if(playChainId){playedPending=false;return;}
         if (options.weaves?.played) try {
           const saved = await weaveTask;
           if (saved.error) throw saved.error;
@@ -672,17 +706,44 @@ export async function mountBoardgames({
     });
     for (const [hook, event] of [['search', 'input'], ['players', 'input'], ['category', 'change'], ['neglected', 'change']]) listen($(hook), event, () => {
       if (!manifest) return;
+      if(hook==='players'&&controls.pickerPlayers)controls.pickerPlayers.value=$('players').value;
       changeFilters();
     });
     for(const node of [controls.duration,controls.history,controls.availability])listen(node,node===controls.duration?'input':'change',changeFilters);
     listen(controls.sort,'change',()=>{order=controls.sort.value;renderCatalog();});
     listen(controls.reset,'click',()=>{for(const node of [$('players'),$('category'),controls.duration,controls.history,controls.availability])if(node)node.value='';$('neglected').checked=false;const reset=controls.filterHost.querySelector('button');if(reset&&!reset.disabled){reset.click();}changeFilters();});
-    listen(controls.drawCount,'change',async()=>{drawCount=Number(controls.drawCount.value);clearShortlist();await bindPicker();});
+    listen(controls.drawCount,'change',async()=>{drawCount=Number(controls.drawCount.value);clearShortlist();if(pickerChainId){pickerError='';renderPicker();}if(!pickerChainId)await bindPicker();});
+    listen(controls.pickerPlayers,'input',()=>{clearShortlist();pickerError='';renderPicker();});
     for (const button of doc.querySelectorAll('[data-bg-view]')) listen(button, 'click', () => {
       view = button.dataset.bgView; try { storage?.setItem(preferenceKey, view); } catch {}
       if (manifest) renderCatalog();
     });
     listen($('pick'),'click',async()=>{
+      if(pickerChainId){
+        if(filterPending||thread?.snapshot().status!=='ready'||!visibleGames().length)return;
+        clearShortlist();const epoch=++drawEpoch;let pending;
+        $('pick').disabled=true;pickerError='';$('picker-status').textContent='Loading picker…';
+        try{
+          const {openPicker}=await import('./chains.js?v=boardgames-01.15');
+          if(!alive||epoch!==drawEpoch)return;
+          pending=await openPicker({knott:client,id:pickerChainId,options,fields,thread:threadName,records:visibleGames()});
+          if(!alive||epoch!==drawEpoch)return;
+          const first=!pickerPlan;pickerPlan=pending.plan;
+          controls.pickerPlayers.hidden=!pickerPlan.players.length;
+          if(first){drawCount=pickerPlan.count;controls.drawCount.replaceChildren();optionList(controls.drawCount,[...new Set([1,3,5,drawCount])].sort((a,b)=>a-b).map(n=>[String(n),`${plural(n,'game')}`]));controls.drawCount.value=String(drawCount);}
+          controls.drawCount.hidden=!pickerPlan.quantity;
+          const pick=$('pick'),glyph=pick.querySelector('svg');if(pick.textContent!==pickerPlan.label)pick.replaceChildren(...(glyph?[glyph]:[]),make('span',pickerPlan.label));
+          // First click reveals authored contextual inputs; the next click is
+          // the explicit Draw. No random selection is made implicitly.
+          if(first){if(!controls.pickerPlayers.value&&$('players')?.value)controls.pickerPlayers.value=$('players').value;if((pickerPlan.players.length&&!controls.pickerPlayers.value)||pickerPlan.quantity){pickerError=pickerPlan.players.length?'Choose players and draw games.':'Choose draw quantity and draw games.';return;}}
+          const count=Number(controls.pickerPlayers.value);if(pickerPlan.players.length&&(!controls.pickerPlayers.value||!Number.isSafeInteger(count)||count<1))throw Error('Enter a positive whole number of players.');
+          const drawn=await pending.draw(count,drawCount);if(!alive||epoch!==drawEpoch)return;
+          const allowed=new Map(visibleGames().map(g=>[g.id,g]));if(drawn.some(g=>!allowed.has(g.id)))throw Error('Catalogue changed. Draw again.');
+          if(drawn.length){pickerSession=pending;pending=null;showShortlist(drawn.map(g=>allowed.get(g.id)),pickerPlan.players.length?count:null);}else pickerError='No eligible games. Adjust the filters or player count.';
+        }catch(error){if(alive&&epoch===drawEpoch)pickerError=error.message;}
+        finally{pending?.dispose();if(alive&&epoch===drawEpoch)renderPicker();}
+        return;
+      }
       if(!pickerMount||filterPending||!candidates().length)return;
       const epoch=++drawEpoch, mount=pickerMount;const result=await mount.draw();
       if(!alive||epoch!==drawEpoch||mount!==pickerMount||!result?.result)return;
@@ -692,7 +753,7 @@ export async function mountBoardgames({
   }
   const unsubscribe = client.subscribe('*', refresh);
   await refresh();
-  return () => { alive = false; loading++; inputTicket++; unsubscribe();stopThread();filterEpoch++;pickerEpoch++;pickerMount?.();filterDispose();disposeInput(); disposeExtras();disposePlayChain();threads.dispose();disposeAppearance(); listeners.forEach(dispose => dispose()); };
+  return () => { alive = false; loading++; inputTicket++; unsubscribe();stopThread();filterEpoch++;pickerEpoch++;pickerMount?.();filterDispose();disposeInput(); disposeExtras();pickerSession?.dispose();threads.dispose();disposeAppearance(); listeners.forEach(dispose => dispose()); };
 }
 
 if (typeof document !== 'undefined' && document.querySelector('[data-bg-page]')) {

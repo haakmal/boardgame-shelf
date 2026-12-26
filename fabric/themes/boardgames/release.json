@@ -1,10 +1,10 @@
 {
   "name": "boardgames",
-  "version": "01.14",
+  "version": "01.15",
   "date": "2026-12-26",
   "requiresKnott": "0.6.0-rc.5",
-  "requiresKnottRelease": "04.20.3",
-  "archive": "knott-boardgames-01.14-record-play-chain-update.tar",
+  "requiresKnottRelease": "04.20.7",
+  "archive": "knott-boardgames-01.15-headless-chains-update.tar",
   "walkthrough": "docs/WALKTHROUGH.md",
   "changelog": "docs/CHANGELOG.md"
 }

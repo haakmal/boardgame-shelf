@@ -1,3 +1,10 @@
+# 01.15 — Headless Chains
+
+- Remove the experimental catalogue Chain panel. Direct play uses the existing Played area, with a player count and explicit Record play action.
+- Optional Game picker Chain uses the existing shortlist and selected-game interface; it runs read-only against the current catalogue snapshot, and never runs an Action on selection.
+- Direct and picker connections use named Chain selectors. Blank settings retain standalone Weaves. No hardcoded IDs, data migration or settings overwrite.
+- Requires Knott 04.20.7. Chain code loads only on explicit picker or play interaction. The headless logger stages local drafts; Direct Push remains available via the existing standalone logger.
+
 # 01.14 — Record play Chain
 
 - Optional saved Chain placement in the catalogue. Lazy-mount on disclosure; no Chain requests before opening.

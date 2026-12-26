@@ -1,11 +1,11 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {mountThemeConfiguration} from './theme-configuration.js?v=04.16';
-import {loadThemeContract} from '../core/theme-contract.js?v=04.15';
+import {mountThemeConfiguration} from './theme-configuration.js?v=04.20.5';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.20.5';
 import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5';
 import { el, button, icon, helpHint } from './dom.js';
 import { formField } from './forms.js';
 
-/** Website settings stay pending here until the project dialog saves them. */
+/** Website settings stay pending here until the Settings workspace saves them. */
 export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabric,strings:{}}, projectRoot, isCurrent, onChange, onError}) {
   const originalTheme = fabric.theme || 'index';
   let selected = originalTheme, ids = themeIds(fabric), checking = false, request = 0;
@@ -13,7 +13,7 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
   let configuration;
   const dirty = () => selected !== originalTheme || additions.size > 0 || !!configuration?.dirty;
   const heading = el('div', null, 'section-heading');
-  heading.append(el('h3', 'Website'), helpHint('Choose the website theme, then Save and Publish. This setting belongs to the project; Workbench mode and density stay in this browser.', 'Help: Website appearance'));
+  heading.append(el('h3', 'Website'), helpHint('Choose the website theme, then Save to stage the change. Publish the staged files to apply it to the website.', 'Help: Website appearance'));
   const theme = formField('Theme', selected, value => {
     request++; checking = false; selected = value; update(); return configuration.show(selected);
   }, {options: ids, hint: 'The selected theme supplies website styles and page templates. Preview opens its source page without saving this choice.'});
@@ -42,11 +42,12 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
     } finally {
       if (isCurrent() && ticket === request) { checking = false; update(); }
     }
-  }, 'quiet', 'plus');
+  }, '', 'plus');
   add.id = 'theme-add';
   addBody.append(folder.wrapper, add);
   const details=el('div',null,'theme-configuration-host');
-  host.append(heading, theme.wrapper, previewRow, details, addArea);
+  const chooser=el('section',null,'settings-form-section');chooser.append(heading,theme.wrapper,previewRow,addArea);
+  host.append(chooser,details);
   configuration=mountThemeConfiguration({host:details,knott,manifest,isCurrent,onChange:()=>update(),onError});
   void configuration.show(selected);
 
@@ -70,6 +71,7 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
   update();
 
   return {
+    showSection(section){chooser.hidden=section!=='appearance';configuration.showSection(section);},
     get dirty() { return dirty(); },
     get checking() { return checking; },
     async prepareSave() {
@@ -86,7 +88,7 @@ export function mountSiteAppearance({host, knott, fabric = {}, manifest = {fabri
         if (choice !== originalTheme) patch.theme = choice;
         if (additions.size) {
           // Registration is append-only. Preserve themes another editor added
-          // while this dialog was open instead of saving an older whole list.
+          // while Settings was open instead of saving an older whole list.
           const latest = await knott.config();
           if (!isCurrent() || ticket !== request) return null;
           patch.themes = [...new Set([...themeIds(latest.fabric), ...additions])];

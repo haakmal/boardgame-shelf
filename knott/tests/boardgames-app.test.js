@@ -799,19 +799,45 @@ const recordPlayChain={id:'record-a-play',name:'Record a play',stages:[
   {id:'choose',name:'Choose game',kind:'selection',weave:{type:'selection',source:'games'},connections:{collection:{stage:'draw',port:'records'}}},
   {id:'record',name:'Record play',kind:'action',weave:{name:'Record play',type:'form',source:'plays',control:'button',mode:'create',buttonLabel:'Record play',values:{game_id:{context:'game'},date:{context:'day'},players:{context:'players'}}},connections:{game:{stage:'choose',port:'id'},day:{stage:'day',port:'value'},players:{stage:'players',port:'value'}}}
 ]};
-test('optional Record play Chain is lazy, preserves the picker and stages exactly one confirmed play',async t=>{
-  let chainReads=0;const state=await project();state.files.set('fabric/weaves/chains.yaml',stringify([recordPlayChain]));
-  const manifest=parse(state.files.get('knott.yaml'));manifest.fabric={...manifest.fabric,theme:'boardgames',themeSettings:{boardgames:{settings:{play_chain:'record-a-play'}}}};state.files.set('knott.yaml',stringify(manifest));state.files.set('fabric/themes/boardgames/theme.yaml',await readFile(new URL('../../fabric/themes/boardgames/theme.yaml',import.meta.url),'utf8'));
-  const originalRead=state.client.readFile;state.client.readFile=async(...args)=>{if(args[0]==='fabric/weaves/chains.yaml')chainReads++;return originalRead(...args);};
-  const {doc,hooks}=boardgameDocument({built:true});const dispose=await mountBoardgames({document:doc,location:{href:base.href},base,client:state.client,options:structuredClone(options),storage:state.storage});t.after(dispose);
-  const panel=doc.querySelector('[data-bg-play-chain]');assert.ok(panel);assert.equal(chainReads,0);assert.equal(panel.open,false);assert.ok(hooks.pick);
-  panel.open=true;await panel.fire('toggle');assert.equal(chainReads,1);assert.ok(panel.querySelector('.knott-chain-view'));assert.equal(doc.querySelectorAll('link[data-knott-chain-style]').length,1);
-  const control=label=>panel.querySelectorAll('input,select').find(n=>n.getAttribute('aria-label')===label);
-  const change=async(label,value,event='change')=>{const n=control(label);assert.ok(n,label);n.value=value;await n.fire(event);};
-  const stage=(name,action)=>{const card=panel.querySelectorAll('.loom-chain-run-stage').find(n=>n.querySelector('h3').textContent===name);assert.ok(card,name);const b=button(card,action);assert.ok(b,action);return b;};
-  const fill=async()=>{await change('Player count','3','input');await change('Date played','2026-12-26','input');await stage('Eligible games','Run').fire('click');await stage('Draw games','Draw').fire('click');const selection=control('Choose game');assert.equal(selection.options.length,2);const game=selection.options[1].value;await change('Choose game',game);return game;};
-  await change('Chain execution mode','test');await fill();await stage('Record play','Test Action').fire('click');assert.match(panel.textContent,/Validated · not saved/);assert.equal(state.client.changes().length,0);
-  await change('Chain execution mode','stage');const game=await fill();const confirm=globalThis.confirm;try{globalThis.confirm=()=>false;await stage('Record play','Record play').fire('click');assert.equal(state.client.changes().length,0);globalThis.confirm=()=>true;await stage('Record play','Record play').fire('click');assert.match(panel.textContent,/Record staged/);assert.ok(stage('Record play','Record play').disabled);assert.equal((await state.client.get('plays')).length,4);assert.ok((await state.client.get('plays')).some(p=>p.game_id===game&&p.players===3&&p.date==='2026-12-26'));assert.equal(state.client.changes().length,1);}finally{globalThis.confirm=confirm;}
-  panel.open=false;await panel.fire('toggle');panel.open=true;await panel.fire('toggle');assert.equal(chainReads,1);assert.match(panel.textContent,/Record staged/);assert.ok(doc.querySelector('.knott-chain-workbench').href.endsWith('/renamed-fork/knott/'));await until(()=>hooks.collection.querySelectorAll('.bg-card-title').length>0);
+const directPlayChain={id:'direct-log',name:'Log a known game',stages:[
+  {id:'my-game',name:'Known game',kind:'input',outputs:{value:{type:'reference',source:'games'}},connections:{}},
+  {id:'my-count',name:'Players',kind:'input',outputs:{value:{type:'number'}},connections:{}},
+  {id:'my-day',name:'Date',kind:'input',outputs:{value:{type:'date'}},connections:{}},
+  {...structuredClone(recordPlayChain.stages.at(-1)),connections:{game:{stage:'my-game',port:'value'},players:{stage:'my-count',port:'value'},day:{stage:'my-day',port:'value'}}}
+]};
+const savedChains=({files})=>files.set('fabric/weaves/chains.yaml',stringify([directPlayChain,recordPlayChain]));
+test('headless direct play is lazy, compact and stages exactly one contextual play',async t=>{
+  let chainReads=0;const state=await mount(t,{settings:{...options,playChain:'direct-log'},prepare(state){savedChains(state);const original=state.client.readFile;state.client.readFile=async(...args)=>{if(args[0]==='fabric/weaves/chains.yaml')chainReads++;return original(...args);};}});
+  const {doc,hooks,client}=state;assert.equal(doc.querySelector('[data-bg-play-chain]'),null);assert.equal(chainReads,0);assert.ok(hooks.pick);
+  await logButton(hooks,'Azul').fire('click');const form=hooks.played.querySelector('form'),input=form.querySelector('input'),save=button(form,'Record play');assert.ok(form);assert.equal(chainReads,0);assert.equal(client.changes().length,0);
+  input.value='9';await form.fire('submit');assert.match(hooks.played.textContent,/supported range/);assert.equal(client.changes().length,0);
+  input.value='3';await form.fire('submit');assert.equal(chainReads,2);assert.equal((await client.get('plays')).length,4);const entry=(await client.get('plays')).at(-1);assert.equal(entry.game_id,'azul');assert.equal(entry.players,3);assert.match(entry.date,/^\d{4}-\d{2}-\d{2}$/);assert.match(hooks.played.textContent,/recorded locally/);assert.equal(save.disabled,true);await form.fire('submit');assert.equal((await client.get('plays')).length,4);
+  assert.ok(!doc.querySelector('.knott-chain-view'));assert.equal(client.changes().length,1);
 });
-test('unconfigured or invalid Record play Chain leaves the ordinary theme usable',async t=>{const plain=await mount(t);assert.equal(plain.doc.querySelector('[data-bg-play-chain]'),null);const invalid=await mount(t,{settings:{...options,playChain:'not-found'}});const panel=invalid.doc.querySelector('[data-bg-play-chain]');panel.open=true;await panel.fire('toggle');assert.match(panel.textContent,/Saved Chain not found/);assert.ok(invalid.hooks.pick);assert.equal(invalid.client.changes().length,0);});
+test('headless direct play rejects longer or missing Chains without silently staging through the fallback',async t=>{
+  for(const id of ['record-a-play','missing']){const {hooks,client}=await mount(t,{settings:{...options,playChain:id},prepare:savedChains});await logButton(hooks,'Azul').fire('click');const form=hooks.played.querySelector('form');form.querySelector('input').value='3';await form.fire('submit');assert.match(hooks.played.textContent,/Direct play needs|Saved Chain not found/);assert.equal(client.changes().length,0);}
+});
+test('headless picker runs authored filter, draw and selection against the current shelf; never writes',async t=>{
+  const {hooks,doc,client}=await mount(t,{settings:{...options,pickerChain:'record-a-play',playChain:'direct-log'},prepare:savedChains});assert.equal(doc.querySelector('[data-bg-play-chain]'),null);assert.equal(client.changes().length,0);
+  await hooks.pick.fire('click');const players=doc.querySelector('[data-bg-picker-players]');assert.equal(players.hidden,false);assert.match(hooks['picker-status'].textContent,/Choose players/);
+  players.value='3';await players.fire('input');await change(hooks,'search','Azul');await hooks.pick.fire('click');const shortlist=doc.querySelector('.bg-shortlist');assert.equal(shortlist.hidden,false);assert.match(shortlist.textContent,/Azul/);assert.doesNotMatch(shortlist.textContent,/Root|Spare/);assert.equal(client.changes().length,0);
+  await button(shortlist,'Choose').fire('click');assert.equal(hooks['selected-title'].textContent,'Azul');assert.equal(client.changes().length,0);const form=hooks.played.querySelector('form');assert.equal(form.querySelector('input').value,'3');await form.fire('submit');assert.equal((await client.get('plays')).length,4);
+});
+test('named contract connections accept both Chain IDs without modifying data',async t=>{
+ const contract=await readFile(new URL('../../fabric/themes/boardgames/theme.yaml',import.meta.url),'utf8');
+ const {hooks,doc,client}=await mount(t,{prepare(state){savedChains(state);state.files.set('fabric/themes/boardgames/theme.yaml',contract);const m=parse(state.files.get('knott.yaml'));m.fabric={...m.fabric,themeSettings:{boardgames:{settings:{play_chain:'direct-log',picker_chain:'record-a-play'}}}};state.files.set('knott.yaml',stringify(m));}});
+ assert.equal(doc.querySelector('[data-bg-play-chain]'),null);await logButton(hooks,'Azul').fire('click');assert.ok(hooks.played.querySelector('.bg-chain-play-form'));assert.equal(client.changes().length,0);
+});
+test('headless direct logging works on a game detail page and uses the local date',async t=>{
+ const {hooks,client}=await mount(t,{page:'detail',path:'fabric/themes/boardgames/knot.html?game=azul',settings:{...options,playChain:'direct-log'},prepare:savedChains});
+ await until(()=>!!hooks.played.querySelector('form'));const form=hooks.played.querySelector('form');form.querySelector('input').value='4';await form.fire('submit');const entry=(await client.get('plays')).at(-1),d=new Date();assert.equal(entry.game_id,'azul');assert.equal(entry.players,4);assert.equal(entry.date,`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+});
+test('headless picker supports connected draw quantity and invalidates old shortlists on filter changes',async t=>{
+ const chain=structuredClone(recordPlayChain);chain.stages.unshift({id:'quantity',name:'Quantity',kind:'input',outputs:{value:{type:'number'}},connections:{}});chain.stages.find(s=>s.id==='draw').connections.quantity={stage:'quantity',port:'value'};
+ const {hooks,doc,client}=await mount(t,{settings:{...options,pickerChain:chain.id},prepare:({files})=>files.set('fabric/weaves/chains.yaml',stringify([chain]))});
+ await hooks.pick.fire('click');const players=doc.querySelector('[data-bg-picker-players]'),count=doc.querySelector('[data-bg-draw-count]');assert.equal(count.hidden,false);players.value='3';await players.fire('input');count.value='3';await count.fire('change');await hooks.pick.fire('click');const list=doc.querySelector('.bg-shortlist');assert.equal(list.hidden,false);assert.equal(list.querySelectorAll('.bg-shortlist-row').length,2);const old=button(list,'Choose');await change(hooks,'search','Azul');assert.equal(list.hidden,true);await old.fire('click');assert.equal(hooks.selection.hidden,true);assert.equal(client.changes().length,0);
+});
+test('headless direct logging rejects storage-unavailable writers',async t=>{
+ const {hooks,client}=await mount(t,{settings:{...options,playChain:'direct-log'},prepare(state){savedChains(state);state.client.status=()=>({storageAvailable:false,dirtyCount:0});}});
+ await logButton(hooks,'Azul').fire('click');const form=hooks.played.querySelector('form');form.querySelector('input').value='3';await form.fire('submit');assert.match(hooks.played.textContent,/durable project draft writer/);assert.equal(client.changes().length,0);
+});

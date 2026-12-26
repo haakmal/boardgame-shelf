@@ -545,5 +545,5 @@ test('saved Chain placement keeps definition and lazy runtime under project pref
   assert.match(await read(root,'dist/index.html'), /data-knott-chain="chain"/);
   assert.match(await read(root,'dist/index.html'), /src="\/chain-fork\/fabric\/weaves\/embed\.js\?v=04\.20\.3"/);
   assert.equal(await read(root,'dist/fabric/weaves/chains.yaml'),definition);
-  for(const name of ['chain-view.js','chain-embed.js','chain.css']) assert.equal(await read(root,`dist/fabric/weaves/${name}`),await read(root,`fabric/weaves/${name}`));
+  for(const name of ['chain-view.js','chain-embed.js','chain-session.js','chain.css']) assert.equal(await read(root,`dist/fabric/weaves/${name}`),await read(root,`fabric/weaves/${name}`));
 });

@@ -5,7 +5,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.19.4';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.3';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.7';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -15,10 +15,10 @@ import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.
 import {structuredSchemaEditor} from './structured-editor.js?v=04.20.3';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {loadThemeContract} from '../core/theme-contract.js?v=04.15';
+import {loadThemeContract} from '../core/theme-contract.js?v=04.20.5';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.20.2';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.20.5';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
@@ -32,7 +32,7 @@ import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance } from './appearance.js';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.16';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.20.5';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
@@ -58,6 +58,9 @@ let activeWorkspace = 'workbench', loom = null, loomMount = null, loomModule = n
 let benchPending = new Set(), benchRefresh = null;
 let projectManifest, projectConfigTicket=0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
+let settingsVisible=false;
+const websiteSections={preferences:'settings-preferences',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
+const settingsSections={...websiteSections,'local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings',repository:'project-settings',publishing:'publishing-settings'};
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
 let recordSnapshot = null, renderedKnots = null, editorialFilter='all', readyBaseCache=null;
@@ -166,7 +169,7 @@ async function operation(action,{announce=false}={}) {
   uiBusy = true;
   $('workspace').inert = true;
   $('loom-workspace').inert = true;
-  $('project-detail').inert = true; $('project-actions').inert = true;
+  $('project-detail').inert = true; $('project-actions').inert = true; $('settings-navigation').inert=true;
   document.querySelector('.top').inert = true;
   // The update panel announces through the non-inert project-state live region.
   if(!announce)document.body.setAttribute('aria-busy','true');
@@ -174,7 +177,7 @@ async function operation(action,{announce=false}={}) {
   try { return await action(); }
   finally {
     uiBusy = false; $('workspace').inert = false; $('loom-workspace').inert = false;
-    $('project-detail').inert = false; $('project-actions').inert = false; document.querySelector('.top').inert = false;
+    $('project-detail').inert = false; $('project-actions').inert = false; $('settings-navigation').inert=false; document.querySelector('.top').inert = false;
     document.body.removeAttribute('aria-busy'); updateStatus();
     if(pendingProjectFocus){restoreProjectFocus(pendingProjectFocus);pendingProjectFocus=null;}
     if(activeWorkspace==='workbench')await flushBenchChanges();
@@ -227,7 +230,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.3').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.7').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -238,7 +241,7 @@ function mountLoomOnce() {
   const host=$('loom-workspace');
   if(!loomMount){
     const loading=el('p','Loading Loom…','hint'), panel=el('div',null,'loom-test');loading.setAttribute('role','status');panel.append(loading);host.replaceChildren(panel);host.setAttribute('aria-busy','true');
-    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott,notify,onDirty:updateStatus,active:activeWorkspace==='loom',isVisible:()=>activeWorkspace==='loom'})).then(controller=>{
+    loomMount=loadLoomModule().then(({mountLoom})=>mountLoom({host,knott,notify,onDirty:updateStatus,active:activeWorkspace==='loom'&&!settingsVisible,isVisible:()=>activeWorkspace==='loom'&&!settingsVisible})).then(controller=>{
       loom=controller;host.removeAttribute('aria-busy');return controller;
     }).catch(error=>{
       loomMount=null;host.removeAttribute('aria-busy');
@@ -248,7 +251,9 @@ function mountLoomOnce() {
   return loomMount;
 }
 async function switchWorkspace(next) {
-  if(uiBusy || projectEditor || (next===activeWorkspace && (next!=='loom'||loom)))return;
+  if(uiBusy)return;
+  if(settingsVisible){if(!canLeaveProject())return;closeProject(true);}
+  if(projectEditor || (next===activeWorkspace && (next!=='loom'||loom)))return;
   const ticket=++workspaceRequest;
   activeWorkspace=next;
   $('workspace').hidden=next!=='workbench';$('loom-workspace').hidden=next!=='loom';
@@ -269,7 +274,7 @@ async function switchWorkspace(next) {
     const wasMounted=!!loom;
     if(!loom) await mountLoomOnce();
     // The last requested view wins, even if the first import is still pending.
-    if(ticket!==workspaceRequest){if(activeWorkspace!=='loom')void loom.setActive(false);return;}
+    if(ticket!==workspaceRequest||settingsVisible){if(activeWorkspace!=='loom'||settingsVisible)void loom.setActive(false);return;}
     const refreshing=loom.setActive(true);
     if(!wasMounted && document.activeElement===host)restoreFocus();
     await refreshing;
@@ -278,21 +283,48 @@ async function switchWorkspace(next) {
 function canLeaveProject() {
   return !uiBusy && (!projectEditor?.dirty || confirm('Discard the unsaved changes in these project settings? Previously saved drafts will remain.'));
 }
+function setSettingsVisible(visible) {
+  if(settingsVisible===visible)return;
+  settingsVisible=visible;
+  const dialog=$('project-dialog'), page=$('settings-content-area');
+  if(visible){
+    if(dialog.open)dialog.close();
+    document.body.append($('toast'));
+    $('settings-publishing-nav').append($('publishing-tabs'));
+    page.append($('project-head'),$('project-detail'),$('project-actions'));
+    ++workspaceRequest;void loom?.setActive(false);
+  }else{
+    dialog.append($('project-head'),$('publishing-tabs'),$('project-detail'),$('project-actions'));
+    if(activeWorkspace==='loom')void loom?.setActive(true).catch(showError);
+  }
+  $('settings-workspace').hidden=!visible;
+  $('workspace').hidden=visible||activeWorkspace!=='workbench';$('loom-workspace').hidden=visible||activeWorkspace!=='loom';
+  $('settings-view').setAttribute('aria-pressed',String(visible));
+  $('workbench-view').setAttribute('aria-pressed',String(!visible&&activeWorkspace==='workbench'));
+  $('loom-view').setAttribute('aria-pressed',String(!visible&&activeWorkspace==='loom'));
+  $('skip-workspace').href=visible?'#settings-workspace':activeWorkspace==='loom'?'#loom-workspace':'#browser';
+  document.title=`Knott / ${visible?'Settings':activeWorkspace==='loom'?'Loom':'Workbench'}`;
+  $('project-close').setAttribute('aria-label',visible?'Return to workspace':'Close project dialog');
+  $('project-close').title=visible?'Return to workspace':'Close project dialog';
+}
+function selectSettingsSection(section,title){
+  for(const [key,id] of Object.entries(settingsSections))$(id).setAttribute('aria-pressed',String(key===section));
+  $('project-title').textContent=title;
+  $('project-detail').scrollTop=0;
+}
 function projectPanel(title,kind) {
   if(!canLeaveProject())return null;
-  const dialog=$('project-dialog');
-  if(!dialog.open)projectReturnFocus=document.activeElement;
+  const dialog=$('project-dialog'),page=Object.hasOwn(settingsSections,kind);
+  if(!projectEditor)projectReturnFocus=document.activeElement;
   projectEditor={kind,dirty:false};
+  setSettingsVisible(page);
   dialog.classList.toggle('configuration-dialog',kind==='configuration');
-  const publishingTabs={repository:'project-settings',publishing:'publishing-settings'};
-  const settingsTabs={appearance:'appearance','local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings'};
-  $('publishing-tabs').hidden=!publishingTabs[kind];$('settings-tabs').hidden=!settingsTabs[kind];
-  for(const [section,id] of Object.entries({...publishingTabs,...settingsTabs}))$(id).setAttribute('aria-pressed',String(section===kind));
-  $('project-title').textContent=publishingTabs[kind]?'Publishing':settingsTabs[kind]?'Settings':title;$('project-state').textContent='';
+  $('publishing-tabs').hidden=!page;
+  selectSettingsSection(kind,title);$('project-state').textContent='';
   $('project-detail').replaceChildren();$('project-actions').replaceChildren();
-  if(!dialog.open){dialog.append($('toast'));dialog.showModal();}
-  const activeTab=publishingTabs[kind]||settingsTabs[kind];
-  if(activeTab)$(activeTab).focus();else $('project-title').focus();
+  if(!page&&!dialog.open){dialog.append($('toast'));dialog.showModal();}
+  const activeTab=settingsSections[kind];
+  if(page&&activeTab)$(activeTab).focus();else $('project-title').focus();
   return projectEditor;
 }
 function modifiedProject() { if(projectEditor){projectEditor.dirty=true;$('project-state').textContent='Unsaved';} }
@@ -305,7 +337,7 @@ function restoreProjectFocus(preferred) {
 }
 function closeProject(force=false) {
   if(!force&&!canLeaveProject())return;
-  projectEditor=null;$('project-dialog').close();document.body.append($('toast'));
+  projectEditor=null;setSettingsVisible(false);if($('project-dialog').open)$('project-dialog').close();document.body.append($('toast'));
   const target=projectReturnFocus||$(activeWorkspace==='loom'?'loom-view':'workbench-view');
   projectReturnFocus=null;
   if(uiBusy)pendingProjectFocus=target;else restoreProjectFocus(target);
@@ -1321,7 +1353,9 @@ async function configuration() {
     })});
   if(mounted && projectEditor===current) current.save=mounted.submit;
 }
-function appearance() {
+function appearance(section='appearance') {
+  if(uiBusy)return;
+  if(projectEditor?.kind==='appearance'&&settingsVisible){projectEditor.showSection(section);return;}
   const manifest=projectManifest;
   const current = projectPanel('Appearance', 'appearance');
   if (!current) return;
@@ -1341,8 +1375,10 @@ function appearance() {
     options: ['comfortable', 'compact']
   });
   density.input.name = 'appearance-density';
-  $('project-detail').append(heading, mode.wrapper, density.wrapper);
-  let website;
+  const preferences=el('section',null,'settings-form-section');preferences.append(heading,mode.wrapper,density.wrapper);
+  const websiteHost=el('div',null,'settings-website');
+  $('project-detail').append(preferences,websiteHost);
+  let website, activeSection=section;
   const saveAppearance = safe(async () => {
     if (projectEditor !== current || uiBusy || !website?.dirty || website.checking) return;
     await operation(async () => {
@@ -1358,16 +1394,26 @@ function appearance() {
   save.id = 'appearance-save'; save.disabled = true;
   current.save = saveAppearance;
   website = mountSiteAppearance({
-    host: $('project-detail'), knott, fabric: manifest.fabric, manifest, projectRoot,
+    host: websiteHost, knott, fabric: manifest.fabric, manifest, projectRoot,
     isCurrent: () => projectEditor === current,
     onChange: ({dirty, checking}) => {
       if (projectEditor !== current) return;
       current.dirty = dirty; $('project-state').textContent = dirty ? 'Unsaved' : '';
       save.disabled = !dirty || checking;
+      save.hidden=activeSection==='preferences'&&!dirty;
     },
     onError: showError
   });
-  $('project-actions').append(el('span', null, 'grow'), button('Done', () => closeProject(), 'quiet'), save);
+  const scope=el('span','Project settings · Save stages changes locally','field-hint');
+  $('project-actions').append(scope,el('span', null, 'grow'), button('Done', () => closeProject(), ''), save);
+  current.showSection=section=>{
+    activeSection=section;const local=section==='preferences';preferences.hidden=!local;websiteHost.hidden=local;save.hidden=local&&!website.dirty;
+    website.showSection(local?'appearance':section);
+    scope.textContent=local?(website.dirty?'Local preferences apply immediately. Website changes are pending.':'Local preferences apply immediately.'):'Project settings · Save stages changes locally';
+    selectSettingsSection(section,({preferences:'Preferences',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
+    $(websiteSections[section]).focus();
+  };
+  current.showSection(section);
 }
 function savePreference(key,value) { try{localStorage.setItem(key,value);}catch{notify('This preference will last for this visit only.');} }
 function rememberPublication(value) {
@@ -1910,8 +1956,10 @@ $('list-view').onclick=()=>{view='list';renderRecords();};$('table-view').onclic
 $('select-mode').onclick=toggleSelectionMode;
 function closeEditor(){if(uiBusy)return;if(isSelectionEditor()){if(!canLeave())return;editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
-$('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(appearance);
-$('configuration').onclick=safe(configuration);$('appearance').onclick=safe(appearance);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
+$('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(()=>appearance());
+$('settings-view').onclick=safe(()=>appearance());
+for(const [section,id] of Object.entries(websiteSections))$(id).onclick=safe(()=>appearance(section));
+$('configuration').onclick=safe(configuration);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);

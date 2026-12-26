@@ -22,3 +22,8 @@
 .knott-chain-view .loom-chain-error { border-left:2px solid currentColor; padding-left:.75rem; font-size:.85rem; overflow-wrap:anywhere; }
 .knott-chain-view .knott-chain-workbench { align-self:flex-start; font-size:.85rem; }
 .knott-chain-view [hidden] { display:none!important; }
+
+/* Published presentation is deliberately quieter than the authoring preview. */
+.knott-chain-standard .loom-chain-run-stage { border:0; border-top:1px solid var(--border,var(--line,currentColor)); border-radius:0; padding:1rem 0 0; }
+.knott-chain-standard .loom-chain-run-stage>input,.knott-chain-standard .loom-chain-run-stage>select { box-sizing:border-box; width:100%; max-width:100%; }
+.knott-chain-standard [role=status]:empty { display:none; }

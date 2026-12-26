@@ -17,6 +17,7 @@
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --font-size: 14px;
   --radius: 5px;
+  --space-half: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -24,6 +25,13 @@
   --space-6: 24px;
   --space-8: 32px;
   --control-height: 36px;
+  --compact-control-height: 30px;
+  --toolbar-control-height: 32px;
+  --help-size: 24px;
+  --label-size: 13px;
+  --hint-size: 12px;
+  --hint-line-height: 1.5;
+  --destructive-text: #b91c1c;
   --row-pad: 12px;
   --gutter: 24px;
   --inspector-width: clamp(360px, 40vw, 600px);
@@ -43,5 +51,6 @@
   --strong-border: #777;
   --success: #4ade80;
   --error: #ff6b6b;
+  --destructive-text: #ff8b8b;
 }
 :root[data-density="compact"] { --row-pad: 8px; --font-size: 13px; }

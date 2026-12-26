@@ -101,3 +101,24 @@ test('Connected Randomiser draws only eligible records, Selection invalidates an
   const bad=structuredClone(stages);bad[5].weave.source='plays';await assert.rejects(createWeaveChain({knott:k,stages:bad}),/incompatible/);
   const live=await createWeaveChain({knott:k,writer:k,stages,random:()=>0});live.setInput('players',{value:5});live.setInput('day',{value:'2026-12-26'});live.setInput('quantity',{value:1});await live.run('eligible');await live.run('draw');live.choose('choose','carcassonne');assert.deepEqual(k.changes(),[]);await live.execute('save');assert.equal(k.changes().length,1);assert.equal((await k.get('plays')).length,4);live.dispose();
 });
+
+test('Headless saved Chain sessions are isolated, read-only by default, and stage only on explicit execution',async()=>{
+  const {openSavedChainSession}=await import('../../fabric/weaves/chain-session.js');
+  const {saveChain}=await import('../workbench/loom-chains.js');
+  const k=fixture(),stages=example.map(s=>({...s,name:s.id,connections:s.connections??{}}));
+  await saveChain(k,{id:'direct-play',name:'Direct play',stages},null);
+  const baseline=k.changes().length;let factoryCalls=0;
+  const read=await openSavedChainSession({knott:k,id:'direct-play',writer:()=>{factoryCalls++;return k;}});
+  const write=await openSavedChainSession({knott:k,id:'direct-play',mode:'stage',writer:()=>{factoryCalls++;return k;},validate:chain=>assert.equal(chain.stages.at(-1).weave.source,'plays')});
+  assert.equal(factoryCalls,1);assert.equal(read.mode,'read');assert.equal(write.graph.stages.at(-1).inputs.game.source,'games');
+  for(const s of [read,write]){s.setInput('game',{value:'carcassonne'});s.setInput('players',{value:5});s.setInput('day',{value:'2026-12-26'});}
+  await read.run('eligible');await read.run('count');assert.equal(state(read,'count').outputs.count,3);assert.equal(state(write,'count').status,'idle');
+  await assert.rejects(read.execute('save'),/read-only/);assert.equal(k.changes().length,baseline);assert.equal((await k.get('plays')).length,3);
+  write.setInput('game',{value:'missing'});await assert.rejects(write.execute('save'),/does not exist/);assert.equal((await k.get('plays')).length,3);
+  write.setInput('game',{value:'carcassonne'});const saved=await write.execute('save');assert.equal(saved.record.players,5);assert.equal(saved.record.game_id,'carcassonne');assert.equal(saved.record.date,'2026-12-26');assert.equal((await k.get('plays')).length,4);
+  await assert.rejects(write.execute('save'),/already completed/);write.reset();assert.equal((await k.get('plays')).length,4);
+  read.dispose();write.dispose();write.dispose();assert.throws(()=>write.snapshot(),/disposed/);
+  await assert.rejects(openSavedChainSession({knott:k,id:'missing'}),/not found/);
+  await assert.rejects(openSavedChainSession({knott:k,id:'direct-play',mode:'stage'}),/durable project draft writer/);
+  await assert.rejects(openSavedChainSession({knott:k,id:'direct-play',mode:'stage',writer:()=>{throw Error('not called');},validate:()=>{throw Error('incompatible theme');}}),/incompatible theme/);
+});
