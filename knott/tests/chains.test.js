@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createChainContext,validateChain} from '../core/chains.js';
+import {createWeaveChain} from '../../fabric/weaves/chain.js';
+import {createKnott} from '../core/knott.js';
+import {createThreadRegistry} from '../core/threads.js';
+const number={type:'number'},text={type:'text'},date={type:'date'},ref=source=>({type:'reference',source});
+const connect=(stage,port='value')=>({stage,port});
+const input=(id,type=number)=>({id,kind:'input',outputs:{value:type}});
+const read=(id,from,type=number)=>({id,kind:'read',inputs:{value:type},outputs:{value:type},connections:{value:connect(from)}});
+const state=(c,id)=>c.snapshot().stages.find(s=>s.id===id);
+const graph=[input('players'),read('double','players'),input('day',date),{id:'save',kind:'action',inputs:{count:number,day:date},outputs:{receipt:text},connections:{count:connect('double'),day:connect('day')}}];
+test('Chain ports have explicit types, scoped references, order warnings and no cycles',()=>{
+  assert.deepEqual(validateChain([graph[3],...graph.slice(0,3)]).order,['players','double','day','save']);
+  assert.equal(validateChain([graph[3],...graph.slice(0,3)]).warnings.length,2);
+  assert.throws(()=>validateChain([input('a'),read('b','a',text)]),/incompatible/);
+  assert.throws(()=>validateChain([input('a',ref('games')),read('b','a',ref('plays'))]),/incompatible/);
+  assert.throws(()=>validateChain([read('a','b'),read('b','a')]),/cycle/);
+  assert.throws(()=>validateChain([input('a'),input('a')]),/duplicate/);
+  assert.throws(()=>validateChain([input('a'),read('b','missing')]),/unknown source/);
+  assert.throws(()=>validateChain([{...read('b','a'),connections:{}}]),/connect every/);
+});
+test('Independent inputs survive downstream invalidation, writes are explicit and isolated',async()=>{
+  let writes=0;const handlers={double:({value})=>({value:value*2}),save:({count,day})=>{writes++;return {receipt:`${count} ${day}`};}};
+  const c=createChainContext({stages:graph,handlers}),other=createChainContext({stages:graph,handlers});
+  c.setInput('players',{value:3});c.setInput('day',{value:'2026-12-26'});
+  assert.throws(()=>c.setInput('day',{value:'2026-02-30'}),/Invalid date/);
+  assert.throws(()=>c.setInput('players',{value:'3'}),/Invalid number/);
+  await assert.rejects(c.execute('save'),/upstream/);await c.run('double');assert.equal(writes,0);
+  await assert.rejects(c.run('save'),/read stage/);assert.equal(writes,0);
+  assert.deepEqual(await c.execute('save'),{receipt:'6 2026-12-26'});assert.equal(writes,1);
+  c.setInput('players',{value:3});await assert.rejects(c.execute('save'),/already completed/);
+  c.setInput('players',{value:4});assert.equal(state(c,'double').status,'idle');assert.equal(state(c,'save').status,'idle');assert.equal(state(c,'day').outputs.value,'2026-12-26');
+  assert.equal(state(other,'players').status,'idle');assert.throws(()=>{state(c,'day').outputs.value='changed';},TypeError);
+  await c.run('double');assert.equal(writes,1);await c.execute('save');assert.equal(writes,2);c.reset();assert.ok(c.snapshot().stages.every(s=>s.status==='idle'));
+});
+test('Obsolete async reads cannot repopulate invalidated outputs; failed outputs are not ready',async()=>{
+  let release;const c=createChainContext({stages:[input('a'),read('b','a')],handlers:{b:({value})=>value===1?new Promise(r=>release=r):({value:value===3?'bad':value})}});
+  c.setInput('a',{value:1});const first=c.run('b');c.setInput('a',{value:2});await c.run('b');release({value:1});assert.equal(await first,null);assert.equal(state(c,'b').outputs.value,2);
+  c.setInput('a',{value:3});await assert.rejects(c.run('b'),/Invalid number/);assert.equal(state(c,'b').status,'error');assert.equal(state(c,'b').outputs,null);
+  c.dispose();assert.throws(()=>c.snapshot(),/disposed/);
+});
+test('An active Action locks mutations and duplicate execution',async()=>{
+  let release;const c=createChainContext({stages:graph,handlers:{double:({value})=>({value}),save:()=>new Promise(r=>release=r)}});
+  c.setInput('players',{value:1});c.setInput('day',{value:'2026-12-26'});await c.run('double');const pending=c.execute('save');assert.equal(c.snapshot().busy,true);
+  assert.throws(()=>c.reset(),/in progress/);assert.throws(()=>c.setInput('players',{value:2}),/in progress/);await assert.rejects(c.execute('save'),/in progress/);release({receipt:'saved'});await pending;assert.equal(c.snapshot().busy,false);
+});
+const fixture=()=>{const data=new Map();return createKnott({base:new URL('./fixtures/project/',import.meta.url),fetcher:async url=>{try{const body=await readFile(url,'utf8');return {ok:true,text:async()=>body};}catch{return {ok:false,status:404};}},storage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}});};
+const example=[input('players'),input('day',date),input('game',ref('games')),
+  {id:'eligible',kind:'read',weave:{type:'filter',source:'games',filters:[{field:'min_players',operator:'lte',context:'players'},{field:'max_players',operator:'gte',context:'players'}]},connections:{players:connect('players')}},
+  {id:'count',kind:'read',weave:{type:'counter',source:'games'},connections:{collection:connect('eligible','records')}},
+  {id:'save',kind:'action',weave:{type:'form',source:'plays',control:'button',mode:'create',values:{game_id:{context:'game'},date:{context:'day'},players:{context:'players'}}},connections:{game:connect('game'),day:connect('day'),players:connect('players')}}];
+test('Actual Knott read Weaves and composed create Action stage one validated play only on execution',async()=>{
+  const k=fixture(),c=await createWeaveChain({knott:k,writer:k,stages:example});
+  c.setInput('players',{value:5});c.setInput('game',{value:'carcassonne'});c.setInput('day',{value:'2026-12-26'});await c.run('eligible');assert.deepEqual(state(c,'eligible').outputs.records.map(r=>r.id),['carcassonne','codenames','wingspan']);await c.run('count');assert.equal(state(c,'count').outputs.count,3);assert.deepEqual(k.changes(),[]);
+  const {record,id}=await c.execute('save');assert.equal(record.id,id);assert.equal(record.game_id,'carcassonne');assert.equal(record.players,5);assert.equal(record.date,'2026-12-26');assert.equal(k.changes().length,1);assert.equal((await k.get('plays')).length,4);
+  await assert.rejects(c.execute('save'),/already completed/);assert.equal((await k.get('plays')).length,4);
+  c.setInput('game',{value:'missing'});await assert.rejects(c.execute('save'),/does not exist/);assert.equal((await k.get('plays')).length,4);
+});
+test('Read-only Chains cannot write; existing Threads can supply a filtered snapshot',async()=>{
+  const k=fixture(),threads=createThreadRegistry({knott:k});const t=threads.open('shortlist','games');await t.ready();t.setFilters('players',[{field:'max_players',operator:'gte',value:6}]);
+  const c=await createWeaveChain({knott:k,threads,stages:[{id:'count',kind:'read',weave:{type:'counter',source:'games',fromThread:'shortlist'}}]});assert.deepEqual(await c.run('count'),{count:1});
+  const noWriter=await createWeaveChain({knott:k,stages:example});noWriter.setInput('players',{value:2});noWriter.setInput('day',{value:'2026-12-26'});noWriter.setInput('game',{value:'azul'});await assert.rejects(noWriter.execute('save'),/durable draft writer/);assert.deepEqual(k.changes(),[]);threads.dispose();
+});

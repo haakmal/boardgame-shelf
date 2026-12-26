@@ -1,4 +1,4 @@
-import { el, button } from './dom.js';
+import { el, button, icon } from './dom.js';
 import { renderMarkdown } from '../core/content.js?v=04.14.1';
 import {mountInlineReferences,inlineSegments} from './inline-references.js?v=04.19.4';
 import {groupReferenceChoices,referenceAt} from './reference-editing.js?v=04.19.3';
@@ -160,8 +160,8 @@ export function mountMarkdownEditor(wrapper,input,commit,references){
   if(references){
     const viewSwitch=el('div',null,'editor-view-switch markdown-reference-switch');viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label','Reference editing view');
     const changeView=wanted=>{if(input.disabled||!preview.hidden||wanted===inlineWanted)return;if(picker)closePicker();setInlineWanted(wanted);showEditor();};
-    sourceToggle=button('Source',()=>changeView(false),'markdown-source-toggle','code');sourceToggle.title='Edit raw Markdown source';
-    inlineToggle=button('Inline references',()=>changeView(true),'inline-reference-toggle','link');inlineToggle.title='Edit with interactive inline references';
+    sourceToggle=button('',()=>changeView(false),'markdown-source-toggle');sourceToggle.append(icon('code'),el('span','Source','markdown-reference-label'));sourceToggle.setAttribute('aria-label','Source');sourceToggle.title='Edit raw Markdown source';
+    inlineToggle=button('',()=>changeView(true),'inline-reference-toggle');inlineToggle.append(icon('link'),el('span','Inline references','markdown-reference-label'));inlineToggle.setAttribute('aria-label','Inline references');inlineToggle.title='Edit with interactive inline references';
     setInlineWanted(false);viewSwitch.append(sourceToggle,inlineToggle);toolbar.append(viewSwitch);controls.push(sourceToggle,inlineToggle);
   }
   toggle.onclick=()=>{const opening=preview.hidden;preview.hidden=!opening;controls.forEach(control=>control.disabled=opening);toggle.textContent=opening?'Edit':'Preview';toggle.setAttribute('aria-pressed',String(opening));if(opening){if(picker)closePicker();showEditor(false);refresh();}else showEditor();};toolbar.append(toggle,referenceHelp(wrapper));

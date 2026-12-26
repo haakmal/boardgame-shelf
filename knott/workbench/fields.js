@@ -3,7 +3,7 @@ import {structuredRecordEditor} from './structured-editor.js?v=04.19.3';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';
-import { mountMarkdownEditor } from './markdown-editor.js?v=04.19.5';
+import { mountMarkdownEditor } from './markdown-editor.js?v=04.20';
 import { el, button, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js?v=04.14.1';
 import { fieldVisible } from '../core/visibility.js';

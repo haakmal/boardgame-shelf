@@ -717,3 +717,11 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .inline-reference-option .muted { font-size:.74rem; }
 .inline-reference-menu .inline-reference-option:hover,.inline-reference-menu .inline-reference-option[aria-pressed="true"] { background:var(--hover); border-color:var(--border); }
 .inline-reference-status { margin:4px 0 0; font-size:.75rem; color:var(--muted); }
+
+/* Use actual inspector width rather than viewport width. Keep accessible names
+   and tooltips when labels are hidden, and allow wrapping at extreme widths. */
+@container (max-width: 580px) {
+  .markdown-toolbar .markdown-reference-switch .markdown-reference-label { display:none; }
+  .markdown-toolbar .markdown-reference-switch button { min-width:30px; padding-inline:var(--space-1); justify-content:center; }
+  .markdown-toolbar .markdown-reference-switch button > .icon { margin:0; }
+}

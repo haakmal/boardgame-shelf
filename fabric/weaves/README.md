@@ -119,3 +119,34 @@ Optional `presentation: inline` or `presentation: compact` changes layout only; 
 ## Reference matcher
 
 `reference-matcher` is a read-only Weave. See [Reference matcher Weaves](../../docs/reference-matcher.md) for saved configuration, score semantics, standard output and headless `setReferences` / `setMatchMode` methods. The standard view exposes `.knott-weave-match-controls`, `.knott-weave-match-selected`, `.knott-weave-match-list` and `.knott-weave-match-summary` for theme CSS.
+
+## Chains (04.20 developer API)
+
+`createWeaveChain` creates one temporary execution context. It does not mount controls or persist configuration. Inputs, reads and create-button Actions are connected through named, typed ports. Existing saved Weaves, embeds and Threads are unchanged.
+
+```js
+import { createWeaveChain } from './fabric/weaves/chain.js?v=04.20';
+const chain = await createWeaveChain({ knott, writer, stages: [
+  {id:'players', kind:'input', outputs:{value:{type:'number'}}},
+  {id:'day', kind:'input', outputs:{value:{type:'date'}}},
+  {id:'game', kind:'input', outputs:{value:{type:'reference',source:'games'}}},
+  {id:'eligible', kind:'read', weave:{type:'filter',source:'games',filters:[
+    {field:'min_players',operator:'lte',context:'players'},
+    {field:'max_players',operator:'gte',context:'players'}
+  ]},connections:{players:{stage:'players',port:'value'}}},
+  {id:'count',kind:'read',weave:{type:'counter',source:'games'},
+    connections:{collection:{stage:'eligible',port:'records'}}},
+  {id:'save',kind:'action',weave:{type:'form',control:'button',mode:'create',source:'plays',
+    values:{game_id:{context:'game'},date:{context:'day'},players:{context:'players'}}},
+    connections:{game:{stage:'game',port:'value'},day:{stage:'day',port:'value'},players:{stage:'players',port:'value'}}}
+]});
+chain.setInput('players',{value:3});
+chain.setInput('day',{value:'2026-12-26'});
+const {records} = await chain.run('eligible');
+await chain.run('count');
+// Your UI supplies a selected record ID from records, if the user chooses one:
+// chain.setInput('game',{value:selectedID});
+// Only after explicit user confirmation: await chain.execute('save');
+```
+
+Adapt field names to your Strings. The example's game input is independent; 04.20 does not enforce membership in a shortlist. An Action validates the target schema and references, then stages a local draft change using an explicitly provided durable writer, never publishes it. Only create-button Actions and scalar bindings are supported in this adapter. No automatic read or write occurs. An already completed Action cannot repeat until its upstream values change or it is invalidated/reset. Reset/dispose do not undo a staged Knot. Changes to an input invalidate dependent outputs; unrelated values survive. `snapshot()` reports states, outputs and readiness; `subscribe(fn)` returns an unsubscribe function. `invalidate(id)` and `reset()` clear state; `dispose()` releases the instance. For outside changes, explicitly invalidate and rerun; Thread-backed reads (`fromThread` with the supplied page registry) consume a snapshot on each run, not a live subscription. A read can consume another read's `records` port via `collection`. Scoped reference and collection ports require matching Strings. Graph validation rejects cycles, missing ports and type mismatches and warns when a stage depends on a later displayed stage. `knott/core/chains.js` also exposes `validateChain` and `createChainContext` for trusted local handlers. Loom authoring, saved Chains and Randomiser/Selection adapters are future checkpoints.
