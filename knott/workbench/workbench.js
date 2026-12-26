@@ -5,14 +5,14 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.19.4';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.7';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.8';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
 import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
-import {structuredSchemaEditor} from './structured-editor.js?v=04.20.3';
+import {structuredSchemaEditor} from './structured-editor.js?v=04.20.8';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=04.20.5';
@@ -31,14 +31,14 @@ import { assertSchema, assertRecords } from '../core/validation.js?v=04.14.1';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
-import { createAppearance } from './appearance.js';
+import { createAppearance, accentOptions } from './appearance.js?v=04.20.8';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.20.5';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.20.3';
+import { recordFields, fieldTypes } from './fields.js?v=04.20.8';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -230,7 +230,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.7').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.8').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -1375,7 +1375,9 @@ function appearance(section='appearance') {
     options: ['comfortable', 'compact']
   });
   density.input.name = 'appearance-density';
-  const preferences=el('section',null,'settings-form-section');preferences.append(heading,mode.wrapper,density.wrapper);
+  const accent = formField('Accent', appearancePreferences.accent, appearancePreferences.setAccent, {options:accentOptions.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),hint:'Applies to authoring controls only. Website colours and status colours are unchanged.'});
+  accent.input.name='appearance-accent';
+  const preferences=el('section',null,'settings-form-section');preferences.append(heading,mode.wrapper,density.wrapper,accent.wrapper);
   const websiteHost=el('div',null,'settings-website');
   $('project-detail').append(preferences,websiteHost);
   let website, activeSection=section;

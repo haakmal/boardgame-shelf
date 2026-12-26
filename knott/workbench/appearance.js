@@ -2,6 +2,7 @@ import { icon } from './dom.js';
 
 const modes = new Set(['auto', 'light', 'dark']);
 const densities = new Set(['comfortable', 'compact']);
+export const accentOptions = ['monochrome','blue','teal','violet','ochre'];
 
 /** Browser preferences are separate from project data and repository settings. */
 export function createAppearance({
@@ -12,10 +13,13 @@ export function createAppearance({
 }) {
   let mode = 'auto';
   let density = 'comfortable';
+  let accent = 'monochrome';
 
   try {
     const savedMode = localStorage.getItem('knott-theme');
     const savedDensity = localStorage.getItem('knott-density');
+    const savedAccent = localStorage.getItem('knott-accent');
+    if (accentOptions.includes(savedAccent)) accent = savedAccent;
     if (modes.has(savedMode)) mode = savedMode;
     if (densities.has(savedDensity)) density = savedDensity;
   } catch {}
@@ -32,6 +36,7 @@ export function createAppearance({
     const dark = mode === 'dark' || (mode === 'auto' && media.matches);
     root.dataset.theme = dark ? 'dark' : 'light';
     root.dataset.density = density;
+    root.dataset.accent = accent;
     button.replaceChildren(icon(dark ? 'moon' : 'sun'));
     button.title = button.ariaLabel = dark ? 'Switch to light' : 'Switch to dark';
     const selector = document.getElementById('appearance-mode');
@@ -52,6 +57,11 @@ export function createAppearance({
     render();
   }
 
+  function setAccent(value) {
+    if (!accentOptions.includes(value)) return;
+    accent = value; save('knott-accent', accent); render();
+  }
+
   function systemChanged() {
     if (mode === 'auto') render();
   }
@@ -67,6 +77,8 @@ export function createAppearance({
   return {
     get mode() { return mode; },
     get density() { return density; },
+    get accent() { return accent; },
+    setAccent,
     setMode,
     setDensity,
     destroy() {

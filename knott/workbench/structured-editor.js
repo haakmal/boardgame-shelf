@@ -18,30 +18,32 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
   function render(){
     list.replaceChildren();section.summary.textContent=`${field.label||field.name} (${rows().length})`;
     rows().forEach((row,index)=>{
-      const card=el('div',null,'structured-item');const head=el('div',null,'structured-item-head');head.append(el('code',row.id));
+      const card=el('div',null,'structured-item');const head=el('div',null,'structured-item-head');const reference=el('code',row.id);head.append(reference);
       const actions=el('div',null,'structured-actions');
       const move=direction=>{const next=[...rows()];[next[index],next[index+direction]]=[next[index+direction],next[index]];commit(next);};
       const up=button('',()=>move(-1),'quiet icon-button','arrow-up');up.disabled=index===0;up.setAttribute('aria-label',`Move ${row.id} up`);
       const down=button('',()=>move(1),'quiet icon-button','arrow-down');down.disabled=index===rows().length-1;down.setAttribute('aria-label',`Move ${row.id} down`);
       const remove=button('',()=>commit(rows().filter((_,i)=>i!==index)),'quiet icon-button','trash');remove.setAttribute('aria-label',`Remove ${row.id}`);
-      for(const b of [up,down,remove])b.title=b.getAttribute('aria-label');actions.append(up,down,remove);head.append(actions);card.append(head);
-      let referenceEdit;
+      for(const b of [up,down,remove])b.title=b.getAttribute('aria-label');actions.append(up,down,remove);card.append(head);
+      let referenceError;
       if(renameReference){
         const edit=el('div',null,'structured-reference-edit');edit.hidden=true;
-        const label=el('label','Item reference');const input=el('input');input.type='text';input.value=row.id;input.autocomplete='off';input.spellcheck=false;label.append(input);
+        const input=el('input');input.type='text';input.value=row.id;input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-label','Item reference');
         const error=el('p',null,'muted');error.setAttribute('role','alert');
-        const toggle=button('',()=>{edit.hidden=false;toggle.hidden=true;input.focus();},'quiet icon-button','pencil');toggle.setAttribute('aria-label',`Edit reference ${row.id}`);toggle.title='Edit reference';
-        const cancel=button('Cancel',()=>{edit.hidden=true;toggle.hidden=false;input.value=row.id;error.textContent='';toggle.focus();},'quiet');
-        const apply=button('Update reference',()=>{
+        const toggle=button('',()=>{edit.hidden=false;reference.hidden=true;toggle.hidden=true;input.focus();},'quiet icon-button','pencil');toggle.setAttribute('aria-label',`Edit reference ${row.id}`);toggle.title='Edit reference';
+        const close=()=>{edit.hidden=true;reference.hidden=false;toggle.hidden=false;input.value=row.id;error.textContent='';error.hidden=true;toggle.focus();};
+        const cancel=button('',close,'quiet icon-button','xmark');cancel.title='Cancel';cancel.setAttribute('aria-label','Cancel');
+        const apply=button('',()=>{
           const next=input.value.trim();
-          if(!itemId(next)||rows().some((other,i)=>i!==index&&other.id===next)){error.textContent='Choose a unique lowercase item reference using letters, digits, hyphens or underscores.';input.focus();return;}
-          if(next===row.id){edit.hidden=true;toggle.hidden=false;toggle.focus();return;}
+          if(!itemId(next)||rows().some((other,i)=>i!==index&&other.id===next)){error.textContent='Choose a unique lowercase item reference using letters, digits, hyphens or underscores.';error.hidden=false;input.focus();return;}
+          if(next===row.id){close();return;}
           renameReference(row.id,next);render();
           Array.from(list.querySelectorAll('.structured-reference-trigger')).find(control=>control.dataset.referenceId===next)?.focus({preventScroll:true});
-        },'quiet');
+        },'quiet icon-button','check');apply.title='Update reference';apply.setAttribute('aria-label','Update reference');
         input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply.click();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancel.click();}});
-        toggle.className+=' structured-reference-trigger';toggle.dataset.referenceId=row.id;actions.prepend(toggle);const controls=el('div',null,'structured-actions');controls.append(cancel,apply);edit.append(label,controls,error);referenceEdit=edit;
+        toggle.className+=' structured-reference-trigger';toggle.dataset.referenceId=row.id;actions.prepend(toggle);edit.append(input,cancel,apply);head.append(edit);error.hidden=true;referenceError=error;
       }
+      head.append(actions);
       const grid=el('div',null,'structured-controls'),flags=el('fieldset',null,'structured-options'),flagList=el('div',null,'structured-option-list');
       flags.append(el('legend','Options'));
       for(const child of field.fields){
@@ -53,7 +55,7 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
         if(child.type==='number'){input.step=child.integer?'1':'any';if(child.min!==undefined)input.min=child.min;if(child.max!==undefined)input.max=child.max;}
         input.required=child.required===true;grid.append(wrapper);
       }
-      card.append(grid);if(flagList.children.length){flags.append(flagList);card.append(flags);}if(referenceEdit)card.append(referenceEdit);list.append(card);
+      if(referenceError)card.append(referenceError);card.append(grid);if(flagList.children.length){flags.append(flagList);card.append(flags);}list.append(card);
     });
     if(!rows().length)list.append(el('p','No items.','muted'));
   }
@@ -81,7 +83,7 @@ export function structuredSchemaEditor(field,strings,changed){
     const card=el('div',null,'structured-item');const head=el('div',null,'structured-item-head');head.append(el('strong',child.label||child.name));
     const actions=el('div',null,'structured-actions');
     for(const [direction,label] of [[-1,'↑'],[1,'↓']]){const control=button(label,()=>{[field.fields[index],field.fields[index+direction]]=[field.fields[index+direction],field.fields[index]];changed();render();},'quiet');control.disabled=index+direction<0||index+direction>=field.fields.length;control.setAttribute('aria-label',`Move ${child.name} ${direction<0?'up':'down'}`);actions.append(control);}
-    actions.append(button('Remove',()=>{if(!confirm('Remove this item Field? Existing values must be reconciled before saving.'))return;field.fields.splice(index,1);changed();render();},'quiet'));head.append(actions);card.append(head);
+    actions.append(button('Remove',()=>{if(!confirm('Remove this item Field? Existing values must be reconciled before saving.'))return;field.fields.splice(index,1);changed();render();},'quiet'));card.append(head);
     const group=el('div',null,'structured-controls'),flags=el('fieldset',null,'structured-options'),flagList=el('div',null,'structured-option-list');
     group.append(formField('Label',child.label||'',v=>{child.label=v;changed();}).wrapper,formField('Field key',child.name,v=>{child.name=v.trim();changed();},{hint:'Keep keys stable once items use them.'}).wrapper,formField('Type',child.type,v=>{child.type=v;for(const k of ['default','options','min','max','integer','string','display','filters','excludeSelf'])delete child[k];if(v==='select')child.options=['option'];if(v==='reference')child.string=Object.keys(strings)[0];changed();render();},{options:STRUCTURED_TYPES}).wrapper);
     if(child.type==='select')group.append(formField('Options',(child.options||[]).join('\n'),v=>{child.options=v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);changed();},{type:'textarea'}).wrapper);

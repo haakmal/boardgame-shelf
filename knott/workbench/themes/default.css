@@ -1,4 +1,4 @@
-/* Bordered monochrome; colour is reserved for connection and notification state. */
+/* Neutral authoring surfaces with optional local interaction accents. */
 :root {
   color-scheme: light;
   --bg: #fff;
@@ -7,6 +7,9 @@
   --hover: #f4f4f4;
   --selected: #ebebeb;
   --text: #181818;
+  --accent: var(--text);
+  --accent-ink: var(--surface);
+  --accent-hover: var(--muted);
   --muted: #606060;
   --faint: #727272;
   --border: #dedede;
@@ -54,3 +57,13 @@
   --destructive-text: #ff8b8b;
 }
 :root[data-density="compact"] { --row-pad: 8px; --font-size: 13px; }
+
+/* Palette colours are separate from semantic success and error tokens. */
+:root[data-accent="blue"] { --accent:#2459a6; --accent-hover:#19447f; --accent-ink:#fff; --selected:#e7eef9; }
+:root[data-accent="teal"] { --accent:#126b67; --accent-hover:#0e524f; --accent-ink:#fff; --selected:#e0f0ed; }
+:root[data-accent="violet"] { --accent:#6845a1; --accent-hover:#50317e; --accent-ink:#fff; --selected:#eee8f8; }
+:root[data-accent="ochre"] { --accent:#896019; --accent-hover:#69490e; --accent-ink:#fff; --selected:#f4eddf; }
+:root[data-theme="dark"][data-accent="blue"] { --accent:#94baff; --accent-hover:#b6d0ff; --accent-ink:#171717; --selected:#26374d; }
+:root[data-theme="dark"][data-accent="teal"] { --accent:#80d1c5; --accent-hover:#afe8df; --accent-ink:#171717; --selected:#203d39; }
+:root[data-theme="dark"][data-accent="violet"] { --accent:#c2a8f2; --accent-hover:#dac9fa; --accent-ink:#171717; --selected:#392e4b; }
+:root[data-theme="dark"][data-accent="ochre"] { --accent:#e0bd78; --accent-hover:#f1d59e; --accent-ink:#171717; --selected:#40351f; }

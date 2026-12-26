@@ -269,14 +269,14 @@ test('structured item editor preserves IDs across add, reorder and typed edits; 
  const id=form.querySelectorAll('input').find(n=>n.getAttribute('aria-label')==='New item ID');
  id.value='milk';await findButton('Add item').fire('click');
  assert.deepEqual(data.ingredients.map(x=>x.id),['flour','milk']);
- let inputs=form.querySelectorAll('.structured-item')[1].querySelectorAll('input');
+ let inputs=form.querySelectorAll('.structured-item')[1].querySelector('.structured-controls').querySelectorAll('input');
  inputs[0].value='milk';await inputs[0].fire('input');inputs[1].value='0.5';await inputs[1].fire('input');
  assert.equal(data.ingredients[1].quantity,0.5);
  await findButton('Move milk up').fire('click');assert.deepEqual(data.ingredients.map(x=>x.id),['milk','flour']);
  const md=form.querySelector('textarea');md.selectionStart=md.selectionEnd=md.value.length;md.setRangeText=function(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);};
  await findButton('Insert reference').fire('click');const picker=form.querySelector('.reference-picker'),search=picker.querySelector('input');search.value='milk';await search.fire('input');const result=picker.querySelectorAll('.reference-result').find(n=>n.dataset.reference==='ingredients.id=milk');assert.ok(result);await result.fire('click');assert.equal(data.method,'Mix [[ingredients.id=milk]]');
  findButton('Preview').onclick();assert.match(form.querySelector('.markdown-preview').innerHTML,/0.5 milk/);
- inputs=form.querySelectorAll('.structured-item')[0].querySelectorAll('input');inputs[1].value='2';await inputs[1].fire('input');assert.match(form.querySelector('.markdown-preview').innerHTML,/2 milk/);
+ inputs=form.querySelectorAll('.structured-item')[0].querySelector('.structured-controls').querySelectorAll('input');inputs[1].value='2';await inputs[1].fire('input');assert.match(form.querySelector('.markdown-preview').innerHTML,/2 milk/);
  await findButton('Remove milk').fire('click');assert.match(form.querySelector('.markdown-preview').innerHTML,/knott-reference-missing/);assert.ok(changes.includes('ingredients')&&changes.includes('method'));
 });
 
@@ -316,8 +316,8 @@ test('renaming a structured reference updates every enabled Markdown field and l
   const form=await recordFields(schema,data,noReferences,key=>changes.push(key));
   const first=form.querySelector('.structured-item'),edit=first.querySelector('.structured-reference-edit'),key=edit.querySelector('input');
   const button=(root,label)=>root.querySelectorAll('button').find(n=>n.textContent===label||n.getAttribute('aria-label')===label);
-  await button(first,'Edit reference item-aabbccdd').fire('click');assert.equal(edit.hidden,false);
-  key.value='cream';await button(edit,'Update reference').fire('click');assert.equal(data.ingredients[0].id,'item-aabbccdd');assert.match(edit.querySelector('p').textContent,/unique lowercase/);
+  await button(first,'Edit reference item-aabbccdd').fire('click');assert.equal(edit.hidden,false);assert.equal(edit.parentElement,first.querySelector('.structured-item-head'));assert.equal(first.querySelector('code').hidden,true);
+  key.value='cream';await button(edit,'Update reference').fire('click');assert.equal(data.ingredients[0].id,'item-aabbccdd');assert.match(first.querySelector('p').textContent,/unique lowercase/);
   key.value='sauce-cream';await button(edit,'Cancel').fire('click');assert.equal(data.ingredients[0].id,'item-aabbccdd');assert.equal(edit.hidden,true);
   await button(first,'Edit reference item-aabbccdd').fire('click');key.value='sauce-cream';await button(edit,'Update reference').fire('click');
   assert.deepEqual(data.ingredients[0],{id:'sauce-cream',ingredient:'Cream',quantity:100});assert.equal(data.ingredients[1].id,'cream');

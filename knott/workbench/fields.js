@@ -1,5 +1,5 @@
 import {renameItemReferences} from './reference-editing.js?v=04.19.3';
-import {structuredRecordEditor} from './structured-editor.js?v=04.20.3';
+import {structuredRecordEditor} from './structured-editor.js?v=04.20.8';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';

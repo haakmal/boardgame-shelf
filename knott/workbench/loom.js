@@ -1,5 +1,5 @@
 import {mountLoomLayout} from './loom-layout.js?v=04.20.6';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.7';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.8';
 import {mountChainPreview} from './loom-chain-preview.js?v=04.20.7';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
 import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.20.5';
@@ -606,7 +606,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
         includeRequiredInputs(); update(); await changed();
         if (removed) addValueField.focus();
       });
-      row.append(el('legend', item.label || item.name), field('Value source', source, `${item.name} · ${item.type}. Choose how a new entry receives this value. Schema default removes this override.`), fixedGroup, contextGroup);
+      const removeValue=button('',async()=>{if(current.values){delete current.values[item.name];if(!Object.keys(current.values).length)delete current.values;}includeRequiredInputs();update();await changed();addValueField.focus();},'quiet icon-button','trash');removeValue.title=`Remove value: ${item.label||item.name}`;removeValue.setAttribute('aria-label',removeValue.title);const valueHead=el('div',null,'loom-rule-head');valueHead.append(el('h4',item.label||item.name),removeValue);row.setAttribute('aria-label',item.label||item.name);row.append(valueHead,field('Value source',source,`${item.name} · ${item.type}. Choose how a new entry receives this value. Schema default removes this override.`),fixedGroup,contextGroup);
       valuesPanel.append(row); valueRows.push({row, item, source, currentSource, fixed, fixedGroup, contextGroup});
     }
     if (!valueFields.length) valuesPanel.append(el('p', 'Add fields to this String in Workbench.', 'loom-muted'));
@@ -827,7 +827,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
           value.name = `rule-${index}-value`;
           row.append(field(Object.hasOwn(rule,'context')?'Page value name':'Value', value));
         }
-        const removeRule = button('Remove condition', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet loom-remove-condition', 'trash');
+        const removeRule = button('', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet icon-button loom-remove-condition', 'trash');removeRule.title='Remove condition';removeRule.setAttribute('aria-label','Remove condition');
         const ruleHead=el('div',null,'loom-rule-head');ruleHead.append(el('h4',`Condition ${index+1}`),removeRule);row.prepend(ruleHead);rules.append(row);
       });
     }

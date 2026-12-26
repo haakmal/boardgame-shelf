@@ -70,3 +70,8 @@ test('appearance stays usable without storage and ignores unsupported preference
   assert.equal(view.controller.density, 'compact');
   view.controller.destroy();
 });
+
+test('accent is local, persistent, validated and survives appearance mode changes',()=>{
+  const v=setup({saved:{'knott-accent':'teal'}});assert.equal(v.root.dataset.accent,'teal');v.controller.setAccent('violet');assert.equal(v.values.get('knott-accent'),'violet');v.system(false);assert.equal(v.root.dataset.accent,'violet');v.controller.setAccent('invalid');assert.equal(v.controller.accent,'violet');v.controller.setAccent('monochrome');assert.equal(v.root.dataset.accent,'monochrome');v.controller.destroy();
+  const bad=setup({saved:{'knott-accent':'invalid'}});assert.equal(bad.controller.accent,'monochrome');bad.controller.destroy();
+});

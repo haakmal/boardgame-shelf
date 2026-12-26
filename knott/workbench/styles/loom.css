@@ -12,7 +12,6 @@
 .loom-conditions>button { align-self:flex-start; }
 .loom-rules { display:flex; flex-direction:column; gap:var(--space-3); }
 .loom-rule { display:flex; flex-direction:column; gap:var(--space-3); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); min-width:0; }
-.loom-remove-condition { align-self:flex-start; font-size:12px; min-height:30px; }
 .loom-selection { display:flex; flex-direction:column; gap:var(--space-3); border-top:1px solid var(--border); padding-top:var(--space-4); min-width:0; }
 .loom-selection>button,.loom-result-label>button { align-self:flex-start; }
 .loom-selection-chevron { margin-left:var(--space-1); }
@@ -37,7 +36,6 @@
 .loom-input-values { border-top:1px solid var(--border); padding-top:var(--space-4); }
 .loom-input-values-panel { display:flex; flex-direction:column; gap:var(--space-3); padding-top:var(--space-3); }
 .loom-input-value { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-3); }
-.loom-input-value>legend { font-size:12px; font-weight:550; padding:0 var(--space-1); }
 .loom-input-value textarea { min-height:72px; resize:vertical; }
 .loom-input-value-add { display:flex; align-items:flex-end; gap:var(--space-2); min-width:0; }
 .loom-input-value-add>.loom-field { flex:1; }
@@ -103,7 +101,8 @@
 .loom-chain-stage { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; white-space:normal; overflow-wrap:anywhere; gap:var(--space-half); border-color:transparent; }
 .loom-chain-stage[aria-pressed=true] { background:var(--selected); border-color:var(--border); }
 .loom-chain-stage small { display:block; }
-.loom-chain-icon { flex:none; width:28px; padding:0; border-color:transparent; }
+.loom-chain-actions { display:flex; align-items:center; flex:none; gap:var(--space-half); }
+.loom-chain-icon { flex:0 0 var(--compact-control-height); width:var(--compact-control-height); height:var(--compact-control-height); min-height:var(--compact-control-height); padding:0; border-color:transparent; }
 .loom-chain-detail { display:flex; flex-direction:column; gap:var(--space-3); border-top:1px solid var(--border); padding-top:var(--space-4); }
 .loom-chain-output { display:flex; justify-content:space-between; gap:var(--space-2); padding-block:var(--space-1); border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
 
@@ -149,7 +148,7 @@
 .loom-chain-embed textarea { width:100%; font:12px/1.5 var(--mono); }
 .loom-rule-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); }
 .loom-rule-head h4 { margin:0; font-size:12px; font-weight:550; color:var(--muted); }
-.loom-remove-condition { flex:none; min-height:30px; padding:var(--space-1) var(--space-2); }
+.loom-rule-head .icon-button { flex:none; width:var(--compact-control-height); height:var(--compact-control-height); min-height:var(--compact-control-height); }
 .loom-chain-run-result { min-width:0; }
 .loom-chain-results { box-sizing:border-box; width:100%; padding:var(--space-2) var(--space-4) var(--space-2) var(--space-6); margin:0; }
 .loom-chain-results li+li { margin-top:var(--space-1); }
@@ -165,11 +164,8 @@
 .loom-body>.loom-config,.loom-body>.loom-test,.loom-body>.loom-chain-panel { min-height:0; min-width:0; }
 .loom-chain-row-line { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
 .loom-chain-index { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; flex:none; padding-inline:var(--space-1); }
-.loom-chain-menu-trigger { display:flex; align-items:center; justify-content:center; width:30px; padding:0; min-height:var(--control-compact,30px); cursor:pointer; }
 /* Keep the action disclosure inside the scrolling panel rather than clipping it at the edge. */
-.loom-chain-row-line:has(.loom-chain-menu[open]) { flex-wrap:wrap; }
-.loom-chain-menu[open] { display:flex; flex-wrap:wrap; justify-content:flex-end; flex:1 0 100%; }
-.loom-chain-menu .menu-popover,.loom-chain-additions .menu-popover { position:static; max-width:100%; width:100%; min-width:0; margin-top:var(--space-1); }
+.loom-chain-additions .menu-popover { position:static; max-width:100%; width:100%; min-width:0; margin-top:var(--space-1); }
 .loom-chain-additions>summary { display:flex; align-items:center; gap:var(--space-2); }
 @media(max-width:900px) {
   .loom-body { display:flex; flex-direction:column; overflow:auto; }
