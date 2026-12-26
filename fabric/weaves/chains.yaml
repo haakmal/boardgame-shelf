@@ -1,5 +1,5 @@
 - id: chain
-  name: Record a play
+  name: Record a play (chain)
   stages:
     - id: input
       name: Player count

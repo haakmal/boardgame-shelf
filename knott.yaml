@@ -13,7 +13,8 @@ fabric:
   themeSettings:
     boardgames:
       settings:
-        played: record-play
+        played: record-a-play
+        play_chain: chain
 publishing:
   enabled: true
   branch: main
