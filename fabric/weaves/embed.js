@@ -19,11 +19,15 @@ if(document.querySelector?.('[data-knott-region]')) {
 }
 // Empty built regions need no project/schema requests or registry. A source
 // preview may have added placements above, so inspect after expansion.
-if(['[data-knott-weave]', 'main[data-string][data-view][data-knott-thread]', '[data-knott-string]', '[data-knott-knot]'].some(selector=>document.querySelectorAll(selector).length)) {
+if(['[data-knott-weave]', '[data-knott-chain]', 'main[data-string][data-view][data-knott-thread]', '[data-knott-string]', '[data-knott-knot]'].some(selector=>document.querySelectorAll(selector).length)) {
 // A failed route lookup must not widen a contextual filter. Its own missing-value error remains visible.
 const context = globalThis.location?.pathname ? await pageKnotContext(knott, globalThis.location.pathname, basePath).catch(() => ({})) : {};
 const threads = createThreadRegistry({knott});
 await mountWeaves(document, { knott, writer, context, basePath, threads });
+if(document.querySelector?.('[data-knott-chain]')) {
+  const {mountSavedChains}=await import('./chain-embed.js?v=04.20.3');
+  await mountSavedChains(document,{knott,writer,basePath,threads});
+}
 if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) {
   const {mountConnectedCollections} = await import('../app.js?v=04.14.1');
   await mountConnectedCollections(document,{knott,threads,basePath});

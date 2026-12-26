@@ -153,3 +153,23 @@
   .loom-toolbar-leading>.loom-chain-toggle { width:var(--control-height); padding:0; }
   .loom-toolbar-leading>#loom-new { padding-inline:var(--space-2); }
 }
+
+/* Chain panel stays a stage overview; configure in a bounded native modal. */
+.loom-chain-additions { display:flex; flex-wrap:wrap; gap:var(--space-1); }
+.loom-chain-additions>button { min-width:0; justify-content:flex-start; }
+.loom-chain-checkbox { display:flex; align-items:center; gap:var(--space-2); }
+.loom-chain-checkbox>input { flex:0 0 auto; margin:0; width:16px; height:16px; }
+.chain-stage-dialog { position:fixed; inset:var(--chain-dialog-top,12px) auto auto var(--chain-dialog-left,12px); margin:0; width:var(--chain-dialog-width,min(320px,calc(100vw - 24px))); max-width:calc(100vw - 16px); max-height:min(var(--chain-dialog-height,calc(100dvh - 24px)),calc(100dvh - 16px)); }
+.chain-stage-dialog .inspector-head { gap:var(--space-2); }
+.chain-stage-dialog .inspector-head h2 { font-size:15px; }
+.chain-stage-dialog-body { border:0; padding:var(--space-4); gap:var(--space-3); }
+.chain-stage-dialog>.inspector-foot:empty { display:none; }
+.loom-chain-embed { display:flex; flex-direction:column; gap:var(--space-2); }
+.loom-chain-embed textarea { width:100%; font:12px/1.5 var(--mono); }
+.loom-rule-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); }
+.loom-rule-head h4 { margin:0; font-size:12px; font-weight:550; color:var(--muted); }
+.loom-remove-condition { flex:none; min-height:30px; padding:var(--space-1) var(--space-2); }
+.loom-chain-run-result { min-width:0; }
+.loom-chain-results { box-sizing:border-box; width:100%; padding:var(--space-2) var(--space-4) var(--space-2) var(--space-6); margin:0; }
+.loom-chain-results li+li { margin-top:var(--space-1); }
+@media(max-width:720px) { .chain-stage-dialog { inset:0; margin:auto; width:calc(100vw - 24px); max-height:calc(100dvh - 24px); } }

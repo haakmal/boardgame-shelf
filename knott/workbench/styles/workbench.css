@@ -1,4 +1,4 @@
-@import url('./icons.css?v=04.20.2');
+@import url('./icons.css?v=04.20.3');
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; height:100dvh; min-height:0; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:var(--font-size)/1.5 var(--font); }
@@ -725,3 +725,8 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
   .markdown-toolbar .markdown-reference-switch button { min-width:30px; padding-inline:var(--space-1); justify-content:center; }
   .markdown-toolbar .markdown-reference-switch button > .icon { margin:0; }
 }
+
+.structured-item-head { flex-wrap:nowrap; gap:var(--space-1); }
+.structured-item-head>code { flex:1; min-width:0; }
+.structured-item-head>.structured-actions { flex:none; flex-wrap:nowrap; gap:2px; }
+.structured-item-head>.structured-actions>.icon-button { min-width:30px; width:30px; height:30px; min-height:30px; flex-basis:30px; padding:0; }

@@ -21,16 +21,16 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
       const card=el('div',null,'structured-item');const head=el('div',null,'structured-item-head');head.append(el('code',row.id));
       const actions=el('div',null,'structured-actions');
       const move=direction=>{const next=[...rows()];[next[index],next[index+direction]]=[next[index+direction],next[index]];commit(next);};
-      const up=button('↑',()=>move(-1),'quiet');up.disabled=index===0;up.setAttribute('aria-label',`Move ${row.id} up`);
-      const down=button('↓',()=>move(1),'quiet');down.disabled=index===rows().length-1;down.setAttribute('aria-label',`Move ${row.id} down`);
-      const remove=button('Remove',()=>commit(rows().filter((_,i)=>i!==index)),'quiet');remove.setAttribute('aria-label',`Remove ${row.id}`);
-      actions.append(up,down,remove);head.append(actions);card.append(head);
+      const up=button('',()=>move(-1),'quiet icon-button','arrow-up');up.disabled=index===0;up.setAttribute('aria-label',`Move ${row.id} up`);
+      const down=button('',()=>move(1),'quiet icon-button','arrow-down');down.disabled=index===rows().length-1;down.setAttribute('aria-label',`Move ${row.id} down`);
+      const remove=button('',()=>commit(rows().filter((_,i)=>i!==index)),'quiet icon-button','trash');remove.setAttribute('aria-label',`Remove ${row.id}`);
+      for(const b of [up,down,remove])b.title=b.getAttribute('aria-label');actions.append(up,down,remove);head.append(actions);card.append(head);
       let referenceEdit;
       if(renameReference){
         const edit=el('div',null,'structured-reference-edit');edit.hidden=true;
         const label=el('label','Item reference');const input=el('input');input.type='text';input.value=row.id;input.autocomplete='off';input.spellcheck=false;label.append(input);
         const error=el('p',null,'muted');error.setAttribute('role','alert');
-        const toggle=button('Edit reference',()=>{edit.hidden=false;toggle.hidden=true;input.focus();},'quiet');toggle.setAttribute('aria-label',`Edit reference ${row.id}`);
+        const toggle=button('',()=>{edit.hidden=false;toggle.hidden=true;input.focus();},'quiet icon-button','pencil');toggle.setAttribute('aria-label',`Edit reference ${row.id}`);toggle.title='Edit reference';
         const cancel=button('Cancel',()=>{edit.hidden=true;toggle.hidden=false;input.value=row.id;error.textContent='';toggle.focus();},'quiet');
         const apply=button('Update reference',()=>{
           const next=input.value.trim();

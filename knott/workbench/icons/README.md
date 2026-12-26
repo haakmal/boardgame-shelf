@@ -51,3 +51,5 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 `download.svg` is a local original outline download symbol for available core updates.
 
 `waypoints.svg` is a locally drawn Waypoints-style outline for the Chain toggle, distinct from the Loom workspace icon. The upstream SVG was not retrieved; it is not a verbatim Lucide asset.
+
+`pencil.svg` — original local outline for compact structured-list reference editing.

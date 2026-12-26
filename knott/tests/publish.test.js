@@ -534,3 +534,16 @@ test('placed Filter contributes fixed conditions to published declarative collec
  await publish({root,baseURL:'https://example.test/fork/'});const page=await read(root,'dist/games/index.html');
  assert.match(page,/data-knott-weave="available"/);assert.match(page,/<div data-knott-results><p class="empty-value">No matching Knots/);assert.doesNotMatch(page,/>Azul<\/a>/);
 });
+
+test('saved Chain placement keeps definition and lazy runtime under project prefix', async t => {
+  const { root } = await fixture(t);
+  await write(root, 'fabric/weaves/chains.yaml', [{id:'chain',name:'Count games',stages:[{id:'count',name:'Count games',kind:'read',weave:{name:'Count games',type:'counter',source:'games'},connections:{}}]}]);
+  const definition = await read(root, 'fabric/weaves/chains.yaml');
+  const html = (await read(root,'index.html')).replace('</body>', '<section data-knott-chain="chain"></section><script type="module" src="fabric/weaves/embed.js?v=04.20.3"></script></body>');
+  await write(root,'index.html',html);
+  await publish({root,baseURL:'https://example.test/chain-fork/'});
+  assert.match(await read(root,'dist/index.html'), /data-knott-chain="chain"/);
+  assert.match(await read(root,'dist/index.html'), /src="\/chain-fork\/fabric\/weaves\/embed\.js\?v=04\.20\.3"/);
+  assert.equal(await read(root,'dist/fabric/weaves/chains.yaml'),definition);
+  for(const name of ['chain-view.js','chain-embed.js','chain.css']) assert.equal(await read(root,`dist/fabric/weaves/${name}`),await read(root,`fabric/weaves/${name}`));
+});

@@ -120,7 +120,7 @@ Optional `presentation: inline` or `presentation: compact` changes layout only; 
 
 `reference-matcher` is a read-only Weave. See [Reference matcher Weaves](../../docs/reference-matcher.md) for saved configuration, score semantics, standard output and headless `setReferences` / `setMatchMode` methods. The standard view exposes `.knott-weave-match-controls`, `.knott-weave-match-selected`, `.knott-weave-match-list` and `.knott-weave-match-summary` for theme CSS.
 
-## Chains (04.20.2)
+## Chains (04.20.3)
 
 `createWeaveChain` creates an isolated, temporary execution context from named typed ports. It does not persist execution values or automatically run any stage. Saved standalone Weaves and their embeds remain independent.
 
@@ -132,7 +132,7 @@ Optional `presentation: inline` or `presentation: compact` changes layout only; 
 4. Save the Chain definition, or test the valid applied form before saving. Select **Preview Chain**. Enter independent values, explicitly Run reads, Draw a Randomiser and Choose a record. The default **Test without saving** mode validates an Action and shows its values without staging anything. The separate **Stage records** session resets execution values, and an Action requires confirmation before staging a real record. The ordinary **Weave preview** remains non-writing and is accessible from the Chain preview. Editing a Chain definition closes its preview. Resetting or closing a session does not undo a previously staged record. Use Workbench's publication queue to inspect or remove staged changes before publishing.
 5. `fabric/weaves/chains.yaml` is optional project-owned data created on first Save Chain; no core release distributes it. Save/publish through the normal workflow. Unsaved forms remain in memory when switching workspaces, not across reload.
 
-In a Chain preview, Thread-backed reads use an isolated registry (not the website's current interactive state). A read takes a snapshot on each execution; rerun or reset after external changes. Full page embeds and theme integration remain future work. The preview shows the first 30 records from a read; a Selection can choose from the entire connected collection. The authoring UI creates one `value` output for each Input. Dry-run Actions simulate a record and ID for inspection, not a persisted foreign-key target; a later Action referencing that simulated ID may fail validation.
+In a Chain preview, Thread-backed reads use an isolated registry (not the website's current interactive state). A read takes a snapshot on each execution; rerun or reset after external changes. Published pages can mount saved Chains independently; see below. The preview shows the first 30 records from a read; a Selection can choose from the entire connected collection. The authoring UI creates one `value` output for each Input. Dry-run Actions simulate a record and ID for inspection, not a persisted foreign-key target; a later Action referencing that simulated ID may fail validation.
 
 ### Example: Record a play
 
@@ -166,3 +166,16 @@ const {records}=await chain.run('draw');
 Adapt field names and add all required values from your actual schema. For real staging, construct the context with `writer: drafts` and `dryRun:false` (the default); the writer must have persistent draft storage. Only explicit create-button Actions and scalar bindings are supported. Randomiser results are unique records drawn without replacement, at most the requested count; an empty shortlist has no valid selection. Read stages return `records` and `count` for Filtered list/Randomiser, or `count` for Counter. `choose` verifies membership of the current connected collection. `snapshot()` and `subscribe(fn)` report readiness and output values. `invalidate(id)` and `reset()` clear dependent state. `dispose()` releases it; it cannot undo a staged record. Scoped ports must match Strings. Stage order is presentation; graph validation rejects cycles, missing ports and incompatible types. A completed Action cannot repeat unless its upstream context is changed or explicitly reset. The trusted local API `createChainContext` also supports custom read and Action handlers.
 
 Use `loadSavedChains(knott)` to load project definitions before constructing a runtime. Schema edits may invalidate mappings; reopen the Chain and review them. Standalone Weaves, their embeds and existing publication remain unchanged.
+
+### Published Chain placements (04.20.3)
+
+In Loom, add stages through the panel-local dialog. The gear on each stage opens its input, output and connection settings; read/Action settings remain in the normal Weave editor. Save Chain, publish the pending Chain definition, and use the **Embed Chain** disclosure to copy the stable ID/HTML.
+
+```html
+<section data-knott-chain="chain"></section>
+<script type="module" src="./fabric/weaves/embed.js?v=04.20.3"></script>
+```
+
+Use the existing Weave embed module once per page, with a project-relative path appropriate to the source template; the publisher rebases local asset URLs. The module lazily loads the Chain renderer and scoped stylesheet when placements exist. Each placement has independent temporary execution state and defaults to a no-write test. Stage records requires an explicit draft writer, durable browser storage, and confirmation for each Action. The standard embed supplies the same project draft-client factory as ordinary Inputs; public data reads use the published client. No automatic publishing, credentials or record creation occur on mount. Review staged Knots in Workbench on the same browser/profile and project URL.
+
+For a custom theme, call `mountSavedChain(host,{knott,writer,threads,basePath,id,initialMode})` from `fabric/weaves/chain-embed.js?v=04.20.3`. Omit `writer` for a strictly no-write placement. `initialMode:'stage'` selects staging mode but never runs a stage; optional `validate(chain)` enforces theme-specific constraints. Await the function to obtain its disposer. If a Thread registry is passed, it is borrowed; run or reset to consume a fresh snapshot. A saved definition must be published before a read-only visitor can load it. This release does not create a region-picker UI for Chains or a headless Chain presentation.

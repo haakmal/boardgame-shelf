@@ -1,5 +1,5 @@
-import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.2';
-import {mountChainPreview} from './loom-chain-preview.js?v=04.20.2';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.3';
+import {mountChainPreview} from './loom-chain-preview.js?v=04.20.3';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
 import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.15';
 import {threadChoice} from './thread-choice.js?v=04.13';
@@ -819,8 +819,8 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
           value.name = `rule-${index}-value`;
           row.append(field(Object.hasOwn(rule,'context')?'Page value name':'Value', value));
         }
-        const removeRule = button('Remove condition', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet loom-remove-condition', 'xmark');
-        row.append(removeRule); rules.append(row);
+        const removeRule = button('Remove condition', async () => { current.filters.splice(index, 1); renderRules(); await changed(); add.focus(); }, 'quiet loom-remove-condition', 'trash');
+        const ruleHead=el('div',null,'loom-rule-head');ruleHead.append(el('h4',`Condition ${index+1}`),removeRule);row.prepend(ruleHead);rules.append(row);
       });
     }
     renderRules();
