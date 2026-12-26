@@ -1,0 +1,88 @@
+- id: chain
+  name: Record a play
+  stages:
+    - id: input
+      name: Player count
+      kind: input
+      outputs:
+        value:
+          type: number
+      connections: {}
+    - id: input-2
+      name: Date played
+      kind: input
+      outputs:
+        value:
+          type: date
+      connections: {}
+    - id: eligible-games
+      name: Eligible games
+      kind: read
+      weave:
+        name: Eligible games
+        type: filter
+        source: games
+        filters:
+          - field: min_players
+            operator: lt
+            context: players
+          - field: max_players
+            operator: gt
+            context: players
+        buttonLabel: Pick a knot
+      connections:
+        players:
+          stage: input
+          port: value
+    - id: draw-games
+      name: Draw games
+      kind: read
+      weave:
+        name: Draw games
+        type: randomiser
+        source: games
+        filters: []
+        buttonLabel: Draw games
+        resultCount: 3
+      connections:
+        collection:
+          stage: eligible-games
+          port: records
+    - id: selection
+      name: Choose game
+      kind: selection
+      weave:
+        type: selection
+        source: games
+      connections:
+        collection:
+          stage: draw-games
+          port: records
+    - id: record-play
+      name: Record play
+      kind: action
+      weave:
+        name: Record play
+        type: form
+        source: plays
+        filters: []
+        mode: create
+        control: button
+        buttonLabel: Record play
+        values:
+          game_id:
+            context: game
+          players:
+            context: players
+          date:
+            context: day
+      connections:
+        game:
+          stage: selection
+          port: id
+        players:
+          stage: input
+          port: value
+        day:
+          stage: input-2
+          port: value
