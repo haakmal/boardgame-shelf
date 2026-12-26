@@ -103,3 +103,22 @@
   .loom-toolbar .loom-toolbar-action>.icon { width:16px; height:16px; flex-basis:16px; }
   .loom-columns { min-height:0; flex:1; overflow:auto; }
 }
+
+/* Chain view is a pull-out column, not a separate graph editor. */
+.loom-body { display:flex; flex:1; min-height:0; min-width:0; }
+.loom-body>.loom-columns { flex:1; }
+.loom-chain-panel { flex:0 0 clamp(265px,24vw,320px); display:flex; flex-direction:column; gap:var(--space-3); min-width:0; overflow:auto; padding:var(--space-4); border-right:1px solid var(--border); scrollbar-width:thin; }
+.loom-chain-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-2); }
+.loom-chain-head h2,.loom-chain-detail h3 { font-size:13px; margin:0; }
+.loom-chain-stages { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:var(--radius); }
+.loom-chain-row { display:flex; align-items:center; gap:var(--space-1); padding:var(--space-1); min-width:0; }
+.loom-chain-row+.loom-chain-row { border-top:1px solid var(--border); }
+.loom-chain-stage { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; white-space:normal; overflow-wrap:anywhere; gap:2px; border-color:transparent; }
+.loom-chain-stage[aria-pressed=true],.loom-chain-toggle[aria-expanded=true] { background:var(--hover); border-color:var(--border); }
+.loom-chain-stage small { display:block; }
+.loom-chain-icon { flex:none; width:28px; padding:0; border-color:transparent; }
+.loom-chain-detail { display:flex; flex-direction:column; gap:var(--space-3); border-top:1px solid var(--border); padding-top:var(--space-4); }
+.loom-chain-output { display:flex; justify-content:space-between; gap:var(--space-2); padding-block:var(--space-1); border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.loom-chain-error { font-size:12px; color:var(--text); border-left:2px solid currentColor; padding-left:var(--space-2); overflow-wrap:anywhere; }
+@media(max-width:1050px) { .loom-body:has(.loom-chain-panel:not([hidden]))>.loom-columns { display:block; overflow:auto; } .loom-body:has(.loom-chain-panel:not([hidden])) .loom-config,.loom-body:has(.loom-chain-panel:not([hidden])) .loom-test { overflow:visible; } }
+@media(max-width:720px) { .loom-body { flex-direction:column; overflow:auto; } .loom-chain-panel { flex:none; max-height:55vh; border-right:0; border-bottom:1px solid var(--border); } .loom-body:has(.loom-chain-panel:not([hidden]))>.loom-columns { flex:none; overflow:visible; } }

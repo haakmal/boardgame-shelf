@@ -1,10 +1,11 @@
+import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.1';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
 import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.19.4';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.1';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -17,7 +18,7 @@ import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=04.15';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.16';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.20.1';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
@@ -226,7 +227,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.15').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.1').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -1076,6 +1077,7 @@ async function applyFieldSelection(current,mode){
       const schemas=Object.fromEntries(await Promise.all(Object.entries(config.strings).map(async([name,def])=>[name,parse(await knott.readFile(def.schema,{fresh:true}))])));
       const records=parse(await knott.readFile(definition.data,{fresh:true})),source=await knott.readFile(config.weaves||'fabric/weaves/saved.yaml',{fresh:true,optional:true}),weaves=source===null?[]:parse(source);
       if(!Array.isArray(weaves))throw new Error('Saved Weaves could not be checked.');
+      if(chainPathAvailable(config)){const chainSource=await knott.readFile(chainPath,{fresh:true,optional:true});if(chainSource!==null){for(const chain of assertSavedChains(parse(chainSource)))for(const stage of chain.stages)if(stage.weave)weaves.push({...stage.weave,name:`${chain.name} / ${stage.name} (Chain stage)`});}}
       const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
       const review=reviewFieldRemoval({source:current.string,schema:previous,selected:fields,schemas,records,drafts:drafts.filter(d=>d.string===current.string),weaves,fabric:config.fabric});
       if(review.blockers.length){$('detail').querySelector('.field-removal-review')?.remove();const block=el('section',null,'field-removal-review');block.append(el('p','Field deletion blocked. Resolve these dependencies first.'));for(const warning of review.blockers)block.append(el('p',warning,'hint'));$('detail').append(block);throw new Error(review.blockers[0]);}
@@ -1743,7 +1745,7 @@ function guardReconciliation(paths) {
   const changed=new Set(paths), definition=manifest.strings[stringName];
   const workbenchAffected=changed.has('knott.yaml') || (definition&&(changed.has(definition.data)||changed.has(definition.schema)));
   if(editor?.dirty&&workbenchAffected)throw new Error('Save or discard the unfinished Workbench form before resolving its files. Your form is unchanged.');
-  if(loom?.isDirty()&&(changed.has('knott.yaml')||changed.has(projectManifest.weaves || 'fabric/weaves/saved.yaml')))throw new Error('Save or discard the unfinished Loom form before resolving its configuration file. Your form is unchanged.');
+  if(loom?.isDirty()&&(changed.has('knott.yaml')||changed.has(projectManifest.weaves || 'fabric/weaves/saved.yaml')||changed.has('fabric/weaves/chains.yaml')))throw new Error('Save or discard the unfinished Loom form before resolving its configuration file. Your form is unchanged.');
 }
 async function refreshReconciledEditors(paths, previousManifest) {
   const changed=new Set(paths), previous=previousManifest.strings[stringName];

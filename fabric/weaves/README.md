@@ -120,7 +120,7 @@ Optional `presentation: inline` or `presentation: compact` changes layout only; 
 
 `reference-matcher` is a read-only Weave. See [Reference matcher Weaves](../../docs/reference-matcher.md) for saved configuration, score semantics, standard output and headless `setReferences` / `setMatchMode` methods. The standard view exposes `.knott-weave-match-controls`, `.knott-weave-match-selected`, `.knott-weave-match-list` and `.knott-weave-match-summary` for theme CSS.
 
-## Chains (04.20 developer API)
+## Chains (04.20–04.20.1)
 
 `createWeaveChain` creates one temporary execution context. It does not mount controls or persist configuration. Inputs, reads and create-button Actions are connected through named, typed ports. Existing saved Weaves, embeds and Threads are unchanged.
 
@@ -149,4 +149,22 @@ await chain.run('count');
 // Only after explicit user confirmation: await chain.execute('save');
 ```
 
-Adapt field names to your Strings. The example's game input is independent; 04.20 does not enforce membership in a shortlist. An Action validates the target schema and references, then stages a local draft change using an explicitly provided durable writer, never publishes it. Only create-button Actions and scalar bindings are supported in this adapter. No automatic read or write occurs. An already completed Action cannot repeat until its upstream values change or it is invalidated/reset. Reset/dispose do not undo a staged Knot. Changes to an input invalidate dependent outputs; unrelated values survive. `snapshot()` reports states, outputs and readiness; `subscribe(fn)` returns an unsubscribe function. `invalidate(id)` and `reset()` clear state; `dispose()` releases the instance. For outside changes, explicitly invalidate and rerun; Thread-backed reads (`fromThread` with the supplied page registry) consume a snapshot on each run, not a live subscription. A read can consume another read's `records` port via `collection`. Scoped reference and collection ports require matching Strings. Graph validation rejects cycles, missing ports and type mismatches and warns when a stage depends on a later displayed stage. `knott/core/chains.js` also exposes `validateChain` and `createChainContext` for trusted local handlers. Loom authoring, saved Chains and Randomiser/Selection adapters are future checkpoints.
+Adapt field names to your Strings. The example's game input is independent; 04.20 does not enforce membership in a shortlist. An Action validates the target schema and references, then stages a local draft change using an explicitly provided durable writer, never publishes it. Only create-button Actions and scalar bindings are supported in this adapter. No automatic read or write occurs. An already completed Action cannot repeat until its upstream values change or it is invalidated/reset. Reset/dispose do not undo a staged Knot. Changes to an input invalidate dependent outputs; unrelated values survive. `snapshot()` reports states, outputs and readiness; `subscribe(fn)` returns an unsubscribe function. `invalidate(id)` and `reset()` clear state; `dispose()` releases the instance. For outside changes, explicitly invalidate and rerun; Thread-backed reads (`fromThread` with the supplied page registry) consume a snapshot on each run, not a live subscription. A read can consume another read's `records` port via `collection`. Scoped reference and collection ports require matching Strings. Graph validation rejects cycles, missing ports and type mismatches and warns when a stage depends on a later displayed stage. `knott/core/chains.js` also exposes `validateChain` and `createChainContext` for trusted local handlers. Loom authoring and saved Chain definitions are available in 04.20.1; Randomiser and Selection adapters are future checkpoints.
+
+### Author a Chain in Loom (04.20.1)
+
+Open Loom → **Chains**. Create a Chain, add typed Input stages, and choose compatible saved Weaves (Filtered list, Counter, or explicit create-button Action). A saved Weave is copied into an independent stage, not linked to its original embed. Select a stage to edit its configuration in the normal Weave editor; **Apply stage** copies those settings into the current Chain form. In the Chain panel, connect named Inputs to compatible Outputs; enable **Connect collection output** for a read consuming a preceding read's `records` port. Stage order is presentation, not execution order. Use the up/down buttons; later-stage dependencies warn and cycles block saving. The preview remains the individual stage preview, never a live Chain writer. Stage settings and a Chain form must be saved explicitly.
+
+**Save Chain** stages the project-owned `fabric/weaves/chains.yaml` file in the same publication queue as other managed files. It is optional and created only on first save; core releases never replace it. Delete or discard through the panel. Save/publish as normal. Closing the panel or switching workspaces preserves unapplied Chain form values in memory; unsaved settings do not persist across reload. Saving a Chain never runs an Action. Existing published Weaves, Threads, themes and data remain unchanged.
+
+A theme or developer can load a definition and create an isolated runtime explicitly:
+
+```js
+import { loadSavedChains, createWeaveChain } from './fabric/weaves/chain.js?v=04.20.1';
+const definitions = await loadSavedChains(knott);
+const definition = definitions.find(c => c.id === 'chain'); // choose the actual ID
+const context = await createWeaveChain({ knott, stages: definition.stages });
+// Supply named input values, then run reads. No writer is supplied in this example.
+```
+
+Runtime values are not stored in YAML. Full Chain preview/run UI, page embeds, Randomiser/Selection stages and automated Thread subscriptions are not included yet. If a schema changes, reopen and revalidate the Chain; mappings are not silently rewritten. Bulk Field removal checks Chain snapshots along with saved Weaves, but arbitrary schema edits and theme code still require review.

@@ -69,3 +69,23 @@ export function createChainContext({stages,handlers={},onError=()=>{}}){
     subscribe(fn){assertOpen();if(typeof fn!=='function')throw Error('Chain listener must be a function.');listeners.add(fn);return ()=>listeners.delete(fn);},
     dispose(){mutable();closed=true;listeners.clear();state.clear();}});
 }
+
+// Project-owned YAML, deliberately separate from the standalone Weave catalogue.
+export const chainPath='fabric/weaves/chains.yaml';
+export function assertSavedChains(value){
+  validateData(value);
+  if(!Array.isArray(value))throw Error('Saved Chains must be a list.');
+  const ids=new Set();
+  for(const chain of value){
+    if(!plain(chain)||!name(chain.id)||ids.has(chain.id)||typeof chain.name!=='string'||!chain.name.trim()||!Array.isArray(chain.stages)||!chain.stages.length||chain.stages.length>100)throw Error('Invalid or duplicate saved Chain.');
+    ids.add(chain.id);const stages=new Set();
+    for(const stage of chain.stages){
+      if(!plain(stage)||!name(stage.id)||stages.has(stage.id)||typeof stage.name!=='string'||!stage.name.trim()||!['input','read','action'].includes(stage.kind)||!plain(stage.connections??{}))throw Error('Invalid or duplicate saved Chain stage.');
+      stages.add(stage.id);
+      if(stage.kind==='input')validateChain([{id:stage.id,kind:'input',outputs:stage.outputs,connections:stage.connections??{}}]);
+      else if(!plain(stage.weave)||typeof stage.weave.source!=='string')throw Error('Saved Chain stage needs a Weave configuration.');
+    }
+  }
+  return value;
+}
+export function chainPathAvailable(manifest){return (manifest.weaves||'fabric/weaves/saved.yaml')!==chainPath&&!Object.values(manifest.strings||{}).some(d=>d.data===chainPath||d.schema===chainPath);}

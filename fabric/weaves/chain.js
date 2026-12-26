@@ -1,10 +1,10 @@
 /** Developer-facing Chain adapter for existing read Weaves and explicit create Inputs.
- * No saved-Weave changes, DOM mounting or publication; Loom authoring comes later. */
-import {createChainContext} from '../../knott/core/chains.js?v=04.20';
+ * Saved Chain definitions can be loaded without changing standalone Weaves. No DOM mounting or publication. */
+import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=04.20.1';
 import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=04.15';
 import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 import {assertRecords} from '../../knott/core/validation.js?v=04.14.1';
-import {validateData} from '../../knott/core/yaml.js';
+import {validateData,parse} from '../../knott/core/yaml.js';
 const own=(o,k)=>Object.hasOwn(o,k);
 const scalar=field=>{
   if(!field||['relation','structured-list'].includes(field.type))throw Error('Chain bindings need a scalar Field.');
@@ -29,6 +29,24 @@ function bindingsFor(weave,schema,connections,action){
   }
   return inputs;
 }
+/** Inspect the same ports used by execution, even before all inputs are connected. */
+export function describeWeaveStage(stage,schema){
+  const connections=stage.connections??{};
+  if(stage.kind==='input')return {id:stage.id,kind:'input',inputs:{},outputs:stage.outputs,connections};
+  if(!['read','action'].includes(stage.kind))throw Error('Unknown Chain stage kind.');
+  const action=stage.kind==='action',weave=stage.weave;
+  if(!weave||(action?(weave.type!=='form'||inputControl(weave)!=='button'||inputMode(weave)!=='create'):!['filter','counter'].includes(weave.type)))throw Error('Supported stages: Filtered list, Counter and explicit create-button Actions.');
+  validateWeave(weave,schema);
+  const inputs=bindingsFor(weave,schema,connections,action);
+  const outputs=action?{record:record(weave.source),id:{type:'reference',source:weave.source}}:weave.type==='filter'?{records:records(weave.source),count:{type:'number'}}:{count:{type:'number'}};
+  return {id:stage.id,kind:stage.kind,inputs,outputs,connections};
+}
+
+/** Load project-owned definitions without running any stages. */
+export async function loadSavedChains(knott){
+  if(!chainPathAvailable(await knott.config()))throw Error('The Chain file path is already used by this project.');
+  const raw=await knott.readFile(chainPath,{optional:true});return raw===null?[]:assertSavedChains(parse(raw));
+}
 /** Create a page-local Chain using explicit mappings. Input stages only supply data.
  * Read stages consume collection snapshots; Action stages stage one Knot via a supplied writer. */
 export async function createWeaveChain({knott,writer,threads,stages,onError}={}){
@@ -38,14 +56,10 @@ export async function createWeaveChain({knott,writer,threads,stages,onError}={})
   const graph=[],handlers=Object.create(null),schemas=new Map();
   const schemaFor=async name=>{if(!schemas.has(name))schemas.set(name,await knott.schema(name));return schemas.get(name);};
   for(const stage of config){
-    if(stage.kind==='input'){graph.push({id:stage.id,kind:'input',outputs:stage.outputs,connections:stage.connections??{}});continue;}
-    if(!['read','action'].includes(stage.kind))throw Error('Unknown Chain stage kind.');
+    if(stage.kind==='input'){graph.push(describeWeaveStage(stage));continue;}
     const action=stage.kind==='action',weave=stage.weave,connections=stage.connections??{};
-    if(!weave|| (action?(weave.type!=='form'||inputControl(weave)!=='button'||inputMode(weave)!=='create'):!['filter','counter'].includes(weave.type)))throw Error('04.20 supports Filtered list, Counter and explicit create-button Actions.');
-    const schema=await schemaFor(weave.source);validateWeave(weave,schema);
-    const inputs=bindingsFor(weave,schema,connections,action);
-    const outputs=action?{record:record(weave.source),id:{type:'reference',source:weave.source}}:weave.type==='filter'?{records:records(weave.source),count:{type:'number'}}:{count:{type:'number'}};
-    graph.push({id:stage.id,kind:stage.kind,inputs,outputs,connections});
+    const schema=await schemaFor(weave?.source),description=describeWeaveStage(stage,schema);
+    const {inputs}=description;graph.push(description);
     handlers[stage.id]=async(values,{isCurrent})=>{
       const client=action?writer:knott;
       if(action&&(!client?.add||!client?.schema||!client?.get||client.status?.().storageAvailable!==true))throw Error('Chain Action requires an explicit durable draft writer.');

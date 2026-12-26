@@ -1,4 +1,5 @@
 // Ordinary arrays, readable YAML, explicit drafts and commits.
+import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.1';
 import { parse, stringify, validateData } from './yaml.js';
 import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.14.1';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
@@ -262,6 +263,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     const manifest = await config(), paths = new Set(['knott.yaml', manifest.weaves || 'fabric/weaves/saved.yaml']);
     for (const def of Object.values(manifest.strings)) { paths.add(safePath(def.schema)); paths.add(safePath(def.data)); }
     if (typeof manifest.weaves === 'string') paths.add(safePath(manifest.weaves));
+    if(chainPathAvailable(manifest))paths.add(chainPath);
     for (const path of snapshots.keys()) paths.add(path);
     return paths;
   }
@@ -334,7 +336,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     return locked(async () => {
       if (isThemeSettings(path)) throw new Error('Use the Configuration editor to edit theme settings.');
       if (!(await trackedPaths()).has(path)) throw new Error('This file is not managed by Knott. Create a string through the workbench first.');
-      if(expected!==undefined&&expected!==await readFile(path))throw new Error('This file changed while the edit was saving. Reopen and review the newer version. Your input is retained.');
+      if(expected!==undefined&&expected!==await readFile(path,{optional:path===chainPath}))throw new Error('This file changed while the edit was saving. Reopen and review the newer version. Your input is retained.');
       const value = parse(source), manifest = await config(); let topic = '*';
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
       for (const [name, def] of Object.entries(manifest.strings)) {
@@ -342,6 +344,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
         if (def.schema === path) { assertSchema(value); await validateRecords(name, await get(name), value); await assertRelationSchemas(Object.keys(manifest.strings),other=>other===name?value:schema(other)); topic = name; }
       }
       if ((path === 'fabric/weaves/saved.yaml' || path === manifest.weaves) && !Array.isArray(value)) throw new Error('Saved weaves must be a list.');
+      if(path===chainPath&&chainPathAvailable(manifest))assertSavedChains(value);
       await stageMany([{ path, source }], topic); return copy(value);
     });
   }
@@ -448,6 +451,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (weaves !== null && !Array.isArray(weaves)) throw new Error(`Saved weaves in ${weavePath} must be a list. Fix that file before removing this string.`);
       const weave = weaves?.find(item => item?.source === name);
       if (weave) throw new Error(`This string is used by the saved weave ${weave.name || weave.id || 'Unnamed weave'}. Change or remove that weave in ${weavePath} first.`);
+      if(chainPathAvailable(manifest)){const chains=await load(chainPath,{optional:true});if(chains!==null){assertSavedChains(chains);const used=chains.find(c=>c.stages.some(s=>s.weave?.source===name||Object.values(s.outputs||{}).some(p=>p.source===name)));if(used)throw Error(`This string is used by the saved Chain ${used.name}. Remove or change that stage first.`);}}
       delete manifest.strings[name];
       if (manifest.fabric?.string === name) {
         const next = Object.keys(manifest.strings)[0];
@@ -588,6 +592,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       // A formerly managed weave path may still be among the reviewed files.
       const currentWeavePath = (await config()).weaves || 'fabric/weaves/saved.yaml';
       for (const entry of prepared) if ((entry.path === currentWeavePath || entry.path === weavePath) && !Array.isArray(parse(entry.resolvedSource))) throw new Error('Saved weaves must be a list.');
+      if(chainPathAvailable(manifest)){const chains=await candidate(chainPath,true);if(chains!==null)assertSavedChains(chains);}
       checkDrafts();
       const next = new Map(snapshots);
       for (const entry of prepared) next.set(entry.path, withBase(snapshots.get(entry.path), entry.remoteSource, entry.resolvedSource));

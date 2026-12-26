@@ -1024,3 +1024,29 @@ await test('Loom configures a Reference matcher from schema fields and saves its
   assert.equal((await view.saved())[0].matchMode,'complete');assert.equal((await view.saved())[0].matchField,'game_id');
   view.controller.destroy();
 });
+
+await test('Chain view authors independent stages, maps typed inputs, reorders and persists only Chain YAML',async()=>{
+  const items=[...initial,{id:'eligible',name:'Eligible games',type:'filter',source:'games',filters:[{field:'min_players',operator:'lte',context:'players'}]}];
+  const view=await setup({items});const panel=()=>view.byId('loom-chain-panel');
+  const buttonIn=async(label)=>{const b=[...panel().querySelectorAll('button')].find(n=>n.textContent===label);assert.ok(b,label);await b.fire('click');await settle();};
+  const selectIn=async(label,value)=>{const s=[...panel().querySelectorAll('select')].find(n=>n.getAttribute('aria-label')===label);assert.ok(s,label);s.value=value;await s.fire('change');await settle();};
+  await view.byId('loom-chains-toggle').fire('click');assert.equal(panel().hidden,false);await buttonIn('New Chain');await view.edit('chain-name','Game night','change');await buttonIn('Add input');await view.edit('chain-stage-name','Players','change');await selectIn('Add saved Weave','eligible');
+  assert.match(panel().textContent,/players · number/);assert.match(panel().textContent,/connect every input/);
+  await selectIn('Connect players','input.value');assert.match(panel().textContent,/Connections valid/);
+  await buttonIn('Edit stage settings');assert.equal(view.input('name').value,'Eligible games');await view.edit('name','Eligible games for Chain');assert.equal(view.controller.isDirty(),true);await view.byId('loom-save').fire('click');await settle();
+  assert.equal((await view.saved()).find(w=>w.id==='eligible').name,'Eligible games');
+  const down=[...panel().querySelectorAll('button')].find(n=>n.getAttribute('aria-label')==='Move down: Players');assert.ok(down);await down.fire('click');await settle();assert.match(panel().textContent,/depends on a later stage/);
+  await buttonIn('Save Chain');assert.deepEqual(view.knott.changes().map(c=>c.path),['fabric/weaves/chains.yaml']);
+  const [chain]=parse(await view.knott.readFile('fabric/weaves/chains.yaml'));assert.equal(chain.name,'Game night');assert.equal(chain.stages[0].weave.name,'Eligible games for Chain');assert.deepEqual(chain.stages[0].connections.players,{stage:'input',port:'value'});assert.equal(chain.stages[1].id,'input');assert.equal(view.controller.isDirty(),false);
+  const {createWeaveChain}=await import('../../fabric/weaves/chain.js');const context=await createWeaveChain({knott:view.knott,stages:chain.stages});context.setInput('input',{value:3});assert.ok((await context.run(chain.stages[0].id)).count>0);context.dispose();
+  await view.byId('loom-chains-toggle').fire('click');await view.byId('loom-chains-toggle').fire('click');assert.match(panel().textContent,/Game night/);assert.equal(view.controller.isDirty(),false);view.controller.destroy();
+});
+
+await test('Chain authoring prevents incompatible connections and retains dirty form across refresh',async()=>{
+  const view=await setup({items:[...initial,{id:'eligible',name:'Eligible games',type:'filter',source:'games',filters:[{field:'min_players',operator:'lte',context:'players'}]}]});const panel=()=>view.byId('loom-chain-panel');
+  const click=async text=>{const node=[...panel().querySelectorAll('button')].find(n=>n.textContent===text);assert.ok(node,text);await node.fire('click');await settle();};
+  const choose=async(label,value)=>{const node=[...panel().querySelectorAll('select')].find(n=>n.getAttribute('aria-label')===label);assert.ok(node,label);node.value=value;await node.fire('change');await settle();};
+  await view.byId('loom-chains-toggle').fire('click');await click('New Chain');await click('Add input');await choose('Input type','text');await choose('Add saved Weave','eligible');
+  const connection=[...panel().querySelectorAll('select')].find(n=>n.getAttribute('aria-label')==='Connect players');assert.deepEqual(connection.children.map(n=>n.value),['']);assert.equal([...panel().querySelectorAll('button')].find(n=>n.textContent==='Save Chain').disabled,true);assert.deepEqual(view.knott.changes(),[]);
+  await view.controller.refresh();assert.equal(view.controller.isDirty(),true);assert.match(panel().textContent,/Eligible games/);await view.byId('loom-chains-toggle').fire('click');assert.equal(view.controller.isDirty(),true);await view.byId('loom-chains-toggle').fire('click');await click('Discard Chain');assert.equal(view.controller.isDirty(),false);view.controller.destroy();
+});

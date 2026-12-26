@@ -63,3 +63,22 @@ test('Read-only Chains cannot write; existing Threads can supply a filtered snap
   const c=await createWeaveChain({knott:k,threads,stages:[{id:'count',kind:'read',weave:{type:'counter',source:'games',fromThread:'shortlist'}}]});assert.deepEqual(await c.run('count'),{count:1});
   const noWriter=await createWeaveChain({knott:k,stages:example});noWriter.setInput('players',{value:2});noWriter.setInput('day',{value:'2026-12-26'});noWriter.setInput('game',{value:'azul'});await assert.rejects(noWriter.execute('save'),/durable draft writer/);assert.deepEqual(k.changes(),[]);threads.dispose();
 });
+
+test('Saved Chains use an optional managed file, preserve unrelated definitions and reject stale saves',async()=>{
+  const {saveChain,loadChains,inspectChain,choicesFor}=await import('../workbench/loom-chains.js');const {loadSavedChains}=await import('../../fabric/weaves/chain.js');
+  const k=fixture(),first={id:'first',name:'First',stages:example.map(s=>({...s,name:s.id}))},second={id:'second',name:'Second',stages:[{...input('message',text),name:'Message'}]};
+  assert.deepEqual(await loadSavedChains(k),[]);assert.equal((await loadChains(k)).raw,null);
+  const review=await inspectChain(k,first);assert.equal(review.problem,'');assert.deepEqual(choicesFor(review,'save','game'),[{stage:'game',port:'value'}]);
+  await saveChain(k,first,null);await saveChain(k,second,null);assert.deepEqual((await loadSavedChains(k)).map(c=>c.id),['first','second']);
+  const changed={...first,name:'Updated'};await saveChain(k,changed,first);assert.deepEqual((await loadSavedChains(k)).map(c=>c.name),['Updated','Second']);
+  await assert.rejects(saveChain(k,{...first,name:'Stale'},first),/changed elsewhere/);assert.deepEqual((await loadSavedChains(k)).map(c=>c.name),['Updated','Second']);
+  assert.deepEqual(k.changes().map(c=>c.path),['fabric/weaves/chains.yaml']);assert.ok((await k.files()).some(f=>f.path==='fabric/weaves/chains.yaml'));
+  const invalid={...first,id:'invalid',stages:[{...first.stages[0]},{...first.stages[3],connections:{players:{stage:'missing',port:'value'}}}]};await assert.rejects(saveChain(k,invalid,null),/unknown source output/);assert.equal((await loadSavedChains(k)).length,2);
+});
+
+test('Removing a String used by a saved Chain is blocked, and malformed Chain YAML cannot be staged',async()=>{
+  const {saveChain}=await import('../workbench/loom-chains.js');const k=fixture();await k.createString({id:'extras',label:'Extras',fields:[{name:'title',type:'text',label:'Title'}]});
+  await saveChain(k,{id:'extra',name:'Extra',stages:[{id:'extra',name:'Extra reference',kind:'input',outputs:{value:{type:'reference',source:'extras'}},connections:{}}]},null);
+  await assert.rejects(k.removeString('extras'),/saved Chain Extra/);assert.ok((await k.config()).strings.extras);
+  await assert.rejects(k.stageFile('fabric/weaves/chains.yaml','not: a list'),/Saved Chains must be a list/);
+});
