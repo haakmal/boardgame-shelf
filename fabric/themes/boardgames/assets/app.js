@@ -1,17 +1,17 @@
-import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.14.3';
+import {loadThemeContract, applyThemeOverrides} from '../../../../knott/core/theme-contract.js?v=04.15';
 import {applyThemeChromeSettings} from '../../../../knott/core/theme-chrome.js?v=04.14.3';
 // Board-game presentation only. Knott supplies data, saved rules and Input writes.
-import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.14.3';
+import {createKnott} from '../../../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.16';
 import {knotHref, stringPath} from '../../../../knott/core/routes.js';
-import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.7';
-import {resolveRelations} from '../../../../knott/core/relations.js?v=04.7';
-import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.13.2';
+import {resolveContentURL, renderKnotDetails} from '../../../../knott/core/content.js?v=04.14.1';
+import {resolveRelations} from '../../../../knott/core/relations.js';
+import {loadWeaves, validateWeave, select, mountHeadlessWeave, createThreadRegistry, mountWeave, mountWeaves} from '../../../weaves/runtime.js?v=0.6.0-rc.5&patch=04.15';
 import {playStats, orderedPlays, filterGames, playerLabel, resolveGame, durationLabel, sortGames} from './model.js?v=boardgames-01.10.1';
 import {resolveFields} from './fields.js?v=boardgames-01.10.1';
 import {settings} from '../settings.js?v=boardgames-01.11';
-import {icon} from './icons.js?v=boardgames-01.10.1';
-import {prepareLayout} from './layout.js?v=boardgames-01.10.1';
-import {mountAppearance} from './appearance.js?v=boardgames-01.9.1';
+import {icon} from './icons.js?v=boardgames-01.13';
+import {prepareLayout} from './layout.js?v=boardgames-01.13';
+import {mountAppearance} from './appearance.js?v=boardgames-01.13';
 
 const siteRoot = new URL('../../../../', import.meta.url);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -68,7 +68,7 @@ export async function mountBoardgames({
   let initialConfig, initialError, configurationError, themeContract;
   try {
     initialConfig=await client.config();
-    applyThemeChromeSettings(document,initialConfig,'boardgames');
+    applyThemeChromeSettings(doc,initialConfig,'boardgames');
     const saved=initialConfig.fabric?.themeSettings?.boardgames;
     if(saved){
       themeContract=await loadThemeContract(client,'boardgames');
@@ -166,7 +166,7 @@ export async function mountBoardgames({
     if (url) {
       const image = make('img');
       image.alt = ''; image.loading = page === 'detail' ? 'eager' : 'lazy'; image.decoding = 'async';
-      image.referrerPolicy = 'no-referrer';
+      image.referrerPolicy = 'no-referrer'; image.setAttribute('data-knott-image','');
       // Keep a real layout box for native lazy loading; the name stays visible
       // until the cover has loaded, and returns if the image fails.
       image.addEventListener('load', () => { fallback.hidden = true; });
@@ -664,8 +664,7 @@ export async function mountBoardgames({
       const epoch=++drawEpoch, mount=pickerMount;const result=await mount.draw();
       if(!alive||epoch!==drawEpoch||mount!==pickerMount||!result?.result)return;
       const picked=(Array.isArray(result.result)?result.result:[result.result]).map(g=>games.find(current=>current.id===g.id)).filter(Boolean);
-      if(picked.length===1&&drawCount===1){clearShortlist();await showChoice(picked[0],false,$('pick'));}
-      else if(picked.length)showShortlist(picked);
+      if(picked.length)showShortlist(picked);
     });
   }
   const unsubscribe = client.subscribe('*', refresh);

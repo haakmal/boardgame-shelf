@@ -315,3 +315,14 @@ pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bg-extra-weaves>[data-knott-region]:empty { display:none; }
 .bg-extra-weaves:not(:has(> :not([hidden]):not([data-knott-region]:empty))) { display:none; }
 .bg-extra-weaves>[data-knott-region]:not(:empty) { display:grid; gap:1rem; }
+
+/* 01.13: the first paint uses the same card geometry and table typography. */
+.bg-preview-note { margin: 0 0 1rem; }
+.bg-published-preview .bg-preview-table { display: none; }
+html[data-bg-startup-view="table"] .bg-published-preview .bg-preview-shelf { display: none; }
+html[data-bg-startup-view="table"] .bg-published-preview .bg-preview-table { display: block; }
+.bg-preview-shelf .bg-cover img:not([src]), .bg-preview-shelf .bg-cover img[data-knott-image-state="missing"], .bg-preview-shelf .bg-cover img[data-knott-image-state="error"] { display: none; }
+.bg-preview-shelf .bg-cover:has(img[data-knott-image-state="loaded"]) .bg-cover-name { visibility: hidden; }
+.bg-preview-shelf .bg-cover img[data-knott-image-state="pending"] { background-color: transparent; }
+.bg-preview-shelf .bg-card-link:not([href]), .bg-published-preview a:not([href]) { cursor: default; text-decoration: none; }
+.bg-preview-table .bg-table { min-width: 28rem; }

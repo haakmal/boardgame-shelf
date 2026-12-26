@@ -1,0 +1,37 @@
+<!-- Published content is immediately useful, even if the interactive app fails. -->
+<script>
+try {
+  const stylesheet = document.querySelector('#theme-style');
+  const base = new URL('../../../', stylesheet.href);
+  const view = localStorage.getItem(`knott:boardgames:view:${base.href}`);
+  const mode = localStorage.getItem(`knott:boardgames:appearance:${base.href}`);
+  document.documentElement.setAttribute('data-bg-startup-view', view === 'table' ? 'table' : 'shelf');
+  if (['auto','light','dark'].includes(mode)) document.documentElement.setAttribute('data-bg-mode', mode);
+} catch { /* Storage and scripting are not required for the published preview. */ }
+</script>
+<div class="bg-published-preview">
+  <p class="bg-note bg-preview-note">Published collection. Interactive filters and play controls load separately.</p>
+  <section class="bg-preview-shelf" data-knott-string="current" aria-label="Published games">
+    <template data-knott-repeat>
+      <li class="bg-card">
+        <a class="bg-card-link" data-knott-link>
+          <div class="bg-cover">
+            <span class="bg-cover-name" data-knott-field="@title"></span>
+            <img data-knott-field="@cover" data-knott-alt="@title" data-knott-image loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">
+          </div>
+        </a>
+        <div class="bg-card-copy"><div class="bg-card-info">
+          <h2 class="bg-card-title"><a data-knott-link data-knott-field="@title"></a></h2>
+          <p class="bg-card-meta"><span><span data-knott-field="@min_players"></span>–<span data-knott-field="@max_players"></span> players</span><span data-knott-field="@categories"></span></p>
+        </div></div>
+      </li>
+    </template>
+    <ul class="bg-shelf" data-knott-results></ul>
+  </section>
+  <section class="bg-preview-table" data-knott-string="current" aria-label="Published games table">
+    <template data-knott-repeat><tr><th scope="row"><a data-knott-link data-knott-field="@title"></a></th><td><span data-knott-field="@min_players"></span>–<span data-knott-field="@max_players"></span></td><td data-knott-field="@categories"></td></tr></template>
+    <div class="bg-table-wrap" tabindex="0" role="region" aria-label="Published games table; scroll horizontally">
+      <table class="bg-table"><caption class="bg-sr-only">Published board games</caption><thead><tr><th scope="col">Game</th><th scope="col">Players</th><th scope="col">Type</th></tr></thead><tbody data-knott-results></tbody></table>
+    </div>
+  </section>
+</div>

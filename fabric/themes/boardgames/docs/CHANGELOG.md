@@ -1,3 +1,11 @@
+# 01.13 — Progressive loading
+
+- Publish a styled cover shelf or table before interactive initialisation.
+- Restore the saved view before the static collection paints; leave links usable without JavaScript.
+- Use Knott 04.18.6 startup module and compiled-data preloads; published pages skip the release probe.
+- Align old import identities and unify single/multiple picker result presentation.
+- Retain native lazy covers with Knott image states and title fallback.
+
 # Boardgame Shelf 01.12 — Regions
 
 - Declare Collection extras and Game extras in the existing theme contract. Place saved Weaves from Appearance. Existing authored embeds and the same page-local Thread registry are retained.

@@ -67,6 +67,12 @@ const button = (node, label) => node.querySelectorAll('button').find(item => ite
 const shelfNames = hooks => hooks.collection.querySelectorAll('.bg-card-title').map(node => node.textContent);
 const tableNames = hooks => hooks.collection.querySelector('tbody').querySelectorAll('tr').map(row => row.children[0].textContent);
 const logButton = (hooks, title) => hooks.collection.querySelectorAll('button').find(node => node.getAttribute('aria-label') === `Log a play of ${title}`);
+async function chooseDrawnGame(hooks) {
+  await hooks.pick.fire('click');
+  const shortlist=hooks.pick.ownerDocument.querySelector('.bg-shortlist');
+  assert.equal(shortlist.hidden,false);
+  const choice=button(shortlist,'Choose');assert.ok(choice);await choice.fire('click');
+}
 async function change(hooks, name, value, event = 'input') {
   if (name === 'neglected') hooks[name].checked = value; else hooks[name].value = value;
   await hooks[name].fire(event);
@@ -201,7 +207,7 @@ test('clear selection disposes its Input without writing and restores focus to t
   assert.equal(doc.activeElement, trigger);
   await action.fire('click');
   assert.equal((await client.get('plays')).length, 3);
-  await hooks.pick.fire('click'); await until(() => button(hooks.played, 'Played')?.disabled === false);
+  await chooseDrawnGame(hooks); await until(() => button(hooks.played, 'Played')?.disabled === false);
   await doc.querySelector('[data-bg-clear]').fire('click');
   assert.equal(doc.activeElement, hooks.pick);
 });
@@ -252,7 +258,7 @@ test('picker combines saved conditions and shortlist with live filters without l
   const {hooks, client} = await mount(t);
   assert.equal(hooks.pick.textContent, 'Choose tonight');
   assert.equal(hooks['picker-status'].textContent, '1 eligible game');
-  await hooks.pick.fire('click'); await until(() => !!button(hooks.played, 'Played'));
+  await chooseDrawnGame(hooks); await until(() => !!button(hooks.played, 'Played'));
   assert.equal(hooks['selected-title'].textContent, 'Azul'); assert.equal(client.changes().length, 0);
   await change(hooks, 'search', 'Root');
   assert.deepEqual(shelfNames(hooks), ['Root']); assert.equal(hooks.pick.disabled, true);
@@ -265,7 +271,7 @@ test('picker combines saved conditions and shortlist with live filters without l
   const saved = structuredClone(weaves); saved[0].selectedIds = ['spare']; saved[0].buttonLabel = 'Choose spare';
   await client.stageFile('fabric/weaves/saved.yaml', stringify(saved));
   await until(() => hooks.pick.textContent === 'Choose spare' && hooks.pick.disabled === false);
-  await hooks.pick.fire('click'); await until(() => hooks['selected-title'].textContent === 'Spare');
+  await chooseDrawnGame(hooks); await until(() => hooks['selected-title'].textContent === 'Spare');
   assert.equal(hooks['selected-link'].hidden, true, 'Entry-only results can be logged without a detail link.');
 });
 
@@ -459,7 +465,7 @@ test('mapped schema fields drive the shelf, filters, picker and actual Played wr
   assert.equal(firstRow.children[3].textContent, '2');
   await change(hooks, 'search', 'azu');
   assert.deepEqual(tableNames(hooks), ['Azul']);
-  await hooks.pick.fire('click');
+  await chooseDrawnGame(hooks);
   await until(() => button(hooks.played, 'Played')?.disabled === false);
   assert.equal(hooks['selected-title'].textContent, 'Azul');
   const section = hooks.played.querySelector('[data-knott-weave]');
@@ -620,7 +626,7 @@ test('extra Filter on the shared Thread restricts the catalogue and picker witho
   const {hooks,client,dispose,subscriptions}=state;await until(()=>hooks['extra-weaves'].querySelector('.knott-filter-fields')?.querySelector('input'));
   const before=shelfNames(hooks);assert.equal(hooks.pick.textContent,'Choose tonight');const input=hooks['extra-weaves'].querySelector('.knott-filter-fields').querySelector('input');input.value='1';await input.fire('input');
   assert.deepEqual(shelfNames(hooks),['Solo']);assert.equal(hooks.pick.disabled,true);assert.equal(client.changes().length,0);input.value='';await input.fire('input');assert.deepEqual(shelfNames(hooks),before);assert.equal(hooks.pick.disabled,false);
-  await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');await button(hooks.played,'Played').fire('click');await until(()=>hooks['selected-meta'].textContent.includes('3 plays'));assert.equal((await client.get('plays')).length,4);
+  await chooseDrawnGame(hooks);await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');await button(hooks.played,'Played').fire('click');await until(()=>hooks['selected-meta'].textContent.includes('3 plays'));assert.equal((await client.get('plays')).length,4);
   dispose();assert.equal(subscriptions(),0);
 });
 
@@ -634,7 +640,7 @@ test('a compact extra Weave uses the new presentation while the legacy picker an
   const updated=structuredClone(weaves);updated[2].presentation='compact';
   const {hooks,client,subscriptions,dispose}=await mount(t,{extraWeave:'test-total',prepare:({files})=>files.set('fabric/weaves/saved.yaml',stringify(updated))});
   const section=hooks['extra-weaves'].querySelector('[data-knott-weave]');assert.equal(section.dataset.knottPresentationResolved,'compact');assert.equal(section.querySelector('.knott-weave-count').textContent,'3');
-  const before=shelfNames(hooks);await hooks.pick.fire('click');await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');
+  const before=shelfNames(hooks);await chooseDrawnGame(hooks);await until(()=>button(hooks.played,'Played')?.disabled===false);assert.equal(hooks['selected-title'].textContent,'Azul');
   await button(hooks.played,'Played').fire('click');await until(()=>section.querySelector('.knott-weave-count')?.textContent==='4');assert.equal((await client.get('plays')).length,4);assert.deepEqual(shelfNames(hooks),before);
   dispose();assert.equal(subscriptions(),0);
 });
@@ -780,3 +786,7 @@ test('configured Collection extras preserve authored Weaves and share the Shelf 
  const counter=region.querySelector('[data-knott-weave="region-count"]');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='5');assert.equal(authored.querySelector('.knott-weave-count').textContent,'3');
  await change(hooks,'search','Solo');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='1');assert.equal(extra.querySelector('[data-knott-weave="test-total"]'),authored);assert.equal(authored.querySelector('.knott-weave-count').textContent,'3');assert.equal(client.changes().length,0);
 });
+
+ test('one-game picker uses the same shortlist and explicit choice as multi-game draws',async t=>{
+ const {hooks,client,doc}=await mount(t);await hooks.pick.fire('click');const shortlist=doc.querySelector('.bg-shortlist');assert.equal(shortlist.hidden,false);assert.equal(shortlist.querySelectorAll('.bg-shortlist-row').length,1);assert.equal(hooks.selection.hidden,true);assert.equal(client.changes().length,0);await button(shortlist,'Choose').fire('click');await until(()=>hooks['selected-title'].textContent==='Azul');assert.equal(client.changes().length,0);
+ });

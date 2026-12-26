@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "entry": "assets/app.js",
+  "bootstrap": "boot.js",
+  "collection": {
+    "sourceSetting": "games",
+    "template": "partials/collection-preview.html",
+    "requiredRoles": [
+      "title"
+    ]
+  },
+  "preloadSettings": [
+    "games",
+    "plays"
+  ]
+}

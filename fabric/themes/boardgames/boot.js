@@ -39,16 +39,20 @@ export async function bootBoardgames({
   doc.documentElement.setAttribute('data-bg-mode', mode);
 
   try {
-    const releaseURL = new URL('release.json', theme);
-    // Only this tiny manifest gets a unique URL; assets remain cached per release.
-    releaseURL.searchParams.set('check', String(now()));
-    const response = await fetcher(releaseURL.href, {cache: 'no-store'});
-    if (!response.ok) throw new Error(`The theme release file could not be loaded (HTTP ${response.status}).`);
-    const release = await response.json();
-    if (typeof release?.version !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(release.version)) {
-      throw new Error('The theme release file has no valid version.');
+    // Published pages are coherent build snapshots. Skip the network release
+    // probe when Knott has already pinned this exact theme and preloaded it.
+    const pinned = doc.querySelector('meta[name="knott-theme-startup"]')?.getAttribute('content');
+    let version;
+    if (typeof pinned === 'string' && /^boardgames-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(pinned)) version = pinned;
+    else {
+      const releaseURL = new URL('release.json', theme);
+      releaseURL.searchParams.set('check', String(now()));
+      const response = await fetcher(releaseURL.href, {cache: 'no-store'});
+      if (!response.ok) throw new Error(`The theme release file could not be loaded (HTTP ${response.status}).`);
+      const release = await response.json();
+      if (typeof release?.version !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(release.version)) throw new Error('The theme release file has no valid version.');
+      version = `boardgames-${release.version}`;
     }
-    const version = `boardgames-${release.version}`;
     const stylesheet = doc.querySelector('#theme-style');
     let styleURL, styleTask = Promise.resolve(null);
     if (stylesheet) {
@@ -57,7 +61,7 @@ export async function bootBoardgames({
       styleURL.searchParams.set('v', version);
       styleTask = Promise.resolve().then(() => loadStyle(stylesheet, styleURL.href, doc)).then(() => null, error => error);
     }
-    const appURL = new URL('app.js', theme);
+    const appURL = new URL(pinned === version ? 'assets/app.js' : 'app.js', theme);
     appURL.searchParams.set('v', version);
     // Import and initialise while the replacement stylesheet downloads. The
     // existing render-blocking stylesheet stays in place until the swap succeeds.
