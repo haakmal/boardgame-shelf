@@ -13,6 +13,7 @@ import {renderRegions} from './core/fabric-regions.js';
 import {renderReferenceSettings} from './core/reference-themes.js';
 import {renderThemeChromeSettings} from './core/theme-chrome.js';
 import { assertRelationSchemas } from './core/relations.js';
+import {validateProgressive, modulePreloads, startupDataPaths} from './core/progressive-publish.js';
 import { normalizeBasePath, knotSlug, stringPath, isEntryOnly } from './core/routes.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -98,9 +99,17 @@ function siteLocation(config, { baseURL, basePath } = {}) {
   return { basePath: normalizeBasePath(basePath ?? '/'), canonicalBase };
 }
 
-function pageHead({ title, description, canonical, image, compiled }) {
+function pageHead({ title, description, canonical, image, compiled, basePath, mediaCSS, progressive, moduleHints=[], dataPaths=[] }) {
   const tags = [`<meta name="knott-built" content="${VERSION}">`];
   if (compiled) tags.push(`<meta name="knott-compiled" content="${escapeHTML(JSON.stringify(compiled))}">`);
+  // Independent media feedback starts without waiting for the main app graph.
+  tags.push(`<style data-knott-media-state>${mediaCSS}</style>`);
+  tags.push(`<script type="module" src="${escapeHTML(basePath)}knott/core/media-state.js?v=04.18.6"></script>`);
+  if (progressive) {
+    tags.push(`<meta name="knott-theme-startup" content="${escapeHTML(progressive.version)}">`);
+    for (const file of moduleHints) tags.push(`<link rel="modulepreload" href="${escapeHTML(basePath+file)}">`);
+    for (const file of dataPaths) if (compiled && Object.hasOwn(compiled.files,file)) tags.push(`<link rel="preload" as="fetch" crossorigin="anonymous" href="${escapeHTML(basePath)}knott/compiled/${compiled.files[file]}.json">`);
+  }
   if (description) tags.push(`<meta name="description" content="${escapeHTML(description)}">`);
   tags.push(`<meta property="og:title" content="${escapeHTML(title)}">`);
   if (canonical) {
@@ -236,16 +245,38 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
     assertThemeSettingsShape(config.fabric?.themeSettings);
     const contract=await loadThemeContract(themeReader,theme);
     await validateThemeOverrides(themeReader,config,theme);
+    const mediaCSS=await readSource(root,'knott/core/media-state.css');
+    if(/<\/style/i.test(mediaCSS))throw new Error('Invalid media-state stylesheet.');
+    const progressivePath=`${themePath}/progressive.json`;
+    const progressive=await exists(path.join(root,progressivePath))?validateProgressive(JSON.parse(await readSource(root,progressivePath)),contract,theme):null;
+    const progressiveContext=progressive?await loadThemeContext(themeReader,config,theme):null;
+    const moduleHints=progressive?await modulePreloads(progressive.entryURL,file=>readSource(root,file)):[];
     const partialCache=new Map(), templateCache=new Map();
     async function loadTemplate(file){if(!templateCache.has(file))templateCache.set(file,readSource(root,file).then(text=>expandPartials(text,name=>readSource(root,`${themePath}/partials/${name}.html`),{cache:partialCache})));return templateCache.get(file);}
     const homeTemplate = (await loadTemplate('index.html')).replace(/<link\b[^>]*\bid=['"]theme-style['"][^>]*>/gi, tag => tag.replace(/\bhref=(['"])[^'"]*\1/i, `href="fabric/themes/${theme}/style.css"`));
     const indexTemplate = await loadTemplate(`${themePath}/index.html`);
     const knotTemplate = await loadTemplate(`${themePath}/knot.html`);
     let rolesPromise,savedWeavesPromise;
+    async function collectionContent(model) {
+      const preview=progressive?.collection;
+      if (!preview || !model.rows.length || progressiveContext?.settings?.[preview.sourceSetting]!==model.string || (preview.requiredRoles||[]).some(key=>!model.schema.fields.some(field=>field.name===progressiveContext?.roles?.[key]))) return renderCollectionHTML(model,theme==='index'?'list':theme);
+      const file=`${themePath}/${preview.template}`;
+      const fragment=await loadTemplate(file);
+      if(!bindingScopes(fragment).length)throw new Error(`${file}: progressive collection preview needs a Fabric binding scope.`);
+      return rebaseTemplate(fragment,file,basePath);
+    }
     async function savedWeavesForBindings(){const file=config.weaves||'fabric/weaves/saved.yaml';const raw=sources.get(file)??(await exists(path.join(root,file))?await readSource(root,file):null);if(raw===null)return [];const value=parse(raw);if(!Array.isArray(value))throw new Error('Saved weaves must contain a list.');return value;}
     async function composed(template, pageValues, options, context={}) {
+      // Match the release-pinned module and stylesheet to the published page.
+      if(progressive)template=template.replace(/<link\b[^>]*\bid=['"]theme-style['"][^>]*>/gi,tag=>tag.replace(/\bhref=(['"])[^'"]*\1/i,`href="/fabric/themes/${theme}/style.css?v=${progressive.version}"`));
+      if(progressive?.bootstrap)template=template.replace(/<script\b[^>]*>/gi,tag=>tag.replace(/\bsrc=(['"])([^'"]+)\1/i,(match,quote,src)=>{
+        const url=new URL(src.replaceAll('&amp;','&'),new URL(options.templatePath||'index.html','https://knott.invalid/'));
+        if(url.origin!=='https://knott.invalid'||url.pathname!==`/${themePath}/${progressive.bootstrap}`)return match;
+        url.searchParams.set('v',progressive.version);
+        return `src=${quote}${escapeHTML(url.pathname+url.search)}${quote}`;
+      }));
       const html=renderThemeChromeSettings(renderReferenceSettings(renderRegions(renderTemplate(template,pageValues,options),contract,config.fabric?.themeSettings?.[theme]?.regions),config,theme),config,theme);
-      if(!/data-knott-(?:string|knot)\b/i.test(template)||!bindingScopes(html).length)return html;
+      if(!/data-knott-(?:string|knot)\b/i.test(html)||!bindingScopes(html).length)return html;
       rolesPromise??=(async()=>{const ctx=await loadThemeContext(themeReader,config,theme),result={};for(const def of ctx?.contract.roles||[]){const source=roleSource(def,ctx);if(source&&ctx.roles[def.key])(result[source]??={})[def.key]=ctx.roles[def.key];}return result;})();
       savedWeavesPromise??=savedWeavesForBindings();
       return renderPageBindings(html,{store,context,basePath,savedWeaves:await savedWeavesPromise,roles:await rolesPromise});
@@ -286,14 +317,14 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       if (!resolved) return null;
       try { return new URL(resolved, location.canonicalBase).href; } catch { return null; }
     }
-    function values(title, content, relative, string = '', backHref = basePath, record = null) {
+    function values(title, content, relative, string = '', backHref = basePath, record = null, source = selected) {
       return {
         title: escapeHTML(title), content, string: escapeHTML(string), backHref: escapeHTML(backHref),
-        head: pageHead({ title, description: description(record), canonical: canonical(relative), image: imageURL(record), compiled })
+        head: pageHead({ title, description: description(record), canonical: canonical(relative), image: imageURL(record), compiled, basePath, mediaCSS, progressive, moduleHints, dataPaths:startupDataPaths(config,progressiveContext,progressive,source) })
       };
     }
     const home = await loadString(store, selected, { basePath });
-    addPage('index.html', await composed(homeTemplate, values(home.title, renderCollectionHTML(home, theme === 'index' ? 'list' : theme), '', home.title), { basePath, requireContent: true },{stringId:selected}));
+    addPage('index.html', await composed(homeTemplate, values(home.title, await collectionContent(home), '', home.title), { basePath, requireContent: true },{stringId:selected}));
     let knotCount = 0, stringCount = 0;
     for (const name of Object.keys(config.strings)) {
       const route = stringPath(config, name);
@@ -303,7 +334,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       const collectionFile=themeLayout(contract,schemas[name],theme,'collection'),knotFile=themeLayout(contract,schemas[name],theme,'knot');
       const collectionTemplate=collectionFile==='index.html'?indexTemplate:await loadTemplate(`${themePath}/${collectionFile}`);
       const detailTemplate=knotFile==='knot.html'?knotTemplate:await loadTemplate(`${themePath}/${knotFile}`);
-      addPage(`${relative}index.html`, await composed(collectionTemplate, values(model.title, renderCollectionHTML(model, theme === 'index' ? 'list' : theme), relative, model.title), { templatePath: `${themePath}/${collectionFile}`, basePath, requireContent: true },{stringId:name}));
+      addPage(`${relative}index.html`, await composed(collectionTemplate, values(model.title, await collectionContent(model), relative, model.title, basePath, null, name), { templatePath: `${themePath}/${collectionFile}`, basePath, requireContent: true },{stringId:name}));
       stringCount += 1;
       for (const [index, record] of records[name].entries()) {
         if (isEntryOnly(record)) continue;
@@ -312,7 +343,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
         const content = renderKnotDetails(schemas[name], record, {
           basePath, references: model.references, referenceFields: model.referenceFields, relations: model.relations
         });
-        addPage(`${recordPath}index.html`, await composed(detailTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record), { templatePath: `${themePath}/${knotFile}`, basePath, requireContent: true },{stringId:name,knotId:record.id}));
+        addPage(`${recordPath}index.html`, await composed(detailTemplate, values(title, content, recordPath, model.title, `${basePath}${relative}`, record, name), { templatePath: `${themePath}/${knotFile}`, basePath, requireContent: true },{stringId:name,knotId:record.id}));
         knotCount += 1;
       }
     }

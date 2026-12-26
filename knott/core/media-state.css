@@ -1,0 +1,6 @@
+/* Low-specificity defaults: themes own image geometry, cropping and colour. */
+:where(img[loading="lazy"],img.knot-image,img[data-knott-field],img[data-knott-image],.knot-field img):where(:not([data-knott-image="off"]):not([data-knott-image-state="loaded"])) {
+  background-color: var(--knott-image-placeholder, #8882);
+}
+/* The browser's alternative text remains available on failure. Never hide an
+   image or alter its intrinsic size. Loaded images retain their theme styles. */
