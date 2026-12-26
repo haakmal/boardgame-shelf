@@ -29,13 +29,14 @@
   source: plays
   filters: []
   mode: create
-  control: button
+  control: form
   buttonLabel: Played
   values:
     game_id:
       context: gameId
     date:
       preset: today
+    players: null
   id: record-a-play
 - name: Owned Expansions
   type: filter
