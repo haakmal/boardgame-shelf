@@ -3,7 +3,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.6';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.7';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -215,7 +215,11 @@ function updateStatus() {
   $('status').textContent = status.storageWarning || '';
   const link = $('publication-status'), matches = publication && publication.repository === `${repoSettings.owner}/${repoSettings.repo}` && publication.branch === repoSettings.branch;
   link.hidden = !matches;
-  if (matches) { link.textContent = publication.label; link.href = publication.url; link.title = `Commit ${publication.sha.slice(0,7)}. ${publication.detail || 'Open publishing status in GitHub.'}`; }
+  if (matches) {
+    const symbol=publication.state==='published'?'circle-check':publication.state==='failed'?'circle-x':'cloud-arrow-up';
+    if(link.dataset.state!==publication.state||link.querySelector('.publication-label')?.textContent!==publication.label)link.replaceChildren(icon(symbol),el('span',publication.label,'publication-label'));
+    link.dataset.state=publication.state||'';link.href=publication.url;link.title=`Commit ${publication.sha.slice(0,7)}. ${publication.detail || 'Open publishing status in GitHub.'}`;
+  }else{link.replaceChildren();delete link.dataset.state;link.removeAttribute('href');link.removeAttribute('title');}
   if(projectEditor?.kind==='publishing'&&projectEditor.statusNode)projectEditor.statusNode.textContent=matches?publication.label:'No publishing status checked.';
 }
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
@@ -1555,7 +1559,10 @@ function openDraftRecovery(){
 $('draft-recovery').onclick=safe(openDraftRecovery);
 function renderUpdateStatus(){
   const state=updates.state;
-  $('update-notice').hidden=!(state.plan?.latest);
+  const notice=$('update-notice'), latest=state.plan?.latest;
+  notice.hidden=!latest;
+  notice.title=latest?`Knott ${latest.version} available — open Updates`:'Check for updates';
+  notice.setAttribute('aria-label',latest?`Update available: Knott ${latest.version}. Open Updates.`:'Open Updates');
   if(projectEditor?.kind==='updates'&&!projectEditor.installReview&&!projectEditor.updateError&&!projectEditor.updateProcessing&&!uiBusy)renderUpdates(projectEditor);
 }
 function openUpdates(){
@@ -1645,8 +1652,19 @@ function renderInstallReview(current,connected,result){
   const root=current.updateBody;root.replaceChildren();
   const conflicts=result.files.filter(f=>f.status==='conflict'), ready=result.files.filter(f=>f.status==='ready');
   root.append(processingStatus({state:conflicts.length?'error':'success',title:conflicts.length?'Review found conflicts':'Review complete'}).node,el('h3',`Review update to ${result.release}`),el('p',`${result.repository} / ${result.branch}`),el('p',`Reviewed commit: ${result.head.slice(0,12)}`,'muted'),el('p',`${ready.length} ready · ${conflicts.length} conflicts · ${result.files.length-ready.length-conflicts.length} already applied`,'hint'));
-  const list=el('div',null,'update-file-list');
-  for(const f of result.files){const row=el('section',null,'reconcile-file');row.append(el('p',f.path),el('p',`${f.status==='ready'?(f.before===null?'Add':'Replace'):f.status==='already-applied'?'Already applied':'Conflict'}${f.reason?' — '+f.reason:''}`,'hint'));list.append(row);}
+  const list=el('div',null,'update-file-list');list.setAttribute('role','region');list.setAttribute('aria-label','Reviewed update files');list.tabIndex=0;
+  const table=el('table',null,'update-file-table');table.setAttribute('aria-label','Files in this update');
+  const head=el('thead'), headings=el('tr');
+  for(const label of ['File','Status']){const cell=el('th',label);cell.setAttribute('scope','col');headings.append(cell);}head.append(headings);table.append(head);
+  const body=el('tbody');
+  for(const f of result.files){
+    const row=el('tr'), file=el('td'), status=el('td'), label=el('span',null,'update-file-state');
+    const [text,symbol,tone]=f.status==='ready'?(f.before===null?['Add','plus','ready']:['Replace','pen-to-square','ready']):f.status==='already-applied'?['Already applied','check','applied']:['Conflict','circle-x','conflict'];
+    const path=el('span',f.path,'update-file-path');file.append(path);
+    if(f.reason)file.append(el('p',f.reason,'update-file-reason'));
+    label.dataset.state=tone;label.append(icon(symbol),el('span',text));status.append(label);row.append(file,status);body.append(row);
+  }
+  table.append(body);list.append(table);
   root.append(list,el('p',conflicts.length?'No files will be changed. Resolve conflicts locally.':'Only the listed core files will be committed. Unfinished browser drafts are kept. Back up drafts before continuing.','hint'));
   const apply=button('Install update',safe(async()=>{
     if(projectEditor!==current||current.installReview!==result||uiBusy)return;

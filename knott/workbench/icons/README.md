@@ -47,3 +47,5 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 `list-checks.svg` uses Lucide list-checks outline geometry (ISC, see LUCIDE-LICENSE.txt) for selection mode.
 
 `file-x.svg` is a local outline file/cross symbol for discarding unfinished drafts, visually distinct from the trash symbol for Knot deletion.
+
+`download.svg` is a local original outline download symbol for available core updates.

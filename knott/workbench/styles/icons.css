@@ -47,3 +47,5 @@
 .icon[data-icon="list-checks"] { --icon-url:url("../icons/list-checks.svg"); }
 
 .icon[data-icon="file-x"] { --icon-url:url("../icons/file-x.svg"); }
+
+.icon[data-icon="download"] { --icon-url:url("../icons/download.svg"); }

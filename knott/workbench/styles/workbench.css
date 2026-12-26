@@ -1,4 +1,4 @@
-@import url('./icons.css?v=04.18.2');
+@import url('./icons.css?v=04.18.7');
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; height:100dvh; min-height:0; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:var(--font-size)/1.5 var(--font); }
@@ -176,7 +176,9 @@ tbody tr.active:hover { background:var(--selected); }
 .statusbar { flex:none; display:flex; align-items:center; gap:var(--space-3); min-height:32px; padding:var(--space-1) var(--gutter); color:var(--muted); font-size:11px; border-top:1px solid var(--border); }
 .status-connection { display:flex; align-items:center; gap:var(--space-2); min-width:0; }
 .status-connection .icon { width:12px; height:12px; flex-basis:12px; }
-#publication-status { flex:none; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#publication-status { display:inline-flex; align-items:center; gap:4px; flex:0 1 auto; min-width:0; max-width:40vw; white-space:nowrap; }
+#publication-status .publication-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.statusbar #publication-status .icon,.statusbar #update-notice .icon { width:12px; height:12px; flex:0 0 12px; }
 .local-testing { max-width:var(--form-width); margin-top:var(--space-6); }
 .local-testing summary { cursor:pointer; font-size:13px; }
 .detail>.button,.detail>button { margin-right:var(--space-2); margin-bottom:var(--space-2); }
@@ -526,14 +528,40 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
   .inspector-foot.inspector-rail:has(#inspector-actions>button:nth-child(2)) #inspector-actions { margin-left:auto; }
 }
 
-/* Optional release discovery: quiet status link and editorial settings panel. */
-#update-notice { flex:none; min-height:0; padding:0; font-size:inherit; line-height:inherit; text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }
+/* Optional release discovery: a distinct compact action, not a second status message. */
+#update-notice { flex:none; min-height:24px; padding:3px 7px; gap:5px; font-size:inherit; line-height:1.25; font-weight:650; white-space:nowrap; background:var(--text); color:var(--surface); border-color:var(--text); }
+#update-notice:hover:not(:disabled) { background:var(--muted); border-color:var(--muted); color:var(--surface); }
+#knott-version { flex:none; white-space:nowrap; }
+.statusbar #file-status { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:540px) {
+  .statusbar { flex-wrap:wrap; column-gap:6px; row-gap:4px; }
+  .statusbar #publication-status { max-width:100%; }
+  .statusbar #status:empty,.statusbar #file-status:empty { display:none; }
+}
 #update-notice[hidden] { display:none; }
 .update-summary { display:grid; gap:var(--space-3); min-width:0; padding-top:var(--space-3); border-top:1px solid var(--border); }
 .update-versions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
 .update-versions h3 { font-size:20px; font-weight:500; }
 .update-notes { white-space:pre-wrap; overflow-wrap:anywhere; }
 .update-summary a { overflow-wrap:anywhere; }
+/* Update review is intentionally independent of the roomy reconciliation cards. */
+.update-file-list { min-width:0; max-height:min(40vh,320px); overflow:auto; scrollbar-width:thin; border:1px solid var(--border); }
+.update-file-list:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+.update-file-table { border-top:0; font-size:12px; }
+.update-file-table th,.update-file-table td { padding:5px 8px; vertical-align:top; line-height:1.4; }
+.update-file-table th { position:sticky; top:0; z-index:1; background:var(--surface); }
+.update-file-table th:last-child { width:8.5rem; }
+.update-file-table tr:last-child td { border-bottom:0; }
+.update-file-path { display:block; overflow-wrap:anywhere; font-family:var(--mono); }
+.update-file-reason { margin-top:3px; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+.update-file-state { display:flex; align-items:flex-start; gap:5px; font-weight:550; }
+.update-file-state .icon { width:12px; height:12px; flex:0 0 12px; margin-top:2px; }
+.update-file-state[data-state="ready"] { color:#166534; }
+.update-file-state[data-state="conflict"] { color:#b91c1c; }
+.update-file-state[data-state="applied"] { color:var(--muted); }
+:root[data-theme="dark"] .update-file-state[data-state="ready"] { color:#86efac; }
+:root[data-theme="dark"] .update-file-state[data-state="conflict"] { color:#fca5a5; }
+@media(max-width:420px) { .update-file-table th:last-child { width:6.5rem; } .update-file-table th,.update-file-table td { padding-inline:6px; } }
 
 /* Shared processing feedback: monochrome, stable icon and real progress only. */
 .processing-status { display:flex; align-items:flex-start; gap:var(--space-3); min-width:0; padding-block:var(--space-2); }
