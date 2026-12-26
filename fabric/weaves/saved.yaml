@@ -89,26 +89,7 @@
       label: Is expansion?
       field: expansion
   id: game-fiilter
-- name: Eligible games
-  type: filter
-  source: games
-  filters:
-    - field: min_players
-      operator: lt
-      context: players
-    - field: max_players
-      operator: gt
-      context: players
-  buttonLabel: Pick a knot
-  id: eligible-games
-- name: Draw games
-  type: randomiser
-  source: games
-  filters: []
-  buttonLabel: Draw games
-  resultCount: 3
-  id: draw-games
-- name: Record play
+- name: Record known game
   type: form
   source: plays
   filters: []
@@ -118,8 +99,8 @@
   values:
     game_id:
       context: game
-    players:
-      context: players
     date:
       context: day
-  id: record-play
+    players:
+      context: players
+  id: record-known-game

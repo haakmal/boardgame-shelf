@@ -10,6 +10,10 @@ fabric:
     - editorial
     - table
     - boardgames
+  themeSettings:
+    boardgames:
+      settings:
+        play_chain: chain
 publishing:
   enabled: true
   branch: main
