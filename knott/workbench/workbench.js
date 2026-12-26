@@ -3,8 +3,8 @@ import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04
 import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
-import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.19';
+import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.19.1';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.19.1';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -1605,7 +1605,7 @@ function openUpdates(){
     if(value)void updates.check();
   });root.append(automatic);
   current.updateBody=el('section',null,'update-summary');current.updateBody.setAttribute('aria-live','polite');root.append(current.updateBody);
-  current.updateCheck=button('Check for updates',safe(async()=>{current.installReview=null;current.updateError=null;await updates.check();if(projectEditor===current)renderUpdates(current);}));$('project-actions').append(current.updateCheck);
+  current.updateCheck=button('Check for updates',safe(async()=>{current.installReview=null;current.updateError=null;current.updateMode=null;await updates.check();if(projectEditor===current)renderUpdates(current);}));$('project-actions').append(current.updateCheck);
   renderUpdates(current);
 }
 function renderUpdates(current){
@@ -1625,14 +1625,25 @@ function renderUpdates(current){
     if(!plan.latest)root.append(processingStatus({state:'success',title:'No newer release is listed in the catalogue.'}).node);
     else if(!plan.next)root.append(el('p','A newer release is listed, but no supported upgrade path starts at your installed version. Manual reconciliation is required.','hint'));
     else {
-      const next=plan.next;root.append(el('h3',`Next update: ${next.version}`),el('p',next.notes,'update-notes'));
+      const next=plan.next, path=browserUpdatePath(plan);
+      const chosen=current.updateMode==='next'?path.steps.slice(0,1):path.steps;
+      const target=chosen.at(-1)||next;
+      if(path.steps.length>1){
+        const choices=formField('Update target',current.updateMode==='next'?'next':'latest',value=>{current.updateMode=value;renderUpdates(current);current.updateBody.querySelector('select')?.focus();},{options:[{value:'latest',label:`${path.target.version} — ${path.steps.length} releases`},{value:'next',label:`${next.version} — next release only`}]});
+        root.append(choices.wrapper);
+      }
+      root.append(el('h3',chosen.length>1?`Update to ${target.version}`:`Next update: ${next.version}`),el('p',target.notes,'update-notes'));
       root.append(el('p',next.kind==='manual'?'Manual update required.':next.browserSha256?'Checked browser package available. Review before installing.':'Checked package available. Use the local installer for this release.','hint'));
       root.append(el('p',next.dataMigration?`Data migration: ${next.dataMigration}`:'No data migration declared.','hint'));
-      if(plan.steps.length>1)root.append(el('p',`Release sequence: ${plan.steps.map(r=>r.version).join(' → ')}`,'muted'));
+      if(chosen.length>1){
+        const details=el('details',null,'update-release-list');details.append(el('summary',`Included releases (${chosen.length})`));
+        const list=el('ul');for(const release of chosen){const item=el('li');item.append(el('strong',release.version),el('p',release.notes,'update-notes'));list.append(item);}details.append(list);root.append(details);
+      }
+      if(path.blocked&&path.steps.length)root.append(el('p',`Browser update stops at ${path.target.version}. ${path.blocked.version} ${path.steps.length>=32?'is beyond the per-review release limit; check again after installing.':'requires a separate installation or manual checkpoint.'}`,'hint'));
       if(plan.gap)root.append(el('p','The listed path does not reach the newest release. Recheck after applying the supported steps.','hint'));
-      const link=el('a','View release and installation files');link.href=releasePage(next);link.target='_blank';link.rel='noopener noreferrer';root.append(link);
-      if(next.kind==='checked'&&next.browserSha256){
-        const review=button('Review update',safe(()=>beginUpdateReview(current,next)),'primary');
+      const link=el('a','View release and installation files');link.href=releasePage(target);link.target='_blank';link.rel='noopener noreferrer';root.append(link);
+      if(chosen.length){
+        const review=button(chosen.length>1?'Review cumulative update':'Review update',safe(()=>beginUpdateReview(current,chosen)),'primary');
         review.disabled=!repository;root.append(el('p',repository?`Destination: ${repository.repository} / ${repository.branch}`:'Connect the destination repository under Publishing before reviewing an update.','hint'),review);
       }
     }
@@ -1650,8 +1661,8 @@ async function runUpdateOperation(current,title,action,failureTitle){
   const announce=$('project-state');current.updateProcessing=true;current.updateError=null;
   current.updateBody.replaceChildren(view.node);current.updateCheck.disabled=true;
   $('project-close').disabled=true;
-  const report=({stage,checked,total})=>{
-    const detail=updateStageLabels[stage]||'';
+  const report=({stage,checked,total,release,step,steps})=>{
+    const detail=(updateStageLabels[stage]||'')+(release&&steps>1?` ${release} (${step}/${steps})`:'');
     view.set({title,detail,checked,total});
     announce.textContent=Number.isInteger(checked)?`${checked} of ${total} files checked`:detail;
   };
@@ -1670,10 +1681,10 @@ async function runUpdateOperation(current,title,action,failureTitle){
     current.updateProcessing=false;current.updateCheck.disabled=updates.state.status==='checking';$('project-close').disabled=false;announce.textContent='';
   }
 }
-async function beginUpdateReview(current,release){
+async function beginUpdateReview(current,releases){
   if(projectEditor!==current||uiBusy||updateReceipt)return;
   const connected=repository;
-  const result=await runUpdateOperation(current,'Reviewing update…',async report=>{guardUpdate(connected);const pkg=await fetchUpdatePackage(release,{onProgress:report});guardUpdate(connected);return reviewUpdate(connected,pkg,{onProgress:report});},'Update review failed');
+  const result=await runUpdateOperation(current,'Reviewing update…',async report=>{guardUpdate(connected);const pkg=await fetchCumulativeUpdate(installedRelease,releases,{onProgress:report});guardUpdate(connected);return reviewUpdate(connected,pkg,{onProgress:report});},'Update review failed');
   if(projectEditor!==current||repository!==connected)return;
   current.installReview=result;renderInstallReview(current,connected,result);
 }
@@ -1681,6 +1692,7 @@ function renderInstallReview(current,connected,result){
   const root=current.updateBody;root.replaceChildren();
   const conflicts=result.files.filter(f=>f.status==='conflict'), ready=result.files.filter(f=>f.status==='ready');
   root.append(processingStatus({state:conflicts.length?'error':'success',title:conflicts.length?'Review found conflicts':'Review complete'}).node,el('h3',`Review update to ${result.release}`),el('p',`${result.repository} / ${result.branch}`),el('p',`Reviewed commit: ${result.head.slice(0,12)}`,'muted'),el('p',`${ready.length} ready · ${conflicts.length} conflicts · ${result.files.length-ready.length-conflicts.length} already applied`,'hint'));
+  if(result.releases?.length>1)root.append(el('p',`Includes ${result.releases.length} releases: ${result.releases.map(r=>r.version).join(' → ')}. One commit.`,'hint'));
   const list=el('div',null,'update-file-list');list.setAttribute('role','region');list.setAttribute('aria-label','Reviewed update files');list.tabIndex=0;
   const table=el('table',null,'update-file-table');table.setAttribute('aria-label','Files in this update');
   const head=el('thead'), headings=el('tr');

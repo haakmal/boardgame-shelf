@@ -1,5 +1,5 @@
 // Read-only release discovery. Never uses the connected repository session.
-export const installedRelease = '04.19';
+export const installedRelease = '04.19.1';
 export const releaseRepository = 'https://github.com/haakmal/knott';
 export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json';
 const limit = 256 * 1024;
@@ -35,6 +35,16 @@ export function planUpdates(installed,releases) {
   const steps=[];let cursor=installed;
   while(byBase.has(cursor)) {const next=byBase.get(cursor);steps.push(next);cursor=next.version;}
   return {latest,steps,next:steps[0]||null,gap:!!latest && cursor!==latest.version};
+}
+// Only a contiguous, migration-free prefix can be installed together.
+export const maxUpdateSteps=32;
+export function browserUpdatePath(plan){
+  const steps=[];
+  for(const release of plan?.steps||[]){
+    if(steps.length>=maxUpdateSteps||release.kind!=='checked'||release.dataMigration!==null||!release.browserSha256)break;
+    steps.push(release);
+  }
+  return {steps,target:steps.at(-1)||null,blocked:plan?.steps?.[steps.length]||null};
 }
 export function releasePage(release) {return `${releaseRepository}/releases/tag/${encodeURIComponent(release.tag)}`;}
 export async function fetchReleaseCatalogue({fetcher=globalThis.fetch,timeout=8000}={}) {

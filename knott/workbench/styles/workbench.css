@@ -675,3 +675,10 @@ button:is(.destructive,#project-sign-out,:has(>.icon[data-icon="trash"]),:has(>.
 .quick-add-status:empty { display:none; }
 .quick-add-trigger { white-space:normal; }
 @media(max-width:820px) { .quick-add-dialog { inset:0; margin:auto; width:calc(100vw - 24px); } }
+
+/* Cumulative update release details remain secondary to the checked file review. */
+.update-release-list { border:1px solid var(--border); padding:8px; min-width:0; }
+.update-release-list summary { cursor:pointer; font-weight:550; }
+.update-release-list ul { margin:8px 0 0; padding-left:18px; }
+.update-release-list li+li { margin-top:8px; }
+.update-release-list p { margin:2px 0 0; }

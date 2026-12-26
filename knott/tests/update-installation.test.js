@@ -62,3 +62,38 @@ test('progress reports real file checks and commit stages, including conflicts',
   const raw=JSON.stringify(await fixture());events.length=0;
   await fetchUpdatePackage({...release,browserSha256:await hash(raw)},{fetcher:async()=>new Response(raw),onProgress:report});assert.deepEqual(events,[{stage:'download'},{stage:'verify'}]);
 });
+
+async function cumulativeFixture({breakChain=false,unsafe=false}={}){
+  const first=await fixture();
+  const final='{"version":"04.17.3"}\n',newer='updated notes\n';
+  const second={format:1,release:'04.17.3',baseRelease:'04.17.2',dataMigration:null,files:[
+    {path:file,before:await hash(next),after:await hash(final),source:final},
+    {path:unsafe?'data/recipes.yaml':added,before:await hash(breakChain?'wrong':'notes\n'),after:await hash(newer),source:newer},
+    {path:'knott/core/example.js',before:null,after:await hash('export {};'),source:'export {};'}]};
+  const raw=[JSON.stringify(first),JSON.stringify(second)];
+  const entries=[{...release,browserSha256:await hash(raw[0])},{...release,version:second.release,baseRelease:second.baseRelease,browserSha256:await hash(raw[1])}];
+  const fetcher=async(url,opts)=>{assert.equal(opts.credentials,'omit');return new Response(raw[url.endsWith('04.17.2.json')?0:1]);};
+  return {entries,fetcher,final,newer};
+}
+test('cumulative preparation collapses additions and repeated replacements into one guarded commit',async()=>{
+  const {fetchCumulativeUpdate}=await import('../workbench/update-installation.js');
+  const {entries,fetcher,final,newer}=await cumulativeFixture(),events=[];
+  const pkg=await fetchCumulativeUpdate('04.17.1',entries,{fetcher,onProgress:e=>events.push(e)});
+  assert.equal(pkg.files.length,3);assert.equal(pkg.baseRelease,'04.17.1');assert.equal(pkg.release,'04.17.3');assert.deepEqual(pkg.releases.map(r=>r.version),['04.17.2','04.17.3']);
+  assert.equal(pkg.files[0].before,await hash(old));assert.equal(pkg.files[0].source,final);assert.equal(pkg.files[1].before,null);assert.equal(pkg.files[1].source,newer);assert.deepEqual(events.map(e=>[e.stage,e.step,e.steps]),[['download',1,2],['verify',1,2],['download',2,2],['verify',2,2]]);
+  const r=repo(),review=await reviewUpdate(r,pkg);assert.equal(r.writes.length,0);assert.equal(review.releases.length,2);assert.equal(review.files.every(f=>f.status==='ready'),true);
+  await installReviewedUpdate(r,review);assert.equal(r.writes.length,1);assert.equal(r.writes[0].message,'Update Knott to 04.17.3');assert.equal(r.writes[0].changes.length,3);
+  const stale=repo({source:next});assert.equal((await reviewUpdate(stale,pkg)).files[0].status,'conflict');
+  const changed=repo({writeHead:'f'.repeat(40)});await assert.rejects(installReviewedUpdate(changed,await reviewUpdate(changed,pkg)),/changed after review/);assert.equal(changed.writes.length,0);
+});
+test('cumulative preparation rejects broken hashes, gaps, unavailable packages and manual boundaries without partial results',async()=>{
+  const {fetchCumulativeUpdate}=await import('../workbench/update-installation.js');
+  const good=await cumulativeFixture(),bad=await cumulativeFixture({breakChain:true}),unsafe=await cumulativeFixture({unsafe:true});
+  await assert.rejects(fetchCumulativeUpdate('04.17.1',bad.entries,{fetcher:bad.fetcher}),/checksum chain is broken/);
+  await assert.rejects(fetchCumulativeUpdate('04.17.1',unsafe.entries,{fetcher:unsafe.fetcher}),/Unsafe/);
+  for(const entries of [[good.entries[1]],[...good.entries].reverse(),[good.entries[0],{...good.entries[1],kind:'manual',dataMigration:'migration'}],[good.entries[0],{...good.entries[1],browserSha256:undefined}]]){
+    let called=false;await assert.rejects(fetchCumulativeUpdate('04.17.1',entries,{fetcher:()=>{called=true;throw Error('unexpected');}}),/not continuous/);assert.equal(called,false);
+  }
+  await assert.rejects(fetchCumulativeUpdate('04.17.1',good.entries,{fetcher:async(url,opts)=>url.endsWith('04.17.3.json')?new Response('',{status:404}):good.fetcher(url,opts)}),/04.17.3.*HTTP 404.*No update was applied/);
+  await assert.rejects(fetchCumulativeUpdate('04.17.1',[good.entries[0],{...good.entries[1],browserSha256:'0'.repeat(64)}],{fetcher:good.fetcher}),/checksum mismatch/);
+});

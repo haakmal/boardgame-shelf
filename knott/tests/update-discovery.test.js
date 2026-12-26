@@ -36,3 +36,15 @@ test('coalesces concurrent checks, reports failure and permits retry',async()=>{
   const first=d.check();assert.equal(first,d.check());await Promise.resolve();finish.reject(Error('offline'));await first;assert.equal(d.state.status,'error');assert.equal(calls,1);
   const second=d.check();await Promise.resolve();finish.resolve(validateCatalogue(catalogue(release('04.17.1','04.17'))));await second;assert.equal(d.state.plan.next.version,'04.17.1');assert.deepEqual(states,['checking','error','checking','ready']);
 });
+
+test('browser path stops at the first manual or unavailable package and never jumps a catalogue gap',async()=>{
+  const {browserUpdatePath,maxUpdateSteps}=await import('../workbench/update-discovery.js');
+  const checked={browserSha256:'a'.repeat(64)};
+  for(const barrier of [release('04.19.3','04.19.2',{kind:'manual',dataMigration:'manual'}),release('04.19.3','04.19.2')]){
+    const plan=planUpdates('04.19.1',validateCatalogue(catalogue(release('04.19.2','04.19.1',checked),barrier,release('04.19.4','04.19.3',checked))));
+    const path=browserUpdatePath(plan);assert.equal(path.target.version,'04.19.2');assert.equal(path.blocked.version,'04.19.3');assert.equal(path.steps.length,1);
+    assert.equal(browserUpdatePath(planUpdates('04.19.2',validateCatalogue(catalogue(barrier)))).target,null);
+  }
+  const gap=planUpdates('04.19.1',validateCatalogue(catalogue(release('04.19.2','04.19.1',checked),release('04.19.4','04.19.3',checked))));assert.equal(gap.gap,true);assert.equal(browserUpdatePath(gap).target.version,'04.19.2');
+  const many=Array.from({length:maxUpdateSteps+1},(_,i)=>release(`04.19.${i+2}`,`04.19.${i+1}`,checked));assert.equal(browserUpdatePath(planUpdates('04.19.1',validateCatalogue(catalogue(...many)))).steps.length,maxUpdateSteps);
+});
