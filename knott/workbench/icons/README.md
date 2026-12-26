@@ -49,3 +49,5 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 `file-x.svg` is a local outline file/cross symbol for discarding unfinished drafts, visually distinct from the trash symbol for Knot deletion.
 
 `download.svg` is a local original outline download symbol for available core updates.
+
+`waypoints.svg` is a locally drawn Waypoints-style outline for the Chain toggle, distinct from the Loom workspace icon. The upstream SVG was not retrieved; it is not a verbatim Lucide asset.

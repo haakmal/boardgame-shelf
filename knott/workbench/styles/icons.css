@@ -49,3 +49,5 @@
 .icon[data-icon="file-x"] { --icon-url:url("../icons/file-x.svg"); }
 
 .icon[data-icon="download"] { --icon-url:url("../icons/download.svg"); }
+
+.icon[data-icon="waypoints"] { --icon-url:url("../icons/waypoints.svg"); }

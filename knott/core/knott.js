@@ -1,5 +1,5 @@
 // Ordinary arrays, readable YAML, explicit drafts and commits.
-import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.1';
+import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
 import { parse, stringify, validateData } from './yaml.js';
 import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.14.1';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';

@@ -82,3 +82,22 @@ test('Removing a String used by a saved Chain is blocked, and malformed Chain YA
   await assert.rejects(k.removeString('extras'),/saved Chain Extra/);assert.ok((await k.config()).strings.extras);
   await assert.rejects(k.stageFile('fabric/weaves/chains.yaml','not: a list'),/Saved Chains must be a list/);
 });
+
+test('Connected Randomiser draws only eligible records, Selection invalidates and composed Action validates without staging',async()=>{
+  const k=fixture();const stages=[...example.slice(0,2),input('quantity'),example[3],
+    {id:'draw',kind:'read',weave:{type:'randomiser',source:'games',resultCount:1},connections:{collection:connect('eligible','records'),quantity:connect('quantity')}},
+    {id:'choose',kind:'selection',weave:{type:'selection',source:'games'},connections:{collection:connect('draw','records')}},
+    {...example[5],connections:{...example[5].connections,game:connect('choose','id')}}];
+  const c=await createWeaveChain({knott:k,stages,dryRun:true,random:()=>0});
+  c.setInput('players',{value:5});c.setInput('day',{value:'2026-12-26'});c.setInput('quantity',{value:2});
+  assert.throws(()=>c.choose('choose','carcassonne'),/not ready/);await c.run('eligible');
+  assert.deepEqual((await c.run('draw')).records.map(r=>r.id),['carcassonne','codenames']);
+  assert.throws(()=>c.choose('choose','azul'),/current collection/);c.choose('choose','carcassonne');
+  const receipt=await c.execute('save');assert.equal(receipt.record.game_id,'carcassonne');assert.equal(receipt.record.players,5);assert.equal(receipt.record.date,'2026-12-26');assert.deepEqual(k.changes(),[]);
+  await assert.rejects(c.execute('save'),/completed/);c.choose('choose','carcassonne');await assert.rejects(c.execute('save'),/completed/);
+  await c.run('draw');assert.equal(state(c,'choose').status,'idle');assert.equal(state(c,'save').status,'idle');assert.equal(state(c,'day').outputs.value,'2026-12-26');
+  c.setInput('quantity',{value:1.5});await assert.rejects(c.run('draw'),/whole number/);assert.equal(state(c,'choose').canChoose,false);
+  c.setInput('quantity',{value:100});assert.equal((await c.run('draw')).records.length,3);c.setInput('players',{value:20});await c.run('eligible');assert.deepEqual(await c.run('draw'),{records:[],count:0});assert.throws(()=>c.choose('choose','carcassonne'),/current collection/);c.dispose();
+  const bad=structuredClone(stages);bad[5].weave.source='plays';await assert.rejects(createWeaveChain({knott:k,stages:bad}),/incompatible/);
+  const live=await createWeaveChain({knott:k,writer:k,stages,random:()=>0});live.setInput('players',{value:5});live.setInput('day',{value:'2026-12-26'});live.setInput('quantity',{value:1});await live.run('eligible');await live.run('draw');live.choose('choose','carcassonne');assert.deepEqual(k.changes(),[]);await live.execute('save');assert.equal(k.changes().length,1);assert.equal((await k.get('plays')).length,4);live.dispose();
+});

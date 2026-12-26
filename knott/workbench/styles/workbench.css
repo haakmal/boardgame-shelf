@@ -1,4 +1,4 @@
-@import url('./icons.css?v=04.18.7');
+@import url('./icons.css?v=04.20.2');
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; height:100dvh; min-height:0; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:var(--font-size)/1.5 var(--font); }
