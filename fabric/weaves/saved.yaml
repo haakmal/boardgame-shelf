@@ -38,6 +38,10 @@
       preset: today
     players: null
   id: record-a-play
+  fields:
+    - players
+    - date
+    - game_id
 - name: Owned Expansions
   type: filter
   source: games
