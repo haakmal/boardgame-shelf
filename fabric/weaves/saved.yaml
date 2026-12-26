@@ -36,12 +36,10 @@
       context: gameId
     date:
       preset: today
-    players: null
   id: record-a-play
+  presentation: inline
   fields:
     - players
-    - date
-    - game_id
 - name: Owned Expansions
   type: filter
   source: games
