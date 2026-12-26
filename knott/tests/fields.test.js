@@ -308,3 +308,23 @@ test('focused record editor retains conditional visibility from fields outside t
  const [notes]=controls(form);assert.equal(controls(form).length,1);assert.equal(notes.name,'notes');assert.equal(notes.disabled,true);assert.equal(notes.parentElement.hidden,true);assert.deepEqual(data,{show:false,notes:'retained',other:'untouched'});
  const visible=await recordFields(schema,{...data,show:true},noReferences,()=>{},{only:new Set(['notes'])});assert.equal(controls(visible)[0].disabled,false);assert.equal(controls(visible)[0].required,true);assert.deepEqual(changes,[]);
 });
+
+test('renaming a structured reference updates every enabled Markdown field and live preview without changing linked Knots',async t=>{
+  installDocument(t);
+  const schema={fields:[{name:'method',type:'markdown',internalReferences:true},{name:'ingredients',label:'Ingredients',type:'structured-list',itemFormat:'{quantity} {ingredient}',fields:[{name:'ingredient',type:'text'},{name:'quantity',type:'number'}]},{name:'notes',type:'markdown',internalReferences:true},{name:'literal',type:'markdown'}]};
+  const data={ingredients:[{id:'item-aabbccdd',ingredient:'Cream',quantity:100},{id:'cream',ingredient:'Other cream',quantity:200}],method:'Add [[ingredients.id=item-aabbccdd]]. `[[ingredients.id=item-aabbccdd]]`',notes:'Use [[ingredients.id=item-aabbccdd.quantity]]',literal:'[[ingredients.id=item-aabbccdd]]'},changes=[];
+  const form=await recordFields(schema,data,noReferences,key=>changes.push(key));
+  const first=form.querySelector('.structured-item'),edit=first.querySelector('.structured-reference-edit'),key=edit.querySelector('input');
+  const button=(root,label)=>root.querySelectorAll('button').find(n=>n.textContent===label||n.getAttribute('aria-label')===label);
+  await button(first,'Edit reference item-aabbccdd').fire('click');assert.equal(edit.hidden,false);
+  key.value='cream';await button(edit,'Update reference').fire('click');assert.equal(data.ingredients[0].id,'item-aabbccdd');assert.match(edit.querySelector('p').textContent,/unique lowercase/);
+  key.value='sauce-cream';await button(edit,'Cancel').fire('click');assert.equal(data.ingredients[0].id,'item-aabbccdd');assert.equal(edit.hidden,true);
+  await button(first,'Edit reference item-aabbccdd').fire('click');key.value='sauce-cream';await button(edit,'Update reference').fire('click');
+  assert.deepEqual(data.ingredients[0],{id:'sauce-cream',ingredient:'Cream',quantity:100});assert.equal(data.ingredients[1].id,'cream');
+  assert.equal(data.method,'Add [[ingredients.id=sauce-cream]]. `[[ingredients.id=item-aabbccdd]]`');assert.equal(data.notes,'Use [[ingredients.id=sauce-cream.quantity]]');assert.equal(data.literal,'[[ingredients.id=item-aabbccdd]]');
+  const method=form.querySelectorAll('textarea').find(n=>n.name==='method');assert.equal(method.value,data.method);assert.equal(form.querySelectorAll('textarea').find(n=>n.name==='notes').value,data.notes);
+  const methodField=method.parentElement.parentElement;assert.deepEqual(methodField.querySelectorAll('mark').map(n=>n.textContent),['[[ingredients.id=sauce-cream]]']);
+  button(methodField,'Preview').onclick();assert.match(methodField.querySelector('.markdown-preview').innerHTML,/100 Cream/);assert.doesNotMatch(methodField.querySelector('.markdown-preview').innerHTML,/knott-reference-missing/);
+  const row=form.querySelector('.structured-item');const quantity=row.querySelector('.structured-controls').querySelectorAll('input')[1];quantity.value='150';await quantity.fire('input');assert.match(methodField.querySelector('.markdown-preview').innerHTML,/150 Cream/);
+  assert.ok(changes.includes('method')&&changes.includes('notes')&&changes.includes('ingredients'));assert.ok(!changes.includes('literal'));
+});

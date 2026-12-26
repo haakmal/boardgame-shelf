@@ -1,9 +1,10 @@
-import {structuredRecordEditor} from './structured-editor.js?v=04.19';
+import {renameItemReferences} from './reference-editing.js?v=04.19.3';
+import {structuredRecordEditor} from './structured-editor.js?v=04.19.3';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';
-import { mountMarkdownEditor } from './markdown-editor.js?v=04.18.5';
-import { el, helpHint } from './dom.js';
+import { mountMarkdownEditor } from './markdown-editor.js?v=04.19.5';
+import { el, button, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js?v=04.14.1';
 import { fieldVisible } from '../core/visibility.js';
 import { resolveRelations } from '../core/relations.js';
@@ -112,7 +113,13 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
     label.htmlFor = id;
     let input;
     if(field.type==='structured-list'){
-      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source,quickAdd});
+      const renameReference=only?undefined:(oldId,newId)=>{
+        const updates=schema.fields.filter(f=>f.type==='markdown'&&f.internalReferences).map(f=>[f.name,renameItemReferences(data[f.name],field.name,oldId,newId)]).filter(([key,value])=>value!==data[key]);
+        data[field.name]=data[field.name].map(row=>row.id===oldId?{...row,id:newId}:row);
+        for(const [key,value] of updates){data[key]=value;const entry=entries.find(e=>e.field.name===key);if(entry?.input)entry.input.value=value;}
+        previews.forEach(refresh=>refresh(true));updateVisibility();for(const [key] of updates)onChange(key);onChange(field.name);
+      };
+      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source,quickAdd,renameReference});
       wrapper.append(input);entries.push({field,wrapper,input});form.append(wrapper);checkboxGroup=undefined;continue;
     }
     if (field.type==='relation') {
@@ -172,6 +179,13 @@ export async function recordFields(schema, data, knott, onChange, {source, only,
     }
     if (field.type === 'markdown') {const refresh=mountMarkdownEditor(wrapper,input,commit,field.internalReferences?{choices:()=>internalReferenceChoices(schema,data,refs),resolveReference:token=>resolveInternalReference(token,schema,data,refs)}:undefined);if(refresh)previews.push(refresh);}
     if (field.type === 'list') listSuggestions(wrapper,input,field,listRecords,commit);
+    if (quickAdd && field.type==='reference' && field.string && Object.hasOwn(quickAdd.labels,field.string)) {
+      const label=quickAdd.labels[field.string]||field.string;
+      const control=button(`Create in ${label}`,()=>quickAdd.open(field,field,control),'quiet quick-add-trigger','plus');
+      control.dataset.quickAddField=field.name;control.dataset.quickAddReference=field.name;
+      control.setAttribute('aria-haspopup','dialog');control.setAttribute('aria-label',`Create in ${label} for ${field.label||field.name}`);
+      const actions=el('div',null,'reference-quick-add');actions.append(control);wrapper.append(actions);
+    }
     if (field.type === 'boolean') {
       if (!checkboxGroup) {
         checkboxGroup=el('div',null,'checkbox-grid');

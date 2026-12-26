@@ -5,14 +5,14 @@ import {fieldDefaults,fieldInputValue,fieldInputText} from '../core/field-values
 import {referenceChoices} from '../core/references.js?v=04.14.1';
 import {STRUCTURED_TYPES,itemId} from '../core/structured-list.js';
 
-export async function structuredRecordEditor(field,data,knott,changed,{source,quickAdd}={}){
+export async function structuredRecordEditor(field,data,knott,changed,{source,quickAdd,renameReference}={}){
   const root=el('fieldset',null,'structured-record');
   const section=disclosure(field.label||field.name,{open:true});root.append(section.root);
   const list=el('div',null,'structured-items'), add=el('div',null,'structured-add');
   const rows=()=>Array.isArray(data[field.name])?data[field.name]:[];
   const options=new Map();
   for(const child of field.fields||[])if(child.type==='reference')options.set(child.name,await referenceChoices(knott,child,{source,id:data.id}));
-  const key=el('input');key.type='text';key.placeholder='Item ID (optional)';key.setAttribute('aria-label','New item ID');key.autocomplete='off';
+  const key=el('input');key.type='text';key.placeholder='Item reference (optional)';key.setAttribute('aria-label','New item ID');key.autocomplete='off';
   const status=el('p',null,'muted');status.setAttribute('role','status');
   const commit=next=>{data[field.name]=next;changed();render();};
   function render(){
@@ -25,6 +25,23 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
       const down=button('↓',()=>move(1),'quiet');down.disabled=index===rows().length-1;down.setAttribute('aria-label',`Move ${row.id} down`);
       const remove=button('Remove',()=>commit(rows().filter((_,i)=>i!==index)),'quiet');remove.setAttribute('aria-label',`Remove ${row.id}`);
       actions.append(up,down,remove);head.append(actions);card.append(head);
+      let referenceEdit;
+      if(renameReference){
+        const edit=el('div',null,'structured-reference-edit');edit.hidden=true;
+        const label=el('label','Item reference');const input=el('input');input.type='text';input.value=row.id;input.autocomplete='off';input.spellcheck=false;label.append(input);
+        const error=el('p',null,'muted');error.setAttribute('role','alert');
+        const toggle=button('Edit reference',()=>{edit.hidden=false;toggle.hidden=true;input.focus();},'quiet');toggle.setAttribute('aria-label',`Edit reference ${row.id}`);
+        const cancel=button('Cancel',()=>{edit.hidden=true;toggle.hidden=false;input.value=row.id;error.textContent='';toggle.focus();},'quiet');
+        const apply=button('Update reference',()=>{
+          const next=input.value.trim();
+          if(!itemId(next)||rows().some((other,i)=>i!==index&&other.id===next)){error.textContent='Choose a unique lowercase item reference using letters, digits, hyphens or underscores.';input.focus();return;}
+          if(next===row.id){edit.hidden=true;toggle.hidden=false;toggle.focus();return;}
+          renameReference(row.id,next);render();
+          Array.from(list.querySelectorAll('.structured-reference-trigger')).find(control=>control.dataset.referenceId===next)?.focus({preventScroll:true});
+        },'quiet');
+        input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply.click();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancel.click();}});
+        toggle.className+=' structured-reference-trigger';toggle.dataset.referenceId=row.id;actions.prepend(toggle);const controls=el('div',null,'structured-actions');controls.append(cancel,apply);edit.append(label,controls,error);referenceEdit=edit;
+      }
       const grid=el('div',null,'structured-controls'),flags=el('fieldset',null,'structured-options'),flagList=el('div',null,'structured-option-list');
       flags.append(el('legend','Options'));
       for(const child of field.fields){
@@ -36,7 +53,7 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
         if(child.type==='number'){input.step=child.integer?'1':'any';if(child.min!==undefined)input.min=child.min;if(child.max!==undefined)input.max=child.max;}
         input.required=child.required===true;grid.append(wrapper);
       }
-      card.append(grid);if(flagList.children.length){flags.append(flagList);card.append(flags);}list.append(card);
+      card.append(grid);if(flagList.children.length){flags.append(flagList);card.append(flags);}if(referenceEdit)card.append(referenceEdit);list.append(card);
     });
     if(!rows().length)list.append(el('p','No items.','muted'));
   }
@@ -51,10 +68,10 @@ export async function structuredRecordEditor(field,data,knott,changed,{source,qu
       const label=quickAdd.labels[child.string]||child.string;
       const suffix=field.fields.filter(f=>f.type==='reference'&&f.string===child.string).length>1?` (${child.label||child.name})`:'';
       const control=button(`Add to ${label}${suffix}`,()=>quickAdd.open(field,child,control),'quiet quick-add-trigger','plus');
-      control.setAttribute('aria-haspopup','dialog');add.append(control);
+      control.dataset.quickAddField=field.name;control.dataset.quickAddReference=child.name;control.setAttribute('aria-haspopup','dialog');add.append(control);
     }
   }
-  section.body.append(list,add,status,el('p','Item IDs remain stable. Removing an item used in Markdown requires updating its references before Save.','muted'));render();return root;
+  section.body.append(list,add,status,el('p',renameReference?'Item references stay the same until explicitly renamed. Renaming updates this Knot’s Markdown references. Removing a referenced item requires updating its references before Save.':'Item IDs remain stable. Removing an item used in Markdown requires updating its references before Save.','muted'));render();return root;
 }
 
 export function structuredSchemaEditor(field,strings,changed){

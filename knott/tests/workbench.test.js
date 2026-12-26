@@ -1427,13 +1427,14 @@ await test('reference-aware table cells render safe highlights and the searchabl
   const row={id:'test',title:'Recipe',method:'Use [[servings]] bowls. `[[literal]]`',servings:2};
   const root=recordView({schema:structure,records:[row],view:'table',fullDetails:false,label:'Recipes',fieldValue:(record,key)=>String(record[key]??''),onOpen:()=>{},referenceSummary:createReferenceSummaries(structure)});
   const highlight=root.querySelector('.table-reference');assert.equal(highlight.textContent,'2');assert.match(root.querySelector('.table-cell-value').textContent,/Use 2 bowls\. \[\[literal\]\]/);assert.doesNotMatch(root.querySelector('.table-cell-value').textContent,/\[\[servings\]\]/);
-  const workbenchCSS=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');assert.match(workbenchCSS,/reference-result-heading[^}]*grid-template-columns/);assert.match(workbenchCSS,/reference-result-label[^}]*text-overflow:ellipsis/);
+  const workbenchCSS=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');assert.match(workbenchCSS,/reference-choice-row[^}]*grid-template-columns/);assert.match(workbenchCSS,/reference-result-part-select[^}]*width:100%/);
   const wrapper=new Element(),area=new Element('textarea');wrapper.append(area);area.value='Add something now';area.selectionStart=4;area.selectionEnd=13;
   area.setSelectionRange=(a,b)=>{area.selectionStart=a;area.selectionEnd=b;};area.setRangeText=(value,a,b)=>{area.value=area.value.slice(0,a)+value+area.value.slice(b);};let commits=0;
-  mountMarkdownEditor(wrapper,area,()=>{commits++;},{choices:()=>[{label:'Parsley',source:'Ingredients',part:'Whole item',value:'ingredients.id=parsley'},{label:'Parsley',source:'Ingredients',part:'Quantity',value:'ingredients.id=parsley.quantity'},{label:'Servings',source:'Recipe',part:'Field',value:'servings'}],resolveReference:()=>({text:'2 g parsley',target:'ingredients.id=parsley'})});
-  const insert=wrapper.querySelectorAll('button').find(b=>b.textContent==='Insert reference');await insert.fire('click');const picker=wrapper.querySelector('.reference-picker'),search=picker.querySelector('input');assert.equal(document.activeElement,search);assert.equal(picker.hidden,false);assert.equal(picker.querySelectorAll('.reference-result').length,3);assert.equal(picker.querySelector('.reference-result-heading').children.length,3);assert.equal(picker.querySelector('.reference-result').children.length,3);
-  search.value='parsley quantity';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,1);await search.fire('keydown',{key:'Enter'});assert.equal(area.value,'Add [[ingredients.id=parsley.quantity]] now');assert.equal(commits,1);assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);
-  await insert.fire('click');search.value='nonexistent';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,0);assert.equal(picker.querySelector('.reference-result-status').textContent,'No matching references');await search.fire('keydown',{key:'Enter'});assert.equal(commits,1);
+  mountMarkdownEditor(wrapper,area,()=>{commits++;},{choices:()=>[{label:'Parsley',source:'Ingredients',part:'Whole item',kind:'item',itemId:'parsley',value:'ingredients.id=parsley'},{label:'Parsley',source:'Ingredients',part:'Quantity',kind:'subfield',itemId:'parsley',value:'ingredients.id=parsley.quantity'},{label:'Servings',source:'Recipe',part:'Field',kind:'field',value:'servings'}],resolveReference:()=>({text:'2 g parsley',target:'ingredients.id=parsley'})});
+  const insert=wrapper.querySelectorAll('button').find(b=>b.textContent==='Insert reference');await insert.fire('click');const picker=wrapper.querySelector('.reference-picker'),search=picker.querySelector('input');assert.equal(document.activeElement,search);assert.equal(picker.hidden,false);assert.equal(picker.querySelectorAll('.reference-result').length,1);assert.equal(picker.querySelector('select').children.length,2);assert.equal(picker.querySelector('.reference-result').children.length,2);await click(picker,'Knot fields');assert.equal(picker.querySelectorAll('.reference-result').length,1);assert.equal(picker.querySelector('.reference-result').dataset.reference,'servings');await click(picker,'Structured items');
+  search.value='parsley quantity';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,1);await search.fire('keydown',{key:'Enter'});assert.equal(area.value,'Add [[ingredients.id=parsley.quantity]] now');assert.equal(commits,1);assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);assert.equal(insert.textContent,'Edit reference');
+  await insert.fire('click');const part=picker.querySelector('select');assert.equal(part.value,'ingredients.id=parsley.quantity');part.value='ingredients.id=parsley';await part.fire('change');await picker.querySelector('.reference-result').fire('click');assert.equal(area.value,'Add [[ingredients.id=parsley]] now');assert.equal(commits,2);
+  await insert.fire('click');search.value='nonexistent';await search.fire('input');assert.equal(picker.querySelectorAll('.reference-result').length,0);assert.equal(picker.querySelector('.reference-result-status').textContent,'No matching references');await search.fire('keydown',{key:'Enter'});assert.equal(commits,2);
   await picker.fire('keydown',{key:'Escape',target:search,stopPropagation(){}});assert.equal(picker.hidden,true);assert.equal(document.activeElement,area);
 });
 
@@ -1493,11 +1494,11 @@ test('Updates settings discovers a newer release without staging files and suppo
   try {
     globalThis.fetch=async(url,options)=>{
       if(String(url)==='https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json'){
-        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.19.2',baseRelease:'04.19.1',kind:'checked',notes:'Example release',tag:'v04.19.2',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
+        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.19.6',baseRelease:'04.19.5',kind:'checked',notes:'Example release',tag:'v04.19.6',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/04\.19\.2/);assert.match($('project-detail').textContent,/04\.19\.2/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/04\.19\.6/);assert.match($('project-detail').textContent,/04\.19\.6/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1506,23 +1507,23 @@ test('Updates settings discovers a newer release without staging files and suppo
 await test('browser update review is separate from Publish and requires explicit confirmation',async()=>{
   const priorFetch=globalThis.fetch,originalRequest=GitHubRepository.prototype.request;
   const {sha256}=await import('../workbench/update-installation.js');const hash=s=>sha256(new TextEncoder().encode(s));
-  const old=JSON.stringify({version:'04.19.1'}),next=JSON.stringify({version:'04.19.2'}),path='knott/version.json';
+  const old=JSON.stringify({version:'04.19.5'}),next=JSON.stringify({version:'04.19.6'}),path='knott/version.json';
   const newPath='knott/workbench/example.js', appliedPath='knott/workbench/already.js', changedPath='knott/workbench/changed.js';
   const updated='export const value=2;', original='export const value=1;';
-  const payload=JSON.stringify({format:1,release:'04.19.2',baseRelease:'04.19.1',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next},{path:newPath,before:null,after:await hash(updated),source:updated},{path:appliedPath,before:await hash(original),after:await hash(updated),source:updated},{path:changedPath,before:await hash(original),after:await hash(updated),source:updated}]});
-  const entry={version:'04.19.2',baseRelease:'04.19.1',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.19.2',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
-  const final=JSON.stringify({version:'04.19.3'});
-  const payload2=JSON.stringify({format:1,release:'04.19.3',baseRelease:'04.19.2',dataMigration:null,files:[{path,before:await hash(next),after:await hash(final),source:final}]});
-  const entry2={...entry,version:'04.19.3',baseRelease:'04.19.2',tag:'v04.19.3',browserSha256:await hash(payload2)};
+  const payload=JSON.stringify({format:1,release:'04.19.6',baseRelease:'04.19.5',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next},{path:newPath,before:null,after:await hash(updated),source:updated},{path:appliedPath,before:await hash(original),after:await hash(updated),source:updated},{path:changedPath,before:await hash(original),after:await hash(updated),source:updated}]});
+  const entry={version:'04.19.6',baseRelease:'04.19.5',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.19.6',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
+  const final=JSON.stringify({version:'04.19.7'});
+  const payload2=JSON.stringify({format:1,release:'04.19.7',baseRelease:'04.19.6',dataMigration:null,files:[{path,before:await hash(next),after:await hash(final),source:final}]});
+  const entry2={...entry,version:'04.19.7',baseRelease:'04.19.6',tag:'v04.19.7',browserSha256:await hash(payload2)};
   const queue=JSON.stringify(knott.changes());assert.equal(queue,'[]');
   let failPackage=true, conflict=true, releaseBlob;const blobGate=new Promise(resolve=>releaseBlob=resolve);
   try{
-    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry,entry2]})):String(url).endsWith('/packages/04.19.2.json')?new Response(payload):String(url).endsWith('/packages/04.19.3.json')?(failPackage?new Response('',{status:503}):new Response(payload2)):priorFetch(url,opts);
+    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry,entry2]})):String(url).endsWith('/packages/04.19.6.json')?new Response(payload):String(url).endsWith('/packages/04.19.7.json')?(failPackage?new Response('',{status:503}):new Response(payload2)):priorFetch(url,opts);
     GitHubRepository.prototype.request=async function(path){if(path.startsWith('git/commits/'))return {tree:{sha:'a'.repeat(40)}};if(path.startsWith('git/trees/'))return {tree:[['knott/version.json','b'],[appliedPath,'c'],[changedPath,'d']].map(([path,key])=>({path,type:'blob',mode:'100644',sha:key.repeat(40)}))};if(path.startsWith('git/blobs/')){await blobGate;const source=path.endsWith('b'.repeat(40))?old:path.endsWith('c'.repeat(40))?updated:conflict?'customised':original;return {encoding:'base64',content:Buffer.from(source).toString('base64')};}throw Error(path);};
     await withRepositoryUI({},async receipts=>{
       await $('update-settings').fire('click');await click($('project-actions'),'Check for updates');
       assert.match($('project-detail').textContent,/Included releases \(2\)/);
-      const target=$('project-detail').querySelector('select');target.value='next';await target.fire('change');assert.match($('project-detail').textContent,/Next update: 04.19.2/);
+      const target=$('project-detail').querySelector('select');target.value='next';await target.fire('change');assert.match($('project-detail').textContent,/Next update: 04.19.6/);
       const targetAgain=$('project-detail').querySelector('select');targetAgain.value='latest';await targetAgain.fire('change');
       await click($('project-detail'),'Review cumulative update');assert.match($('project-detail').textContent,/Update review failed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'error');assert.equal($('project-detail').inert,false);
       await click($('project-detail'),'Back to updates');failPackage=false;
@@ -1541,7 +1542,7 @@ await test('browser update review is separate from Publish and requires explicit
       confirmAnswer=true;const installing=click($('project-detail'),'Install update');
       try{await settleUI();assert.match($('project-detail').textContent,/Installing update/);assert.match($('project-detail').textContent,/Creating Git commit/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'working');assert.equal($('project-detail').querySelector('progress').hidden,true);assert.equal(receipts.commits.length,0);}
       finally{releaseCommit();await installing;GitHubRepository.prototype.commit=originalCommit;}
-      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.19.3');assert.match($('project-detail').textContent,/Update 04\.19\.3 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await settleUI();assert.equal($('publication-status').hidden,false);assert.equal($('publication-status').querySelector('.icon').dataset.icon,'circle-check');assert.equal($('publication-status').querySelector('.publication-label').textContent,'Published');await $('project-close').fire('click');
+      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.19.7');assert.match($('project-detail').textContent,/Update 04\.19\.7 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await settleUI();assert.equal($('publication-status').hidden,false);assert.equal($('publication-status').querySelector('.icon').dataset.icon,'circle-check');assert.equal($('publication-status').querySelector('.publication-label').textContent,'Published');await $('project-close').fire('click');
     });
   }finally{globalThis.fetch=priorFetch;GitHubRepository.prototype.request=originalRequest;confirmAnswer=true;}
 });
@@ -1772,7 +1773,7 @@ await test('Markdown help is a modal showing supported references and leaves the
 await test('Quick Add stages a referenced Knot and appends one structured item without leaving the parent editor',async()=>{
   await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','plays');
   const structure=await knott.schema('plays');structure.fields.push({name:'extras',label:'Extra games',type:'structured-list',fields:[{name:'game',label:'Game',type:'reference',string:'games',required:true,filters:[{field:'available',operator:'eq',value:true}]},{name:'quantity',label:'Quantity',type:'number',min:1,required:true},{name:'preparation',type:'text'}]});
-  await knott.setSchema('plays',structure);await settleUI();await select('strings','plays');
+  structure.fields.push({name:'instructions',label:'Instructions',type:'markdown',internalReferences:true});await knott.setSchema('plays',structure);await settleUI();await select('strings','plays');
   await $('new').fire('click');await edit('game_id','azul');await edit('date','2026-12-26');await edit('players','4');
   const before=await knott.get('games'),queue=JSON.stringify(knott.changes());
   const open=async()=>{await click($('detail'),'Add to Games');const d=$('inspector').querySelector('.quick-add-dialog');assert.ok(d);assert.equal(d.open,true);return d;};
@@ -1780,10 +1781,11 @@ await test('Quick Add stages a referenced Knot and appends one structured item w
   let d=await open();await set(d,'title','Unsubmitted game');await click(d,'Cancel');assert.equal($('inspector').querySelector('.quick-add-dialog'),null);assert.equal(JSON.stringify(knott.changes()),queue);assert.equal($('detail').querySelectorAll('input').find(n=>n.name==='players').value,'4');
   d=await open();await click(d,'Create & add');assert.match(d.querySelector('.quick-add-status').textContent,/required/);assert.equal(JSON.stringify(knott.changes()),queue);
   await set(d,'title','Azul');await set(d,'quantity','2');const available=d.querySelectorAll('input').find(n=>n.name==='available');available.checked=false;await available.fire('input');await click(d,'Create & add');assert.match(d.querySelector('.quick-add-status').textContent,/conditions/);assert.equal(JSON.stringify(knott.changes()),queue);
-  available.checked=true;await available.fire('input');await set(d,'preparation','Variant');await click(d,'Create & add');assert.equal($('inspector').querySelector('.quick-add-dialog'),null);assert.equal($('inspector').hidden,false);assert.equal($('strings').value,'plays');assert.equal($('detail').querySelectorAll('input').find(n=>n.name==='players').value,'4');
+  available.checked=true;await available.fire('input');await set(d,'preparation','Variant');const key=d.querySelectorAll('input').find(n=>n.name==='quick-add-item-reference');assert.equal(key.placeholder,'azul');await set(d,'quick-add-item-reference','Invalid ID');await click(d,'Create & add');assert.match(d.querySelector('.quick-add-status').textContent,/unique lowercase/);assert.equal(JSON.stringify(knott.changes()),queue);await set(d,'quick-add-item-reference','azul-variant');await click(d,'Create & add');assert.equal($('inspector').querySelector('.quick-add-dialog'),null);assert.equal($('inspector').hidden,false);assert.equal($('strings').value,'plays');assert.equal($('detail').querySelectorAll('input').find(n=>n.name==='players').value,'4');
   const added=(await knott.get('games')).find(k=>!before.some(old=>old.id===k.id));assert.equal(added.title,'Azul');assert.equal(added.available,true);assert.equal(knott.changes().some(f=>f.path==='data/strings/plays.yaml'),false);
+  await edit('instructions','Use [[extras.id=azul-variant.quantity]] games.');const row=$('detail').querySelector('.structured-item');await click(row,'Edit reference');const rename=row.querySelector('.structured-reference-edit');rename.querySelector('input').value='azul-play';await click(rename,'Update reference');assert.equal($('detail').querySelectorAll('textarea').find(n=>n.name==='instructions').value,'Use [[extras.id=azul-play.quantity]] games.');
   await $('source-tab').fire('click');const source=$('detail').querySelector('textarea').value;assert.ok(source.includes(added.id));assert.match(source,/quantity: 2/);assert.match(source,/preparation: Variant/);await $('form-tab').fire('click');await click($('inspector-actions'),'Mark ready');assert.equal($('inspector').hidden,true);
-  const parent=(await knott.get('plays')).find(k=>k.extras?.some(i=>i.game===added.id));assert.equal(parent.players,4);assert.equal(parent.extras[0].quantity,2);assert.equal(parent.extras[0].game,added.id);
+  const parent=(await knott.get('plays')).find(k=>k.extras?.some(i=>i.game===added.id));assert.equal(parent.players,4);assert.equal(parent.extras[0].quantity,2);assert.equal(parent.extras[0].game,added.id);assert.equal(parent.extras[0].id,'azul-play');assert.equal(parent.instructions,'Use [[extras.id=azul-play.quantity]] games.');
   await knott.resetDrafts();await settleUI();await select('strings','games');
 });
 
@@ -1802,6 +1804,39 @@ await test('Quick Add retains a saved parent draft, blocks stale schemas and per
   d=await open();await set(d,'title','Quick Add draft test');await set(d,'quantity','1');await click(d,'Create & add');assert.equal($('inspector').querySelector('.quick-add-dialog'),null);
   const added=(await knott.get('games')).find(k=>!before.some(old=>old.id===k.id));assert.equal(added.title,'Quick Add draft test');
   assert.equal($('edit-state').textContent,'Draft saved');assert.equal(knott.changes().some(f=>f.path==='data/strings/plays.yaml'),false);
-  await $('close').fire('click');await record('Untitled knot');await $('source-tab').fire('click');const text=$('detail').querySelector('textarea').value;assert.ok(text.includes(added.id));assert.match(text,/players: 7/);assert.match(text,/quantity: 1/);await $('form-tab').fire('click');await click($('record-actions'),'Discard draft');assert.ok(await knott.get('games',added.id));
+  await $('close').fire('click');await record('Untitled knot');await $('source-tab').fire('click');const text=$('detail').querySelector('textarea').value;assert.ok(text.includes(added.id));assert.match(text,/players: 7/);assert.match(text,/quantity: 1/);assert.match(text,/id: quick-add-draft-test/);await $('form-tab').fire('click');await click($('record-actions'),'Discard draft');assert.ok(await knott.get('games',added.id));
+  await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('Scalar Reference Quick Add stages and links a new Knot while preserving existing values and the old target',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','plays');
+  const structure=await knott.schema('plays');structure.fields.find(f=>f.name==='game_id').filters=[{field:'available',operator:'eq',value:true}];
+  await knott.setSchema('plays',structure);await settleUI();await select('strings','plays');
+  await $('new').fire('click');await edit('game_id','azul');await edit('date','2026-12-26');await edit('players','4');
+  const before=await knott.get('games'),queue=JSON.stringify(knott.changes());
+  const current=()=> $('detail').querySelectorAll('select').find(n=>n.name==='game_id');
+  const trigger=()=> $('detail').querySelectorAll('.quick-add-trigger').find(n=>n.dataset.quickAddField==='game_id');
+  const open=async()=>{assert.ok(trigger());assert.equal(trigger().getAttribute('aria-haspopup'),'dialog');await trigger().fire('click');const d=$('inspector').querySelector('.quick-add-dialog');assert.ok(d?.open);assert.equal(d.querySelectorAll('form').length,1);assert.match(d.textContent,/replace the current reference/);return d;};
+  const set=async(d,name,value)=>{const n=d.querySelectorAll('input,textarea,select').find(n=>n.name===name);assert.ok(n,name);n.value=value;await n.fire('input');};
+  let d=await open();await set(d,'title','Cancelled target');await click(d,'Cancel');assert.equal(document.activeElement,trigger());assert.equal(current().value,'azul');assert.equal(JSON.stringify(knott.changes()),queue);
+  d=await open();await click(d,'Create & link');assert.match(d.querySelector('.quick-add-status').textContent,/required/);assert.equal(JSON.stringify(knott.changes()),queue);
+  await set(d,'title','Azul');const available=d.querySelectorAll('input').find(n=>n.name==='available');available.checked=false;await available.fire('input');await click(d,'Create & link');assert.match(d.querySelector('.quick-add-status').textContent,/conditions/);assert.equal(current().value,'azul');assert.equal(JSON.stringify(knott.changes()),queue);
+  available.checked=true;await available.fire('input');await click(d,'Create & link');assert.equal($('inspector').querySelector('.quick-add-dialog'),null);
+  const added=(await knott.get('games')).find(k=>!before.some(old=>old.id===k.id));assert.ok(added);assert.equal(added.title,'Azul');assert.equal(current().value,added.id);assert.ok(current().querySelectorAll('option').some(n=>n.value===added.id));assert.equal(document.activeElement,trigger());
+  assert.deepEqual(await knott.get('games','azul'),before.find(k=>k.id==='azul'));assert.equal($('detail').querySelectorAll('input').find(n=>n.name==='players').value,'4');assert.equal($('detail').querySelectorAll('input').find(n=>n.name==='date').value,'2026-12-26');assert.equal(knott.changes().some(f=>f.path==='data/strings/plays.yaml'),false);
+  await click($('inspector-actions'),'Mark ready');assert.equal($('inspector').hidden,true);const parent=(await knott.get('plays')).find(k=>k.game_id===added.id);assert.equal(parent.players,4);
+  await knott.resetDrafts();await settleUI();await select('strings','games');
+});
+
+await test('Scalar Reference Quick Add retains saved draft data and rejects stale target schemas',async()=>{
+  await knott.resetDrafts();await settleUI();await mode('knots');await select('strings','plays');
+  await $('new').fire('click');await edit('players','6');await click($('inspector-actions'),'Save draft');
+  const before=await knott.get('games');const open=async()=>{await click($('detail'),'Create in Games');return $('inspector').querySelector('.quick-add-dialog');};
+  const setTitle=async d=>{const n=d.querySelectorAll('input').find(n=>n.name==='title');n.value='Scalar draft test';await n.fire('input');};
+  let d=await open();assert.doesNotMatch(d.textContent,/replace the current reference/);await setTitle(d);
+  const target=await knott.schema('games');target.fields.find(f=>f.name==='notes').description='Changed during scalar creation';await knott.setSchema('games',target);await settleUI();
+  await click(d,'Create & link');assert.match(d.querySelector('.quick-add-status').textContent,/schema changed/);assert.deepEqual(await knott.get('games'),before);await d.fire('cancel');
+  d=await open();await setTitle(d);await click(d,'Create & link');const added=(await knott.get('games')).find(k=>!before.some(old=>old.id===k.id));assert.equal(added.title,'Scalar draft test');assert.equal($('edit-state').textContent,'Draft saved');assert.equal(knott.changes().some(f=>f.path==='data/strings/plays.yaml'),false);
+  await $('close').fire('click');await record(added.id);await $('source-tab').fire('click');const source=$('detail').querySelector('textarea').value;assert.ok(source.includes(added.id));assert.match(source,/players: 6/);await $('form-tab').fire('click');await click($('record-actions'),'Discard draft');assert.ok(await knott.get('games',added.id));
   await knott.resetDrafts();await settleUI();await select('strings','games');
 });
