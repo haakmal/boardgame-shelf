@@ -37,7 +37,7 @@
     date:
       preset: today
   id: record-a-play
-  presentation: inline
+  presentation: compact
   fields:
     - players
 - name: Owned Expansions
