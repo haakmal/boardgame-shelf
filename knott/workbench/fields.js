@@ -1,4 +1,4 @@
-import {structuredRecordEditor} from './structured-editor.js?v=04.14.3';
+import {structuredRecordEditor} from './structured-editor.js?v=04.19';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';
@@ -87,7 +87,7 @@ function listSuggestions(wrapper, input, field, records, commit) {
   });
 }
 
-export async function recordFields(schema, data, knott, onChange, {source, only} = {}) {
+export async function recordFields(schema, data, knott, onChange, {source, only, quickAdd} = {}) {
   const fields=only?schema.fields.filter(field=>only.has(field.name)):schema.fields;
   const form = el('form');
   form.addEventListener('submit', e => e.preventDefault());
@@ -112,7 +112,7 @@ export async function recordFields(schema, data, knott, onChange, {source, only}
     label.htmlFor = id;
     let input;
     if(field.type==='structured-list'){
-      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source});
+      input=await structuredRecordEditor(field,data,knott,()=>{updateVisibility();onChange(field.name);},{source,quickAdd});
       wrapper.append(input);entries.push({field,wrapper,input});form.append(wrapper);checkboxGroup=undefined;continue;
     }
     if (field.type==='relation') {

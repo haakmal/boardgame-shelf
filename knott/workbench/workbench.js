@@ -1,16 +1,17 @@
+import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
 import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchUpdatePackage,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.17.3';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.18.7';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery} from './update-discovery.js?v=04.19';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
 import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
-import {structuredSchemaEditor} from './structured-editor.js?v=04.14.3';
+import {structuredSchemaEditor} from './structured-editor.js?v=04.19';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
 import {loadThemeContract} from '../core/theme-contract.js?v=04.15';
@@ -36,7 +37,7 @@ import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.18.5';
+import { recordFields, fieldTypes } from './fields.js?v=04.19';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -881,6 +882,34 @@ async function switchEditorTab(tab) {
   if (!editor || editor.tab === tab) return;
   applySource(); editor.tab = tab; editor.source = tab === 'source' ? stringify(editor.data) : null; if(editor.draftId){try{persistEditorial(editor);}catch(error){editor.dirty=true;notify(error.message,'error');}} await renderEditor();
 }
+async function quickAddToRecord(current, field, reference, trigger) {
+  if(uiBusy||editor!==current||current.tab!=='form'||current.quickAddOpening||$('inspector').querySelector('.quick-add-dialog[open]'))return;
+  const source=stringName,scope=editorialScope(),originalSchema=structuredClone(schema);
+  if(!manifest.strings[reference.string])throw new Error('The linked String is not available.');
+  trigger.disabled=true;current.quickAddOpening=true;
+  try{
+    const targetSchema=await knott.schema(reference.string), label=manifest.strings[reference.string].label||reference.string;
+    if(editor!==current||stringName!==source)return;
+    await openQuickAdd({host:$('inspector'),trigger,label,field,reference,targetSchema,source,parentId:current.data.id,client:knott,recordFields,isCurrent:()=>editor===current&&stringName===source&&current.tab==='form'&&$('detail').contains(trigger)&&scope===editorialScope(),
+      save:async(target,item)=>{
+        if(uiBusy||editor!==current||stringName!==source||scope!==editorialScope()||!visibleEditorialScope(current.scope))throw new Error('The editing destination changed. Cancel and reopen Quick Add.');
+        if(current.scope!==scope&&!confirm(`Stage the new Knot for ${repoSettings.owner}/${repoSettings.repo} (${repoSettings.branch})? The parent draft remains unassigned until marked ready.`))throw new Error('Creation cancelled. No Knot was staged.');
+        return operation(async()=>{
+          if(current.draftId&&editorialStore(current.scope).read().find(d=>d.id===current.draftId)?.revision!==current.draftRevision)throw new Error('The parent draft changed in another tab. Cancel and reopen it.');
+          const [liveParent,liveTarget]=await Promise.all([knott.schema(source),knott.schema(reference.string)]);
+          if(!sameData(liveParent,originalSchema)||!sameData(liveParent.fields.find(f=>f.name===field.name),field)||!sameData(liveTarget,targetSchema))throw new Error('A String schema changed. Cancel and reopen the parent Knot.');
+          const rows=Array.isArray(current.data[field.name])?current.data[field.name]:[];
+          const entry=await validateQuickAdd({client:knott,source,parentId:current.data.id,field,reference,targetSchema:liveTarget,target,item,rows});
+          const record=await knott.add(reference.string,target);
+          current.data[field.name]=[...rows,{...entry,[reference.name]:record.id}];
+          modified();return record;
+        });
+      },completed:async()=>{
+        try{const top=$('detail').scrollTop;await renderEditor();$('detail').scrollTop=top;const next=$('detail').querySelectorAll('.quick-add-trigger').find(node=>node.textContent===trigger.textContent);next?.focus({preventScroll:true});notify(draftNotice(`Knot added to ${label} and linked to this list`),'success');}
+        catch(error){notify(`Knot staged and list item added, but refreshing the form failed: ${error.message}. Your editing buffer is retained.`,'error');}
+      }});
+  }finally{trigger.disabled=false;current.quickAddOpening=false;}
+}
 async function renderEditor() {
   const current = editor;
   if (!current || !['record','schema'].includes(current.kind)) return;
@@ -899,7 +928,7 @@ async function renderEditor() {
     source.addEventListener('input',()=>{ current.source = source.value; modified(); });
     const head=el('div',null,'field-head');head.append(label,helpHint('Saving normalises YAML formatting and removes comments.'));$('detail').append(head,source); 
   } else if (isRecord) {
-    const form = await recordFields(schema,current.data,knott,modified,{source:stringName});
+    const form = await recordFields(schema,current.data,knott,modified,{source:stringName,quickAdd:{labels:Object.fromEntries(Object.entries(manifest.strings).map(([key,def])=>[key,def.label||key])),open:safe((field,reference,trigger)=>quickAddToRecord(current,field,reference,trigger))}});
     if (editor !== current || ticket!==renderTicket || current.tab!=='form') return;
     current.form = form; $('detail').append(form);
     const pageOptions=el('div',null,'page-options'), pageHead=el('div',null,'field-head');
@@ -1886,7 +1915,7 @@ document.addEventListener('focusin',event=>{
 window.addEventListener('storage',event=>{if(event.key===editorialStore().key||event.key===editorialStore(localEditorialScope).key){if(schema&&bench==='knots')renderRecords();}});
 window.addEventListener('beforeunload',event=>{if(workspacesDirty()||projectEditor?.dirty||(!knott.status().storageAvailable && knott.changes().length)){event.preventDefault();event.returnValue='';}});
 document.addEventListener('keydown',event=>{
-  if(!workspaceStarted||event.defaultPrevented||document.querySelector('.markdown-reference-dialog[open]'))return;
+  if(!workspaceStarted||event.defaultPrevented||document.querySelector('.markdown-reference-dialog[open],.quick-add-dialog[open]'))return;
   if(event.key==='Escape'){
     const menus=[...document.querySelectorAll('details[open].menu,details[open].field-help')];
     if(menus.length){event.preventDefault();menus.forEach(menu=>menu.open=false);return;}

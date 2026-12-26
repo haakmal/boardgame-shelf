@@ -5,7 +5,7 @@ import {fieldDefaults,fieldInputValue,fieldInputText} from '../core/field-values
 import {referenceChoices} from '../core/references.js?v=04.14.1';
 import {STRUCTURED_TYPES,itemId} from '../core/structured-list.js';
 
-export async function structuredRecordEditor(field,data,knott,changed,{source}={}){
+export async function structuredRecordEditor(field,data,knott,changed,{source,quickAdd}={}){
   const root=el('fieldset',null,'structured-record');
   const section=disclosure(field.label||field.name,{open:true});root.append(section.root);
   const list=el('div',null,'structured-items'), add=el('div',null,'structured-add');
@@ -46,6 +46,14 @@ export async function structuredRecordEditor(field,data,knott,changed,{source}={
     const defaults=fieldDefaults({fields:field.fields});for(const child of field.fields)if(child.type==='boolean'&&!Object.hasOwn(defaults,child.name))defaults[child.name]=false;
     key.value='';status.textContent='';commit([...rows(),{id,...defaults}]);
   },'quiet','plus'));
+  if(quickAdd){
+    for(const child of field.fields.filter(child=>child.type==='reference'&&child.string)){
+      const label=quickAdd.labels[child.string]||child.string;
+      const suffix=field.fields.filter(f=>f.type==='reference'&&f.string===child.string).length>1?` (${child.label||child.name})`:'';
+      const control=button(`Add to ${label}${suffix}`,()=>quickAdd.open(field,child,control),'quiet quick-add-trigger','plus');
+      control.setAttribute('aria-haspopup','dialog');add.append(control);
+    }
+  }
   section.body.append(list,add,status,el('p','Item IDs remain stable. Removing an item used in Markdown requires updating its references before Save.','muted'));render();return root;
 }
 
