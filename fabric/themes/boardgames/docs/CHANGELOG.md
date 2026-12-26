@@ -1,3 +1,9 @@
+# 01.14 — Record play Chain
+
+- Optional saved Chain placement in the catalogue. Lazy-mount on disclosure; no Chain requests before opening.
+- Record play uses the same execution controls as Loom and stages only an explicitly confirmed Play Knot. Existing picker, contextual logging and progressive shelf/table fallback remain intact.
+- Requires Knott 04.20.3. Project settings, data, homepage and saved Chain definitions are retained.
+
 # 01.13 — Progressive loading
 
 - Publish a styled cover shelf or table before interactive initialisation.

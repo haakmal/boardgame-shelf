@@ -1,6 +1,6 @@
 format: 1
 name: Boardgame Shelf
-version: "01.13"
+version: "01.14"
 description: Cover-led catalogue with connected filters, picker and play history.
 settings:
   - key: title
@@ -62,6 +62,13 @@ settings:
     weaveSourceSetting: plays
     default: ""
     legacy: weaves.played
+  - key: play_chain
+    group: connections
+    label: Record play Chain
+    description: Optional saved Chain ID. Blank retains the existing picker and play logger without a Chain panel.
+    type: text
+    default: ""
+    legacy: playChain
 threads:
   - id: shelf
     nameSetting: thread

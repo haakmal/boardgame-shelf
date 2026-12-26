@@ -101,7 +101,7 @@ export async function mountBoardgames({
   const homeURL = sourcePreview && currentURL.pathname.startsWith(new URL(previewURL).pathname) ? previewURL : base.href;
   const listeners = [];
   let alive = true, loading = 0, inputTicket = 0, inputKey = null;
-  let disposeInput = () => {}, disposeExtras = () => {}, extrasStarted = false;
+  let disposeInput = () => {}, disposeExtras = () => {}, extrasStarted = false, disposePlayChain = () => {};
   let manifest, games = [], history = [], stats = new Map(), schema, picker, played, pickerError = '', playedError = '', chosen = null, choiceTrigger = null;
   let pickerPending = !!options.weaves?.picker, playedPending = !!options.weaves?.played;
   let catalogSnapshot = null, pendingPlayedFocus = null;
@@ -134,6 +134,29 @@ export async function mountBoardgames({
     controls.active=make('div',undefined,'bg-active-filters');if(heading?.className?.includes('bg-list-heading'))heading.after(controls.active);else $('summary')?.after(controls.active);
     const count=control('drawCount','select','Games per draw');count.className='bg-draw-count';count.hidden=true;$('pick')?.after(count);
     controls.shortlist=make('section',undefined,'bg-shortlist');controls.shortlist.hidden=true;controls.shortlist.setAttribute('aria-label','Random game shortlist');$('selection')?.after(controls.shortlist);
+  }
+  // An authored Chain is an optional placement, not a hardcoded replacement for
+  // the existing picker. Do not import or read Chain definitions before opening it.
+  const playChainId=typeof options.playChain==='string'?options.playChain.trim():'';
+  if(page==='catalog'&&playChainId){
+    const panel=make('details',undefined,'bg-play-chain');panel.setAttribute('data-bg-play-chain','');
+    const summary=make('summary','Record a play'),body=make('div',undefined,'bg-play-chain-content');
+    body.setAttribute('data-knott-chain',playChainId);panel.append(summary,body);
+    const anchor=$('picker-status')||$('selection');
+    if(anchor)anchor.after(panel);else $('catalog')?.append(panel);
+    let requested=false;
+    listen(panel,'toggle',async()=>{
+      if(!panel.open||requested||!alive)return;requested=true;body.textContent='Loading Chain…';
+      try{
+        const {mountSavedChain}=await import('../../../weaves/chain-embed.js?v=04.20.3');
+        if(!alive)return;
+        const dispose=await mountSavedChain(body,{knott:client,writer:client,threads,basePath,id:playChainId,initialMode:'stage',isCurrent:()=>alive,validate:chain=>{
+          const actions=chain.stages.filter(stage=>stage.kind==='action');
+          if(actions.length!==1||actions[0].weave.source!==options.plays)throw Error('Choose a Chain with one create Action targeting the Play history String.');
+        }});
+        if(alive)disposePlayChain=dispose;else dispose();
+      }catch(error){if(alive){body.textContent=`Could not load Record play: ${error.message}`;requested=false;}}
+    });
   }
   const preferenceKey = `knott:boardgames:view:${base.href}`;
   try { storage ??= globalThis.localStorage; if (storage?.getItem(preferenceKey) === 'table') view = 'table'; } catch {}
@@ -669,7 +692,7 @@ export async function mountBoardgames({
   }
   const unsubscribe = client.subscribe('*', refresh);
   await refresh();
-  return () => { alive = false; loading++; inputTicket++; unsubscribe();stopThread();filterEpoch++;pickerEpoch++;pickerMount?.();filterDispose();disposeInput(); disposeExtras();threads.dispose();disposeAppearance(); listeners.forEach(dispose => dispose()); };
+  return () => { alive = false; loading++; inputTicket++; unsubscribe();stopThread();filterEpoch++;pickerEpoch++;pickerMount?.();filterDispose();disposeInput(); disposeExtras();disposePlayChain();threads.dispose();disposeAppearance(); listeners.forEach(dispose => dispose()); };
 }
 
 if (typeof document !== 'undefined' && document.querySelector('[data-bg-page]')) {

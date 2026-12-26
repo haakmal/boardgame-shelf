@@ -125,8 +125,8 @@ async function assertAssetGraph(root, site, html, output) {
     if (url.pathname === `${site.pathname}${theme}/boot.js`) bootstrap = url;
   }
   assert.ok(bootstrap, `${output}: a stable theme loader is included`);
-  assert.equal(bootstrap.search, '?v=boardgames-01.13', 'Published loader is pinned to this build.');
-  const marker=doc.createElement('meta');marker.setAttribute('name','knott-theme-startup');marker.setAttribute('content','boardgames-01.13');doc.head.append(marker);
+  assert.equal(bootstrap.search, '?v=boardgames-01.14', 'Published loader is pinned to this build.');
+  const marker=doc.createElement('meta');marker.setAttribute('name','knott-theme-startup');marker.setAttribute('content','boardgames-01.14');doc.head.append(marker);
   const started = await bootBoardgames({loadStyle:async(link,href)=>link.setAttribute('href',href),document: doc, moduleURL: bootstrap.href, storage: null, now: () => 0,
     fetcher: async (url, options) => {
       assert.fail('A pinned published page must not fetch release.json.');
@@ -137,12 +137,12 @@ async function assertAssetGraph(root, site, html, output) {
   await localFile(new URL(started.styleURL));
   const app = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/assets/app.js`);
   assert.ok(app, `${output}: theme application is included`);
-  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.13');
-  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.13');
+  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.14');
+  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.14');
   for (const file of ['assets/app.js', 'assets/model.js', 'settings.js', 'assets/fields.js', 'assets/layout.js', 'assets/icons.js', 'assets/appearance.js']) {
     const url = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/${file}`);
     assert.ok(url, `${output}: ${file} resolves`);
-    assert.equal(new URL(url).searchParams.get('v'), file==='assets/app.js' ? 'boardgames-01.13' : file==='settings.js' ? 'boardgames-01.11' : ['assets/model.js','assets/fields.js'].includes(file) ? 'boardgames-01.10.1' : 'boardgames-01.13', `${output}: ${file} uses this release`);
+    assert.equal(new URL(url).searchParams.get('v'), file==='assets/app.js' ? 'boardgames-01.14' : file==='settings.js' ? 'boardgames-01.11' : ['assets/model.js','assets/fields.js'].includes(file) ? 'boardgames-01.10.1' : 'boardgames-01.13', `${output}: ${file} uses this release`);
   }
   assert.ok([...modules].some(value => new URL(value).pathname === `${site.pathname}fabric/weaves/runtime.js` && new URL(value).searchParams.get('patch') === '04.15'));
   const cores = [...modules].filter(value => new URL(value).pathname === `${site.pathname}knott/core/knott.js`);
@@ -183,7 +183,7 @@ for (const basePath of ['/Knott/', '/renamed-fork/']) {
       assert.match(html, /class="bg-published-preview"/);
       assert.match(html, /class="bg-preview-shelf"/);
       assert.match(html, /class="bg-preview-table"/);
-      assert.match(html, /rel="modulepreload"[^>]*assets\/app\.js\?v=boardgames-01.13/);
+      assert.match(html, /rel="modulepreload"[^>]*assets\/app\.js\?v=boardgames-01.14/);
       assert.match(html, /rel="preload" as="fetch"/);
       assert.match(html, /src="https:\/\/images\.example\.test\/azul\.png"/);
       assert.ok(!html.includes(`href="${basePath}library/games/spare/"`));
@@ -223,5 +223,5 @@ test('published custom game titles are escaped once and template-like names rema
 });
 
  test('unbuilt pages retain the release probe and stable wrapper; failed boot preserves static content',async()=>{
- const {doc,hooks}=boardgameDocument();doc.baseURI='https://example.test/fork/';const moduleURL='https://example.test/fork/fabric/themes/boardgames/boot.js';let reads=0,imports=[];const ok=await bootBoardgames({document:doc,moduleURL,storage:null,now:()=>1,fetcher:async url=>{reads++;assert.match(url,/release\.json\?check=1/);return {ok:true,json:async()=>({version:'01.13'})};},loadModule:async url=>imports.push(url)});assert.equal(ok.ok,true);assert.equal(reads,1);assert.match(imports[0],/boardgames\/app\.js\?v=boardgames-01.13/);const failure=await bootBoardgames({document:doc,moduleURL,storage:null,fetcher:async()=>({ok:false,status:503}),loadModule:()=>assert.fail('Must not import on failed release probe')});assert.equal(failure.ok,false);assert.equal(hooks.static.hidden,false);assert.match(hooks.status.textContent,/Could not load/);
+ const {doc,hooks}=boardgameDocument();doc.baseURI='https://example.test/fork/';const moduleURL='https://example.test/fork/fabric/themes/boardgames/boot.js';let reads=0,imports=[];const ok=await bootBoardgames({document:doc,moduleURL,storage:null,now:()=>1,fetcher:async url=>{reads++;assert.match(url,/release\.json\?check=1/);return {ok:true,json:async()=>({version:'01.14'})};},loadModule:async url=>imports.push(url)});assert.equal(ok.ok,true);assert.equal(reads,1);assert.match(imports[0],/boardgames\/app\.js\?v=boardgames-01.14/);const failure=await bootBoardgames({document:doc,moduleURL,storage:null,fetcher:async()=>({ok:false,status:503}),loadModule:()=>assert.fail('Must not import on failed release probe')});assert.equal(failure.ok,false);assert.equal(hooks.static.hidden,false);assert.match(hooks.status.textContent,/Could not load/);
  });
