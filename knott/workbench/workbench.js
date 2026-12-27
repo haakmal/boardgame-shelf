@@ -5,7 +5,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.19.4';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.8';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.9';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -31,7 +31,7 @@ import { assertSchema, assertRecords } from '../core/validation.js?v=04.14.1';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
-import { createAppearance, accentOptions } from './appearance.js?v=04.20.8';
+import { createAppearance, accentOptions } from './appearance.js?v=04.20.9';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.20.5';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
@@ -59,7 +59,7 @@ let benchPending = new Set(), benchRefresh = null;
 let projectManifest, projectConfigTicket=0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
 let settingsVisible=false;
-const websiteSections={preferences:'settings-preferences',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
+const websiteSections={preferences:'settings-preferences',accessibility:'settings-accessibility',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
 const settingsSections={...websiteSections,'local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings',repository:'project-settings',publishing:'publishing-settings'};
 let connectionAttempt = 0, connecting = false;
 let stopObservingTable = () => {};
@@ -230,7 +230,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.8').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.9').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -1378,8 +1378,20 @@ function appearance(section='appearance') {
   const accent = formField('Accent', appearancePreferences.accent, appearancePreferences.setAccent, {options:accentOptions.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),hint:'Applies to authoring controls only. Website colours and status colours are unchanged.'});
   accent.input.name='appearance-accent';
   const preferences=el('section',null,'settings-form-section');preferences.append(heading,mode.wrapper,density.wrapper,accent.wrapper);
+  const accessibility=el('section',null,'settings-form-section');
+  accessibility.append(el('h3','Accessibility'),el('p','Local display preferences.','hint'));
+  for(const [key,label,options,hint] of [
+    ['motion','Animations',[['system','Respect system setting'],['off','Off']],''],
+    ['contrast','Contrast',[['system','Respect system setting'],['high','High contrast']],''],
+    ['invert','Invert appearance',[['off','Off'],['on','On']],'Swap light and dark surfaces; images and status colours stay unchanged.'],
+    ['textSize','Text size',[['normal','Normal'],['large','Large'],['largest','Largest']],''],
+    ['typeface','Typeface',[['system','System sans-serif'],['serif','Serif'],['mono','Monospace']],'']
+  ]){
+    const setting=formField(label,appearancePreferences.accessibility[key],value=>appearancePreferences.setAccessibility(key,value),{options:options.map(([value,label])=>({value,label})),hint});
+    setting.input.name=`accessibility-${key}`;accessibility.append(setting.wrapper);
+  }
   const websiteHost=el('div',null,'settings-website');
-  $('project-detail').append(preferences,websiteHost);
+  $('project-detail').append(preferences,accessibility,websiteHost);
   let website, activeSection=section;
   const saveAppearance = safe(async () => {
     if (projectEditor !== current || uiBusy || !website?.dirty || website.checking) return;
@@ -1402,17 +1414,17 @@ function appearance(section='appearance') {
       if (projectEditor !== current) return;
       current.dirty = dirty; $('project-state').textContent = dirty ? 'Unsaved' : '';
       save.disabled = !dirty || checking;
-      save.hidden=activeSection==='preferences'&&!dirty;
+      save.hidden=['preferences','accessibility'].includes(activeSection)&&!dirty;
     },
     onError: showError
   });
   const scope=el('span','Project settings · Save stages changes locally','field-hint');
   $('project-actions').append(scope,el('span', null, 'grow'), button('Done', () => closeProject(), ''), save);
   current.showSection=section=>{
-    activeSection=section;const local=section==='preferences';preferences.hidden=!local;websiteHost.hidden=local;save.hidden=local&&!website.dirty;
+    activeSection=section;const local=['preferences','accessibility'].includes(section);preferences.hidden=section!=='preferences';accessibility.hidden=section!=='accessibility';websiteHost.hidden=local;save.hidden=local&&!website.dirty;
     website.showSection(local?'appearance':section);
     scope.textContent=local?(website.dirty?'Local preferences apply immediately. Website changes are pending.':'Local preferences apply immediately.'):'Project settings · Save stages changes locally';
-    selectSettingsSection(section,({preferences:'Preferences',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
+    selectSettingsSection(section,({preferences:'Preferences',accessibility:'Accessibility',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
     $(websiteSections[section]).focus();
   };
   current.showSection(section);
@@ -1647,8 +1659,7 @@ function renderUpdateStatus(){
 function openUpdates(){
   const current=projectPanel('Updates','updates');if(!current)return;
   const root=$('project-detail');
-  root.append(el('p','Updates are optional. Checking only reads the public Knott release catalogue; it does not change this project, drafts or repository.','hint'));
-  root.append(el('p','Core updates only — project data, themes and unfinished drafts are preserved.','hint'));
+  root.append(el('p','Core updates only. Project data, themes and drafts are preserved.','hint'));
   const source=el('a',releaseRepository);source.href=releaseRepository;source.target='_blank';source.rel='noopener noreferrer';root.append(source);
   const automatic=toggle('Check automatically when Workbench opens',updateChecks.automatic,value=>{
     if(!updateChecks.setAutomatic(value))notify('Could not save this preference in browser storage. It applies for this visit only.','error');
@@ -1668,11 +1679,11 @@ function renderUpdates(current){
     const col=el('div');col.append(el('p',label,'muted'),el('h3',value));versions.append(col);
   }root.append(versions);
   if(state.status==='idle')root.append(el('p','Not checked yet.'));
-  if(state.status==='checking')root.append(processingStatus({title:'Checking release catalogue…'}).node);
-  if(state.status==='error')root.append(processingStatus({state:'error',title:'Could not check for updates',detail:state.error}).node,el('p','Workbench remains available. Check again later or use the manual updater.','hint'));
+  if(state.status==='checking')root.append(processingStatus({title:'Checking for updates…'}).node);
+  if(state.status==='error')root.append(processingStatus({state:'error',title:'Could not check for updates',detail:state.error}).node,el('p','Try again or use the local installer.','hint'));
   if(state.status==='ready'){
     root.append(el('p',state.checkedAt?`Last checked: ${new Date(state.checkedAt).toLocaleString()}`:'','muted'));
-    if(!plan.latest)root.append(processingStatus({state:'success',title:'No newer release is listed in the catalogue.'}).node);
+    if(!plan.latest)root.append(processingStatus({state:'success',title:'Up to date.'}).node);
     else if(!plan.next)root.append(el('p','A newer release is listed, but no supported upgrade path starts at your installed version. Manual reconciliation is required.','hint'));
     else {
       const next=plan.next, path=browserUpdatePath(plan);
@@ -1683,8 +1694,8 @@ function renderUpdates(current){
         root.append(choices.wrapper);
       }
       root.append(el('h3',chosen.length>1?`Update to ${target.version}`:`Next update: ${next.version}`),el('p',target.notes,'update-notes'));
-      root.append(el('p',next.kind==='manual'?'Manual update required.':next.browserSha256?'Checked browser package available. Review before installing.':'Checked package available. Use the local installer for this release.','hint'));
-      root.append(el('p',next.dataMigration?`Data migration: ${next.dataMigration}`:'No data migration declared.','hint'));
+      root.append(el('p',next.kind==='manual'?'Manual update required.':next.browserSha256?'Review before installing.':'Checked package available. Use the local installer for this release.','hint'));
+      root.append(el('p',next.dataMigration?`Data migration: ${next.dataMigration}`:'No data migration.','hint'));
       if(chosen.length>1){
         const details=el('details',null,'update-release-list');details.append(el('summary',`Included releases (${chosen.length})`));
         const list=el('ul');for(const release of chosen){const item=el('li');item.append(el('strong',release.version),el('p',release.notes,'update-notes'));list.append(item);}details.append(list);root.append(details);
@@ -1723,7 +1734,7 @@ async function runUpdateOperation(current,title,action,failureTitle){
       current.installReview=null;current.updateError=true;
       const root=current.updateBody;
       root.replaceChildren(processingStatus({state:'error',title:failureTitle,detail:error.message||String(error)}).node,
-        el('p','Check the repository before retrying an installation. Review the update again to continue.','hint'),
+        el('p','Check the repository and review again.','hint'),
         button('Back to updates',safe(()=>{current.updateError=null;renderUpdates(current);}),'quiet'));
     }
     throw error;
@@ -1756,7 +1767,7 @@ function renderInstallReview(current,connected,result){
     label.dataset.state=tone;label.append(icon(symbol),el('span',text));status.append(label);row.append(file,status);body.append(row);
   }
   table.append(body);list.append(table);
-  root.append(list,el('p',conflicts.length?'No files will be changed. Resolve conflicts locally.':'Only the listed core files will be committed. Unfinished browser drafts are kept. Back up drafts before continuing.','hint'));
+  root.append(list,el('p',conflicts.length?'No files will be changed. Resolve conflicts locally.':'Only listed files change. Back up unfinished drafts before installing.','hint'));
   const apply=button('Install update',safe(async()=>{
     if(projectEditor!==current||current.installReview!==result||uiBusy)return;
     if(!confirm(`Install Knott ${result.release} in ${result.repository} on ${result.branch}? This creates a separate Git commit.`))return;
@@ -1769,7 +1780,7 @@ function renderInstallReview(current,connected,result){
   if(!conflicts.length&&!ready.length)root.append(el('p','This release is already present in the destination. Check deployment, then reload Workbench.','hint'));
 }
 function renderUpdateReceipt(root){
-  const r=updateReceipt;root.append(processingStatus({state:'success',title:`Update ${r.release} committed`}).node,el('p',`${r.repository} / ${r.branch}`),el('p','The currently loaded Workbench has not changed. Check the deployment before reloading.','hint'));
+  const r=updateReceipt;root.append(processingStatus({state:'success',title:`Update ${r.release} committed`}).node,el('p',`${r.repository} / ${r.branch}`),el('p','Reload after deployment.','hint'));
   if(r.url){const link=el('a','View update commit');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';root.append(link);}
   if(publication?.sha===r.sha&&publication.repository===r.repository&&publication.branch===r.branch){
     const state=publication.state==='published'?'success':publication.state==='failed'?'error':['waiting','publishing'].includes(publication.state)?'working':null;

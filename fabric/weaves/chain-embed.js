@@ -1,5 +1,5 @@
 import {loadSavedChains} from './chain.js?v=04.20.2';
-import {mountChainView} from './chain-view.js?v=04.20.7';
+import {mountChainView} from './chain-view.js?v=04.20.9';
 
 /** Mount one saved Chain by stable ID. Invalid definitions remain visible as errors. */
 export async function mountSavedChain(host,{knott,id=host.getAttribute('data-knott-chain'),writer,threads,basePath='/',initialMode='stage',validate=()=>{},isCurrent=()=>true}={}){

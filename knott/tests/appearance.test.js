@@ -75,3 +75,14 @@ test('accent is local, persistent, validated and survives appearance mode change
   const v=setup({saved:{'knott-accent':'teal'}});assert.equal(v.root.dataset.accent,'teal');v.controller.setAccent('violet');assert.equal(v.values.get('knott-accent'),'violet');v.system(false);assert.equal(v.root.dataset.accent,'violet');v.controller.setAccent('invalid');assert.equal(v.controller.accent,'violet');v.controller.setAccent('monochrome');assert.equal(v.root.dataset.accent,'monochrome');v.controller.destroy();
   const bad=setup({saved:{'knott-accent':'invalid'}});assert.equal(bad.controller.accent,'monochrome');bad.controller.destroy();
 });
+
+
+test('accessibility preferences persist, validate and keep appearance inversion reversible',()=>{
+  const v=setup({saved:{'knott-theme':'light','knott-a11y-motion':'off','knott-a11y-contrast':'high','knott-a11y-textSize':'largest','knott-a11y-typeface':'serif','knott-a11y-invert':'on'}});
+  assert.equal(v.root.dataset.theme,'dark');assert.equal(v.root.dataset.motion,'off');assert.equal(v.root.dataset.contrast,'high');assert.equal(v.root.dataset.textSize,'largest');assert.equal(v.root.dataset.typeface,'serif');
+  v.controller.setAccessibility('invert','off');assert.equal(v.root.dataset.theme,'light');assert.equal(v.values.get('knott-a11y-invert'),'off');
+  v.controller.setAccessibility('textSize','bad');assert.equal(v.controller.accessibility.textSize,'largest');v.controller.setAccessibility('textSize','large');assert.equal(v.root.dataset.textSize,'large');assert.equal(v.values.get('knott-a11y-textSize'),'large');
+  v.controller.setAccessibility('invert','on');v.click();assert.equal(v.root.dataset.theme,'light');assert.equal(v.controller.mode,'dark');v.controller.setAccessibility('invert','off');assert.equal(v.root.dataset.theme,'dark');
+  v.controller.setAccent('teal');assert.equal(v.root.dataset.accent,'teal');assert.equal(v.root.dataset.contrast,'high');v.controller.destroy();
+  const bad=setup({saved:{'knott-a11y-motion':'bad'}});assert.equal(bad.root.dataset.motion,'system');bad.controller.destroy();
+});

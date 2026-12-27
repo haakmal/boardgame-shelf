@@ -25,7 +25,7 @@ const typeLabel=p=>p.source?`${p.type} · ${p.source}`:p.type;
 function choice(value,label){const o=el('option',label);o.value=value;return o;}
 function select(label,values,value,change){const node=el('select');node.setAttribute('aria-label',label);node.append(...values.map(([v,l])=>choice(v,l)));node.value=value;node.addEventListener('change',()=>change(node.value));return node;}
 function field(label,node){const wrap=el('label',null,node.type==='checkbox'?'checkbox-label loom-chain-checkbox':'loom-field');if(node.type==='checkbox')wrap.append(node,el('span',label));else wrap.append(el('span',label),node);return wrap;}
-export function mountChainPanel({host,knott,getWeaves,onDirty,notify,canChange,editStage,leaveStage,stageDirty=()=>false,stageEditing=()=>false,onDefinition=()=>{},onPreview=()=>{},previewBusy=()=>false}){
+export function mountChainPanel({host,knott,getWeaves,onDirty,notify,canChange,editStage,leaveStage,stageDirty=()=>false,stageEditing=()=>false,onDefinition=()=>{},previewBusy=()=>false}){
   let items=[],chain=null,baseline=null,selected='',busy=false,loaded=false,loadError='',ticket=0,alive=true,dialog=null,configuring=false,adding=false;
   function dismiss({restore=true,force=false}={}){if(dialog?.pending&&!force)return;const current=dialog;dialog=null;adding=false;configuring=false;if(current){current.node.close();current.node.remove();if(restore)current.trigger?.focus({preventScroll:true});}}
   function openDialog(title,body,actions,trigger,kind){
@@ -83,9 +83,9 @@ export function mountChainPanel({host,knott,getWeaves,onDirty,notify,canChange,e
       line.append(actions);row.append(line);list.append(row);
     }
     const available=getWeaves().filter(w=>stageKind(w));
-    const addInput=button('Add input',()=>(additions.open=false,addStage('input',manifest,available,addTrigger)),'quiet','plus');
-    const addSelection=button('Add selection',()=>(additions.open=false,addStage('selection',manifest,available,addTrigger)),'quiet','plus');
-    const addWeave=button('Add saved Weave',()=>(additions.open=false,addStage('weave',manifest,available,addTrigger)),'quiet','plus');
+    const addInput=button('Add input',()=>(additions.open=false,addStage('input',manifest,available,addTrigger)),'quiet','input');
+    const addSelection=button('Add selection',()=>(additions.open=false,addStage('selection',manifest,available,addTrigger)),'quiet','list-checks');
+    const addWeave=button('Add saved Weave',()=>(additions.open=false,addStage('weave',manifest,available,addTrigger)),'quiet','grid-lines');
     addSelection.disabled=!Object.keys(manifest.strings).length;addWeave.disabled=!available.length;
     const additions=el('details',null,'menu loom-chain-additions');const addTrigger=el('summary','Add stage','button');addTrigger.prepend(icon('plus'));addTrigger.setAttribute('aria-label','Add stage menu');const addOptions=el('div',null,'menu-popover');addOptions.append(addInput,addSelection,addWeave);additions.append(addTrigger,addOptions);nodes.push(additions,list);
     const stage=activeStage();let stageDetail=null;const configureButton=stage?configureButtons.get(stage.id):null;
@@ -111,10 +111,10 @@ export function mountChainPanel({host,knott,getWeaves,onDirty,notify,canChange,e
     }
     const validation=el('div',null,'loom-chain-validation');validation.setAttribute('aria-live','polite');nodes.push(validation);
     const footer=el('div',null,'loom-chain-head');const saveButton=button('Save Chain',save,'primary','floppy-disk');footer.append(saveButton,button('Discard Chain',async()=>{if(!guard()||!globalThis.confirm('Discard unsaved Chain changes?'))return;await leaveStage();chain=clone(baseline);selected=chain?.stages[0]?.id||'';await refresh();},'quiet','xmark'),button('Delete Chain',remove,'quiet','trash'));
-    const state=el('p','','loom-muted');const previewButton=button('Preview Chain',()=>{if(guard()&&inspection?.graph) return onPreview(clone(chain));},'quiet','eye');nodes.push(footer,state,previewButton);
+    const state=el('p','','loom-muted');nodes.push(footer,state);
     if(baseline){const embed=el('details',null,'loom-chain-embed');embed.append(el('summary','Embed Chain'));const markup=el('textarea');markup.readOnly=true;markup.rows=3;markup.value=`<section data-knott-chain="${baseline.id}"></section>`;markup.setAttribute('aria-label','Chain embed HTML');embed.append(markup,el('p','Use on a page with Fabric’s Weave embed module and stylesheet. Publish the saved Chain first.','loom-muted'),button('Copy embed',async()=>{try{await navigator.clipboard.writeText(markup.value);notify('Chain embed copied.','success');}catch{markup.focus();markup.select();}},'quiet','copy'));const ids=el('textarea');ids.readOnly=true;ids.rows=Math.min(8,baseline.stages.length+1);ids.setAttribute('aria-label','Headless stage IDs');ids.value=baseline.stages.map(s=>`${s.name}: ${s.id}`).join('\n');embed.append(el('h3','Headless integration'),el('p','For theme-defined controls, use these stable stage IDs with the saved Chain session API.','loom-muted'),ids);nodes.push(embed);}
 
-    function updateValidation(result){const msgs=[];if(result?.problem)msgs.push(el('p',result.problem,'loom-chain-error'));else if(result?.graph)msgs.push(el('p','Connections valid.','loom-muted'));for(const warning of result?.graph?.warnings||[])msgs.push(el('p',warning,'loom-muted'));validation.replaceChildren(...msgs);saveButton.disabled=busy||stageDirty()||!dirty()||!result?.graph;state.textContent=dirty()?'Unsaved Chain':'Saved Chain';previewButton.disabled=busy||previewBusy()||stageDirty()||!result?.graph;onDefinition(chain,!!result?.graph&&!stageDirty());status();}
+    function updateValidation(result){const msgs=[];if(result?.problem)msgs.push(el('p',result.problem,'loom-chain-error'));else if(result?.graph)msgs.push(el('p','Connections valid.','loom-muted'));for(const warning of result?.graph?.warnings||[])msgs.push(el('p',warning,'loom-muted'));validation.replaceChildren(...msgs);saveButton.disabled=busy||stageDirty()||!dirty()||!result?.graph;state.textContent=dirty()?'Unsaved Chain':'Saved Chain';onDefinition(chain,!!result?.graph&&!stageDirty());status();}
     function validateNames(){if(!alive||token!==ticket)return;let result={...inspection,graph:null,problem:''};try{assertSavedChains([chain]);if(inspection.errors.size)throw Error([...inspection.errors.values()][0]);result.graph=validateChain([...inspection.descriptions.values()]);}catch(e){result.problem=e.message;}inspection=result;updateValidation(result);}
     updateValidation(inspection);if(stageDirty())nodes.push(el('p','Apply or discard stage settings in the Weave toolbar first.','loom-muted'));
     const scroll=host.scrollTop;const old=dialog,focus=old?.node.ownerDocument?.activeElement,focusKey=focus?.getAttribute?.('aria-label')||focus?.name;

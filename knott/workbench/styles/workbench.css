@@ -1,5 +1,5 @@
-@import url('./icons.css?v=04.20.3');
-@import url('./ui.css?v=04.20.8');
+@import url('./icons.css?v=04.20.9');
+@import url('./ui.css?v=04.20.9');
 .top { flex:none; display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); min-height:58px; padding:var(--space-2) var(--gutter); background:var(--surface); border-bottom:1px solid var(--border); position:relative; z-index:5; }
 .wordmark { font-size:24px; font-weight:750; letter-spacing:-1.2px; line-height:1; text-decoration:none; }
 .wordmark span { color:var(--muted); }
@@ -630,7 +630,8 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 .structured-item-head>.structured-actions { flex:none; flex-wrap:nowrap; gap:var(--space-half); }
 .structured-item-head>.structured-actions>.icon-button { min-width:var(--compact-control-height); width:var(--compact-control-height); height:var(--compact-control-height); min-height:var(--compact-control-height); flex-basis:var(--compact-control-height); padding:0; }
 
-#columns[aria-pressed=true],#field-order[aria-pressed=true],#inspector-width[aria-pressed=true],#mobile-search[aria-expanded=true],#mobile-search.has-query { background:var(--selected); border-color:transparent; }
+#columns,#field-order,#inspector-width,#select-mode,#mobile-search { background:var(--hover); border:1px solid var(--border); }
+#columns[aria-pressed=true],#field-order[aria-pressed=true],#inspector-width[aria-pressed=true],#select-mode[aria-pressed=true],#mobile-search[aria-expanded=true],#mobile-search.has-query { background:var(--selected); border-color:var(--strong-border); box-shadow:inset 0 1px 0 var(--strong-border); }
 
 #inspector-width-icon { width:18px; height:18px; flex-basis:18px; }
 
@@ -671,3 +672,6 @@ body[data-access="ready"] > #project-login-screen {display:none;}
   .settings-section-list button { width:auto; white-space:nowrap; }
   .settings-content-area>.detail { padding:var(--space-4) var(--gutter); }
 }
+
+.settings-section-list button>.icon { flex:none; width:15px; height:15px; }
+:root[data-text-size="large"] :is(.small,.muted,.field-hint,.hint,.loom-muted),:root[data-text-size="largest"] :is(.small,.muted,.field-hint,.hint,.loom-muted) { font-size:var(--hint-size); }

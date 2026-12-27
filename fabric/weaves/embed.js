@@ -25,7 +25,7 @@ const context = globalThis.location?.pathname ? await pageKnotContext(knott, glo
 const threads = createThreadRegistry({knott});
 await mountWeaves(document, { knott, writer, context, basePath, threads });
 if(document.querySelector?.('[data-knott-chain]')) {
-  const {mountSavedChains}=await import('./chain-embed.js?v=04.20.7');
+  const {mountSavedChains}=await import('./chain-embed.js?v=04.20.9');
   await mountSavedChains(document,{knott,writer,basePath,threads});
 }
 if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) {

@@ -14,8 +14,15 @@ export function createAppearance({
   let mode = 'auto';
   let density = 'comfortable';
   let accent = 'monochrome';
+  const defaults = { motion:'system', contrast:'system', invert:'off', textSize:'normal', typeface:'system' };
+  const choices = { motion:['system','off'], contrast:['system','high'], invert:['off','on'], textSize:['normal','large','largest'], typeface:['system','serif','mono'] };
+  const accessibility = {...defaults};
 
   try {
+    for (const [key, values] of Object.entries(choices)) {
+      const value=localStorage.getItem(`knott-a11y-${key}`);
+      if(values.includes(value)) accessibility[key]=value;
+    }
     const savedMode = localStorage.getItem('knott-theme');
     const savedDensity = localStorage.getItem('knott-density');
     const savedAccent = localStorage.getItem('knott-accent');
@@ -33,7 +40,8 @@ export function createAppearance({
   }
 
   function render() {
-    const dark = mode === 'dark' || (mode === 'auto' && media.matches);
+    const dark = (mode === 'dark' || (mode === 'auto' && media.matches)) !== (accessibility.invert==='on');
+    Object.assign(root.dataset,accessibility);
     root.dataset.theme = dark ? 'dark' : 'light';
     root.dataset.density = density;
     root.dataset.accent = accent;
@@ -67,7 +75,7 @@ export function createAppearance({
   }
 
   function toggle() {
-    setMode(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    setMode((root.dataset.theme === 'dark') !== (accessibility.invert==='on') ? 'light' : 'dark');
   }
 
   media.addEventListener('change', systemChanged);
@@ -78,6 +86,11 @@ export function createAppearance({
     get mode() { return mode; },
     get density() { return density; },
     get accent() { return accent; },
+    get accessibility() { return {...accessibility}; },
+    setAccessibility(key,value) {
+      if(!Object.hasOwn(choices,key)||!choices[key].includes(value))return;
+      accessibility[key]=value;save(`knott-a11y-${key}`,value);render();
+    },
     setAccent,
     setMode,
     setDensity,

@@ -53,3 +53,11 @@
 .icon[data-icon="waypoints"] { --icon-url:url("../icons/waypoints.svg"); }
 
 .icon[data-icon="pencil"] { --icon-url:url("../icons/pencil.svg"); }
+
+.icon[data-icon="grid-lines"] { --icon-url:url("../icons/grid-lines.svg"); }
+
+.icon[data-icon="accessibility"] { --icon-url:url("../icons/accessibility.svg"); }
+
+.icon[data-icon="input"] { --icon-url:url("../icons/input.svg"); }
+
+.icon[data-icon="lock"] { --icon-url:url("../icons/lock.svg"); }

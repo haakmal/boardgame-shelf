@@ -6,7 +6,7 @@ import {referenceChoices} from '../../knott/core/references.js?v=04.14.1';
 const display=v=>Array.isArray(v)?v.join(' · '):typeof v==='boolean'?(v?'Yes':'No'):v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
 const kindLabel=stage=>stage.kind==='input'?'Input':stage.kind==='selection'?'Selection':stage.kind==='action'?'Action':stage.weave.type==='randomiser'?'Randomiser':stage.weave.type==='counter'?'Counter':'Filtered list';
 
-export function mountChainView({host,knott,chain,onClose,onBusy=()=>{},notify=()=>{},writer,threads:pageThreads,initialMode,basePath="/",presentation="preview"}){
+export function mountChainView({host,knott,chain,onClose,onBusy=()=>{},notify=()=>{},writer,threads:pageThreads,initialMode,basePath="/",presentation="preview",showBack=true}){
   if(!["preview","standard"].includes(presentation))throw Error("Unknown Chain presentation.");
   const preview=presentation==="preview";
   const canWrite=!!writer&&(preview||initialMode!=="test");
@@ -17,7 +17,7 @@ const option=(value,label)=>{const n=el('option',label);n.value=value;return n;}
 const labelFor=(record,schema)=>display(record[schema?.presentation?.primary||schema?.fields?.[0]?.name||'id']??record.id);
 const field=(label,control)=>{const n=el('label',null,'loom-field');n.append(el('span',label),control);return n;};
   let context=null,off=null,threads=null,alive=true,busy=false,starting=false,ticket=0,rows=new Map(),schemas=new Map(),dryRun=true;
-  const root=el('div',null,'loom-chain-run knott-chain-view'+(preview?'':' knott-chain-standard'));const heading=el('div',null,'loom-chain-head');heading.append(el('h2',chain.name));if(preview&&onClose)heading.append(button('Weave preview',onClose,'quiet','eye'));
+  const root=el('div',null,'loom-chain-run knott-chain-view'+(preview?'':' knott-chain-standard'));const heading=el('div',null,'loom-chain-head');heading.append(el('h2',chain.name));if(preview&&onClose&&showBack)heading.append(button('Weave preview',onClose,'quiet','eye'));
   const description=el('p',onClose?'Test the complete Chain without saving. A staging session is optional; only an explicit Action can create a Knot.':writer?'Choose values and run the stages. Records are saved as browser drafts only after explicit confirmation.':'This Chain is read-only. Actions can be tested without saving.','loom-muted');
   const controls=el('div',null,'loom-chain-head'),mode=el('select');mode.setAttribute('aria-label','Chain execution mode');mode.append(option('test','Test without saving'));if(writer)mode.append(option('stage','Stage records'));mode.value=writer&&initialMode==='stage'?'stage':'test';
   const reset=button('Reset Chain',()=>start(),'quiet','xmark');if(preview)controls.append(field('Execution mode',mode));controls.append(reset);
