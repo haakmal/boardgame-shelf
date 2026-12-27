@@ -1125,3 +1125,18 @@
   complexity: 2.5
   id: c848c118-1497-403b-bd20-945f813cef55
   slug: moon-colony-bloodbath
+- available: true
+  expansion: true
+  categories:
+    - Cozy
+    - Engine Building
+    - Nature
+  title: "Wingspan: Oceania"
+  image: https://cf.geekdo-images.com/Nl_5PvrmI6aS-1qqiJ6JAw__itemrep@2x/img/5lLHt49wxVpoOK1Pd_kmhYUnJqM=/fit-in/492x600/filters:strip_icc()/pic5685481.png
+  min_players: 1
+  max_players: 5
+  play_time: 70
+  complexity: 2.7
+  base-game: 1a5f442f-93af-44be-b6e6-a9cd4f62f0f2
+  id: 404361e1-5236-4f26-b87a-d636df97b1c6
+  slug: wingspan-oceania
