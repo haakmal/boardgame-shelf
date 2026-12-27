@@ -16,7 +16,7 @@
 .icon[data-icon="database"] { --icon-url:url("../icons/database.svg"); }
 .icon[data-icon="code"] { --icon-url:url("../icons/code.svg"); }
 .icon[data-icon="copy"] { --icon-url:url("../icons/copy.svg"); }
-.icon[data-icon="trash"] { --icon-url:url("../icons/trash.svg"); }
+.icon[data-icon="trash"] { --icon-url:url("../icons/trash.svg?v=04.20.10"); }
 .icon[data-icon="arrow-up"] { --icon-url:url("../icons/arrow-up.svg"); }
 .icon[data-icon="arrow-down"] { --icon-url:url("../icons/arrow-down.svg"); }
 .icon[data-icon="check"] { --icon-url:url("../icons/check.svg"); }
@@ -61,3 +61,6 @@
 .icon[data-icon="input"] { --icon-url:url("../icons/input.svg"); }
 
 .icon[data-icon="lock"] { --icon-url:url("../icons/lock.svg"); }
+
+.icon[data-icon="monitor"] { --icon-url:url("../icons/monitor.svg"); }
+.icon[data-icon="undo"] { --icon-url:url("../icons/undo.svg"); }

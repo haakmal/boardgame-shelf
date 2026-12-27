@@ -1,6 +1,13 @@
 /* The live o sets the width and baseline; the approved E mark draws above it. */
+.wordmark { --wordmark-ink:var(--text); --wordmark-dot-ink:var(--muted); color:var(--wordmark-ink); }
+.wordmark:hover,.wordmark:focus-visible { --wordmark-ink:var(--accent); --wordmark-dot-ink:var(--accent); }
+:root:not([data-accent]) .wordmark:is(:hover,:focus-visible),:root[data-accent="monochrome"] .wordmark:is(:hover,:focus-visible) { --wordmark-ink:var(--accent-hover); --wordmark-dot-ink:var(--accent-hover); }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]) .wordmark :is(.wordmark-knot,.wordmark-knot-glyph,.wordmark-dot) { transition:color 120ms ease; }
+  :root:not([data-motion="off"]) .wordmark .wordmark-knot-anchor::after { transition:background-color 120ms ease; }
+}
 .wordmark .wordmark-knot,
-.wordmark .wordmark-knot-glyph { color:var(--text); }
+.wordmark .wordmark-knot-glyph { color:var(--wordmark-ink); }
 .wordmark .wordmark-knot-anchor { display:none; }
 @supports (display:inline-grid) and ((mask-image:url("")) or (-webkit-mask-image:url(""))) {
   .wordmark .wordmark-knot {
@@ -28,13 +35,13 @@
     width:1.1034ex;
     height:1.28ex;
     transform:translateX(-50%);
-    background:var(--text);
+    background:var(--wordmark-ink);
     -webkit-mask:url("../../brand/knot.svg?v=0.4.8") center/contain no-repeat;
     mask:url("../../brand/knot.svg?v=0.4.8") center/contain no-repeat;
     pointer-events:none;
   }
 }
-.wordmark .wordmark-dot { color:var(--muted); }
+.wordmark .wordmark-dot { color:var(--wordmark-dot-ink); }
 @media (forced-colors:active) {
   .wordmark .wordmark-knot { display:inline; }
   .wordmark .wordmark-knot-glyph { color:inherit; }

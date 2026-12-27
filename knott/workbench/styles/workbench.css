@@ -1,4 +1,4 @@
-@import url('./icons.css?v=04.20.9');
+@import url('./icons.css?v=04.20.10');
 @import url('./ui.css?v=04.20.9');
 .top { flex:none; display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); min-height:58px; padding:var(--space-2) var(--gutter); background:var(--surface); border-bottom:1px solid var(--border); position:relative; z-index:5; }
 .wordmark { font-size:24px; font-weight:750; letter-spacing:-1.2px; line-height:1; text-decoration:none; }
@@ -640,6 +640,7 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 .settings-workspace[hidden] { display:none; }
 .settings-navigation { min-height:0; overflow:auto; border-right:1px solid var(--border); padding:var(--space-6) var(--space-4); background:var(--surface); scrollbar-width:thin; }
 .settings-section-list { display:flex; flex-direction:column; gap:var(--space-1); }
+.settings-mobile-navigation { display:none; }
 .settings-section-list>h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:var(--space-4) 0 var(--space-1); font-weight:600; }
 .settings-section-list>h2:first-child { margin-top:0; }
 .settings-section-list button { width:100%; text-align:left; justify-content:flex-start; white-space:normal; min-height:var(--control-height); padding:var(--space-2) var(--space-3); background:transparent; border:1px solid transparent; font-weight:400; }
@@ -666,10 +667,10 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 @container (max-width:640px) { .settings-form-section .theme-chrome-item { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:760px) {
   .settings-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
-  .settings-navigation { border-right:0; border-bottom:1px solid var(--border); padding:var(--space-2) var(--gutter); overflow-x:auto; }
-  .settings-section-list,.settings-navigation .project-tabs { flex-direction:row; align-items:center; gap:var(--space-1); width:max-content; }
-  .settings-section-list>h2 { margin:0 var(--space-2); }
-  .settings-section-list button { width:auto; white-space:nowrap; }
+  .settings-navigation { border-right:0; border-bottom:1px solid var(--border); padding:var(--space-2) var(--gutter); overflow:visible; }
+  .settings-section-list { display:none; }
+  .settings-mobile-navigation { display:block; }
+  .settings-mobile-navigation select { width:100%; }
   .settings-content-area>.detail { padding:var(--space-4) var(--gutter); }
 }
 

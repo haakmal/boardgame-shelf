@@ -5,7 +5,7 @@ import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bul
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
 import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.19.4';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.9';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.10';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -31,7 +31,7 @@ import { assertSchema, assertRecords } from '../core/validation.js?v=04.14.1';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
-import { createAppearance, accentOptions } from './appearance.js?v=04.20.9';
+import { createAppearance, accentOptions } from './appearance.js?v=04.20.10';
 import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.20.5';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
@@ -58,7 +58,7 @@ let activeWorkspace = 'workbench', loom = null, loomMount = null, loomModule = n
 let benchPending = new Set(), benchRefresh = null;
 let projectManifest, projectConfigTicket=0;
 let projectEditor = null, projectReturnFocus = null, pendingProjectFocus = null;
-let settingsVisible=false;
+let settingsVisible=false, activeSettingsSection="appearance";
 const websiteSections={preferences:'settings-preferences',accessibility:'settings-accessibility',appearance:'appearance',content:'settings-content',connections:'settings-connections',regions:'settings-regions',mappings:'settings-mappings',advanced:'settings-advanced'};
 const settingsSections={...websiteSections,'local-lock':'local-lock-settings',configuration:'configuration',drafts:'draft-recovery',updates:'update-settings',repository:'project-settings',publishing:'publishing-settings'};
 let connectionAttempt = 0, connecting = false;
@@ -230,7 +230,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.9').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.10').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -309,6 +309,7 @@ function setSettingsVisible(visible) {
 }
 function selectSettingsSection(section,title){
   for(const [key,id] of Object.entries(settingsSections))$(id).setAttribute('aria-pressed',String(key===section));
+  if(Object.hasOwn(settingsSections,section)){activeSettingsSection=section;$('settings-section-select').value=section;}
   $('project-title').textContent=title;
   $('project-detail').scrollTop=0;
 }
@@ -324,7 +325,7 @@ function projectPanel(title,kind) {
   $('project-detail').replaceChildren();$('project-actions').replaceChildren();
   if(!page&&!dialog.open){dialog.append($('toast'));dialog.showModal();}
   const activeTab=settingsSections[kind];
-  if(page&&activeTab)$(activeTab).focus();else $('project-title').focus();
+  if(page&&activeTab){if(document.activeElement!==$('settings-section-select'))$(activeTab).focus();}else $('project-title').focus();
   return projectEditor;
 }
 function modifiedProject() { if(projectEditor){projectEditor.dirty=true;$('project-state').textContent='Unsaved';} }
@@ -1374,10 +1375,10 @@ function appearance(section='appearance') {
   const density = formField('Density', appearancePreferences.density, appearancePreferences.setDensity, {
     options: ['comfortable', 'compact']
   });
-  density.input.name = 'appearance-density';
+  density.input.name = density.input.id = 'appearance-density';density.wrapper.querySelector('label').htmlFor=density.input.id;
   const accent = formField('Accent', appearancePreferences.accent, appearancePreferences.setAccent, {options:accentOptions.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),hint:'Applies to authoring controls only. Website colours and status colours are unchanged.'});
-  accent.input.name='appearance-accent';
-  const preferences=el('section',null,'settings-form-section');preferences.append(heading,mode.wrapper,density.wrapper,accent.wrapper);
+  accent.input.name=accent.input.id='appearance-accent';accent.wrapper.querySelector('label').htmlFor=accent.input.id;
+  const preferences=el('section',null,'settings-form-section');preferences.append(heading,mode.wrapper,density.wrapper,accent.wrapper,button('Restore preference defaults',()=>appearancePreferences.resetPreferences(),'settings-reset','undo'));
   const accessibility=el('section',null,'settings-form-section');
   accessibility.append(el('h3','Accessibility'),el('p','Local display preferences.','hint'));
   for(const [key,label,options,hint] of [
@@ -1388,8 +1389,9 @@ function appearance(section='appearance') {
     ['typeface','Typeface',[['system','System sans-serif'],['serif','Serif'],['mono','Monospace']],'']
   ]){
     const setting=formField(label,appearancePreferences.accessibility[key],value=>appearancePreferences.setAccessibility(key,value),{options:options.map(([value,label])=>({value,label})),hint});
-    setting.input.name=`accessibility-${key}`;accessibility.append(setting.wrapper);
+    setting.input.name=setting.input.id=`accessibility-${key}`;setting.wrapper.querySelector('label').htmlFor=setting.input.id;accessibility.append(setting.wrapper);
   }
+  accessibility.append(button('Restore accessibility defaults',()=>appearancePreferences.resetAccessibility(),'settings-reset','undo'));
   const websiteHost=el('div',null,'settings-website');
   $('project-detail').append(preferences,accessibility,websiteHost);
   let website, activeSection=section;
@@ -1425,7 +1427,7 @@ function appearance(section='appearance') {
     website.showSection(local?'appearance':section);
     scope.textContent=local?(website.dirty?'Local preferences apply immediately. Website changes are pending.':'Local preferences apply immediately.'):'Project settings · Save stages changes locally';
     selectSettingsSection(section,({preferences:'Preferences',accessibility:'Accessibility',appearance:'Appearance',content:'Content',connections:'Connections',regions:'Regions',mappings:'Field mappings',advanced:'Advanced'})[section]);
-    $(websiteSections[section]).focus();
+    if(document.activeElement!==$('settings-section-select'))$(websiteSections[section]).focus();
   };
   current.showSection(section);
 }
@@ -1976,6 +1978,13 @@ $('configuration').onclick=safe(configuration);$('project-settings').onclick=saf
 $('getting-started').onclick=openGettingStarted;
 $('connection-button').onclick=safe(openRepository);
 $('publishing-settings').onclick=safe(openPublishing);
+$('settings-section-select').onchange=async()=>{
+  const selector=$('settings-section-select'),target=selector.value;
+  // Reuse the normal navigation and its dirty-form guard. Restore the actual
+  // selection if navigation is refused or fails.
+  try { if(Object.hasOwn(settingsSections,target)&&target!==activeSettingsSection)await $(settingsSections[target]).onclick?.(); }
+  finally { selector.value=activeSettingsSection; }
+};
 $('workbench-view').onclick=safe(()=>switchWorkspace('workbench'));
 $('loom-view').onclick=safe(()=>switchWorkspace('loom'));
 $('project-close').onclick=()=>closeProject();

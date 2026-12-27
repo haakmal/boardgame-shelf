@@ -108,6 +108,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   selectorLabel.htmlFor = selector.id;
   selectorLabel.append(el('span', 'Weave'), selector);
   const create = button('New weave', () => chooseNew(), 'primary', 'plus'); create.id = 'loom-new';
+  create.replaceChildren(icon('plus'),el('span','New weave','loom-new-label'));create.setAttribute('aria-label','New weave');create.title='New weave';
   const saveButton = button('Save', () => save(), 'primary', 'floppy-disk'); saveButton.id = 'loom-save';
   const discard = button('Discard', () => discardChanges(), 'quiet', 'xmark'); discard.id = 'loom-discard';
   const remove = button('Delete', () => removeCurrent(), 'quiet', 'trash'); remove.id = 'loom-delete';
