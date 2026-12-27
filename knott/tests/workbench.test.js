@@ -71,7 +71,7 @@ for(const match of page.matchAll(/<(\/?)([a-z][\w-]*)\b([^>]*)>/g)) {
 const top=document.querySelector('.top');
 globalThis.window={innerWidth:1200,addEventListener(k,fn){(windowEvents[k]??=[]).push(fn);}};
 const dispatch=async(listeners,type,values={})=>{const event={key:'',target:document.activeElement,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...values};for(const listener of listeners[type]||[])await listener(event);return event;};
-globalThis.matchMedia=()=>theme;
+globalThis.matchMedia=query=>query==='(prefers-color-scheme: dark)'?theme:{matches:false,addEventListener(){},removeEventListener(){}};
 globalThis.confirm=message=>{confirmations.push(message);return confirmAnswer;};
 const progress=new Element('rect');progress.setAttribute('data-toast-progress','');
 const timer=new Element('svg');timer.className='toast-timer';timer.append(progress);
@@ -1279,7 +1279,7 @@ await test('control icons and menu order remain consistent across compact and de
   assert.match(loomCSS,/\.loom-toolbar \{ flex:none; min-width:0;/);
   assert.match(loomCSS,/\.loom-selector>select \{[^}]*width:100%; max-width:none; min-width:0;/);
   assert.match(loomCSS,/\.loom-toolbar-leading \{ display:contents; \}/);
-  assert.match(loomCSS,/#loom-chains-toggle \{[^}]*grid-row:1;/);
+  assert.match(loomCSS,/\.loom-region-switch \{ grid-column:1\/4; grid-row:1;/);
   assert.match(loomCSS,/\.loom-toolbar-actions \{ grid-column:4\/-1; grid-row:1;/);
   assert.match(loomCSS,/\.loom-selector \{ grid-column:1\/5; grid-row:2;/);
   assert.match(loomCSS,/#loom-new \{ grid-column:5; grid-row:2;/);
@@ -1505,11 +1505,11 @@ test('Updates settings discovers a newer release without staging files and suppo
   try {
     globalThis.fetch=async(url,options)=>{
       if(String(url)==='https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json'){
-        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.20.11',baseRelease:'04.20.10',kind:'checked',notes:'Example release',tag:'v04.20.11',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
+        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'04.20.12',baseRelease:'04.20.11',kind:'checked',notes:'Example release',tag:'v04.20.12',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/04\.20\.11/);assert.match($('project-detail').textContent,/04\.20\.10/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/04\.20\.12/);assert.match($('project-detail').textContent,/04\.20\.11/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Core updates only/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1518,23 +1518,23 @@ test('Updates settings discovers a newer release without staging files and suppo
 await test('browser update review is separate from Publish and requires explicit confirmation',async()=>{
   const priorFetch=globalThis.fetch,originalRequest=GitHubRepository.prototype.request;
   const {sha256}=await import('../workbench/update-installation.js');const hash=s=>sha256(new TextEncoder().encode(s));
-  const old=JSON.stringify({version:'04.20.10'}),next=JSON.stringify({version:'04.20.11'}),path='knott/version.json';
+  const old=JSON.stringify({version:'04.20.11'}),next=JSON.stringify({version:'04.20.12'}),path='knott/version.json';
   const newPath='knott/workbench/example.js', appliedPath='knott/workbench/already.js', changedPath='knott/workbench/changed.js';
   const updated='export const value=2;', original='export const value=1;';
-  const payload=JSON.stringify({format:1,release:'04.20.11',baseRelease:'04.20.10',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next},{path:newPath,before:null,after:await hash(updated),source:updated},{path:appliedPath,before:await hash(original),after:await hash(updated),source:updated},{path:changedPath,before:await hash(original),after:await hash(updated),source:updated}]});
-  const entry={version:'04.20.11',baseRelease:'04.20.10',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.20.11',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
-  const final=JSON.stringify({version:'04.20.12'});
-  const payload2=JSON.stringify({format:1,release:'04.20.12',baseRelease:'04.20.11',dataMigration:null,files:[{path,before:await hash(next),after:await hash(final),source:final}]});
-  const entry2={...entry,version:'04.20.12',baseRelease:'04.20.11',tag:'v04.20.12',browserSha256:await hash(payload2)};
+  const payload=JSON.stringify({format:1,release:'04.20.12',baseRelease:'04.20.11',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next},{path:newPath,before:null,after:await hash(updated),source:updated},{path:appliedPath,before:await hash(original),after:await hash(updated),source:updated},{path:changedPath,before:await hash(original),after:await hash(updated),source:updated}]});
+  const entry={version:'04.20.12',baseRelease:'04.20.11',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v04.20.12',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
+  const final=JSON.stringify({version:'04.20.13'});
+  const payload2=JSON.stringify({format:1,release:'04.20.13',baseRelease:'04.20.12',dataMigration:null,files:[{path,before:await hash(next),after:await hash(final),source:final}]});
+  const entry2={...entry,version:'04.20.13',baseRelease:'04.20.12',tag:'v04.20.13',browserSha256:await hash(payload2)};
   const queue=JSON.stringify(knott.changes());assert.equal(queue,'[]');
   let failPackage=true, conflict=true, releaseBlob;const blobGate=new Promise(resolve=>releaseBlob=resolve);
   try{
-    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry,entry2]})):String(url).endsWith('/packages/04.20.11.json')?new Response(payload):String(url).endsWith('/packages/04.20.12.json')?(failPackage?new Response('',{status:503}):new Response(payload2)):priorFetch(url,opts);
+    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue.json')?new Response(JSON.stringify({format:1,releases:[entry,entry2]})):String(url).endsWith('/packages/04.20.12.json')?new Response(payload):String(url).endsWith('/packages/04.20.13.json')?(failPackage?new Response('',{status:503}):new Response(payload2)):priorFetch(url,opts);
     GitHubRepository.prototype.request=async function(path){if(path.startsWith('git/commits/'))return {tree:{sha:'a'.repeat(40)}};if(path.startsWith('git/trees/'))return {tree:[['knott/version.json','b'],[appliedPath,'c'],[changedPath,'d']].map(([path,key])=>({path,type:'blob',mode:'100644',sha:key.repeat(40)}))};if(path.startsWith('git/blobs/')){await blobGate;const source=path.endsWith('b'.repeat(40))?old:path.endsWith('c'.repeat(40))?updated:conflict?'customised':original;return {encoding:'base64',content:Buffer.from(source).toString('base64')};}throw Error(path);};
     await withRepositoryUI({},async receipts=>{
       await $('update-settings').fire('click');await click($('project-actions'),'Check for updates');
       assert.match($('project-detail').textContent,/Included releases \(2\)/);
-      const target=$('project-detail').querySelector('select');target.value='next';await target.fire('change');assert.match($('project-detail').textContent,/Next update: 04.20.11/);
+      const target=$('project-detail').querySelector('select');target.value='next';await target.fire('change');assert.match($('project-detail').textContent,/Next update: 04.20.12/);
       const targetAgain=$('project-detail').querySelector('select');targetAgain.value='latest';await targetAgain.fire('change');
       await click($('project-detail'),'Review cumulative update');assert.match($('project-detail').textContent,/Update review failed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'error');assert.equal($('project-detail').inert,false);
       await click($('project-detail'),'Back to updates');failPackage=false;
@@ -1553,7 +1553,7 @@ await test('browser update review is separate from Publish and requires explicit
       confirmAnswer=true;const installing=click($('project-detail'),'Install update');
       try{await settleUI();assert.match($('project-detail').textContent,/Installing update/);assert.match($('project-detail').textContent,/Creating Git commit/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'working');assert.equal($('project-detail').querySelector('progress').hidden,true);assert.equal(receipts.commits.length,0);}
       finally{releaseCommit();await installing;GitHubRepository.prototype.commit=originalCommit;}
-      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.20.12');assert.match($('project-detail').textContent,/Update 04\.20\.12 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await settleUI();assert.equal($('publication-status').hidden,false);assert.equal($('publication-status').querySelector('.icon').dataset.icon,'circle-check');assert.equal($('publication-status').querySelector('.publication-label').textContent,'Published');await $('project-close').fire('click');
+      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 04.20.13');assert.match($('project-detail').textContent,/Update 04\.20\.13 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await settleUI();assert.equal($('publication-status').hidden,false);assert.equal($('publication-status').querySelector('.icon').dataset.icon,'circle-check');assert.equal($('publication-status').querySelector('.publication-label').textContent,'Published');await $('project-close').fire('click');
     });
   }finally{globalThis.fetch=priorFetch;GitHubRepository.prototype.request=originalRequest;confirmAnswer=true;}
 });
