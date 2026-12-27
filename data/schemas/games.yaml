@@ -13,9 +13,9 @@ presentation:
     - max_players
     - categories
     - play_time
-    - complexity
-    - available
+    - base-game
     - notes
+    - expansion
 fields:
   - name: title
     label: Title

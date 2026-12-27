@@ -30,6 +30,9 @@ strings:
     label: Play history
     schema: data/schemas/plays.yaml
     data: data/strings/plays.yaml
+    publish:
+      enabled: true
+      path: plays
 workbench:
   authentication:
     enabled: true
