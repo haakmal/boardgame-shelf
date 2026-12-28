@@ -14,6 +14,11 @@ fabric:
     boardgames:
       settings:
         play_chain: chain
+      roles:
+        duration: play_time
+      chrome:
+        handbook:
+          visible: false
 publishing:
   enabled: true
   branch: main
