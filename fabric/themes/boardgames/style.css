@@ -365,3 +365,49 @@ html[data-bg-startup-view="table"] .bg-published-preview .bg-preview-table { dis
 .bg-authored-content .knott-weave,.bg-authored-content .knott-chain { align-self:start; }
 .bg-authored-page .bg-footer { flex-wrap:wrap; gap:.75rem; }
 @media(max-width:600px) { .bg-page-nav { gap:.25rem .8rem; } .bg-authored-content th,.bg-authored-content td { padding:.55rem .5rem; } }
+
+
+/* 01.17: opt-in statistics layout. The core owns all calculations and tables. */
+.bg-statistics-toolbar { display:flex; justify-content:flex-end; margin:0 0 .8rem; }
+.bg-statistics-toolbar .bg-view-switch { margin:0; }
+.bg-statistics { display:flex; flex-wrap:wrap; gap:0 1.5rem; align-items:flex-start; --knott-chart-ink:var(--text); }
+.bg-statistics > * { flex:1 1 100%; min-width:0; max-width:100%; }
+.bg-authored-content.bg-statistics > .knott-weave {
+  display:flex; align-self:stretch; gap:.65rem; padding:1.15rem 0 1.4rem;
+  border:0; border-top:1px solid var(--line); border-radius:0; background:transparent;
+}
+.bg-authored-content.bg-statistics > .knott-weave[hidden] { display:none; }
+.bg-statistics > .knott-weave:has(.knott-weave-count) { flex-basis:calc((100% - 3rem)/3); }
+.bg-statistics > .knott-weave:has(.knott-aggregate-line,.knott-aggregate-donut) { flex-basis:calc((100% - 1.5rem)/2); }
+.bg-statistics > .knott-weave:has(.knott-aggregate-data[open]) { flex-basis:100%; }
+.bg-statistics .knott-weave-title { font-size:.85rem; color:var(--text); font-weight:600; }
+.bg-statistics .knott-weave-count { font-size:clamp(1.75rem,4vw,3rem); font-weight:550; font-variant-numeric:tabular-nums; }
+.bg-statistics .knott-aggregate-track { height:.7rem; background:var(--surface); }
+.bg-statistics .knott-aggregate-line { width:100%; max-width:42rem; }
+.bg-statistics .knott-aggregate-donut { grid-template-columns:minmax(0,10rem) minmax(0,1fr); }
+.bg-statistics .knott-aggregate-donut .knott-aggregate-svg { max-width:10rem; margin-inline:auto; }
+.bg-statistics .knott-aggregate-legend { padding-inline-start:0; list-style:none; }
+.bg-statistics .knott-aggregate-data { margin-top:.8rem; color:var(--muted); }
+.bg-statistics .knott-aggregate-table-wrap { color:var(--text); }
+.bg-statistics .knott-aggregate-table td { text-align:end; }
+.bg-statistics .knott-aggregate-table thead th:not(:first-child) { text-align:end; }
+.bg-statistics .knott-filter-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.8rem; }
+.bg-statistics .knott-filter-fields fieldset { min-width:0; }
+/* Never reorder authored components. A filter stays exactly where Fabric places it. */
+.bg-statistics[data-bg-statistics-view="data"] > .knott-weave:has(.knott-aggregate-data,.knott-aggregate-table-wrap) { flex-basis:100%; }
+.bg-statistics[data-bg-statistics-view="data"] :is(.knott-aggregate-bars,.knott-aggregate-line,.knott-aggregate-donut) { display:none; }
+.bg-statistics[data-bg-statistics-view="data"] .knott-aggregate-data[open] > summary { display:none; }
+@media(max-width:900px) {
+  .bg-statistics { gap:0 1rem; }
+  .bg-statistics > .knott-weave:has(.knott-weave-count) { flex-basis:calc((100% - 1rem)/2); }
+  .bg-statistics > .knott-weave:has(.knott-aggregate-line,.knott-aggregate-donut,.knott-aggregate-data[open]) { flex-basis:100%; }
+}
+@media(max-width:480px) {
+  .bg-statistics > .knott-weave:has(.knott-weave-count) { flex-basis:100%; }
+  .bg-statistics .knott-aggregate-donut { grid-template-columns:minmax(0,1fr); }
+  .bg-statistics .knott-aggregate-donut .knott-aggregate-svg { max-width:9rem; }
+}
+
+.bg-statistics .knott-filter-control input,.bg-statistics .knott-filter-control select { max-width:100%; }
+.bg-statistics .knott-filter-range { min-width:0; flex-wrap:wrap; }
+.bg-statistics .knott-filter-range label { min-width:0; }

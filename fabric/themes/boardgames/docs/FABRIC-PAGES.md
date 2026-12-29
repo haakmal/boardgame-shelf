@@ -31,3 +31,7 @@ The existing Shelf and game detail controller, headless play logger and picker a
 ## Local build
 
 Apply reviewed configuration to a disposable local project, or publish through Workbench. Run `node knott/publish.mjs --base-url http://localhost:8000/` and then `node knott/dev.mjs --root dist --port 8000`. The source server alone does not generate authored Page routes.
+
+## Statistics (01.17)
+
+With Knott 1.2.0 and Boardgame Shelf 01.17, select the Statistics theme layout for a Composed Page. See [Statistics](STATISTICS.md) for authoring lifetime collection measures, connected play activity and visualisations. Existing Overview Pages remain unchanged until you choose the new layout.

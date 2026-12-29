@@ -125,8 +125,8 @@ async function assertAssetGraph(root, site, html, output) {
     if (url.pathname === `${site.pathname}${theme}/boot.js`) bootstrap = url;
   }
   assert.ok(bootstrap, `${output}: a stable theme loader is included`);
-  assert.equal(bootstrap.search, '?v=boardgames-01.16', 'Published loader is pinned to this build.');
-  const marker=doc.createElement('meta');marker.setAttribute('name','knott-theme-startup');marker.setAttribute('content','boardgames-01.16');doc.head.append(marker);
+  assert.equal(bootstrap.search, '?v=boardgames-01.17', 'Published loader is pinned to this build.');
+  const marker=doc.createElement('meta');marker.setAttribute('name','knott-theme-startup');marker.setAttribute('content','boardgames-01.17');doc.head.append(marker);
   const started = await bootBoardgames({loadStyle:async(link,href)=>link.setAttribute('href',href),document: doc, moduleURL: bootstrap.href, storage: null, now: () => 0,
     fetcher: async (url, options) => {
       assert.fail('A pinned published page must not fetch release.json.');
@@ -137,12 +137,12 @@ async function assertAssetGraph(root, site, html, output) {
   await localFile(new URL(started.styleURL));
   const app = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/assets/app.js`);
   assert.ok(app, `${output}: theme application is included`);
-  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.16');
-  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.16');
+  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.17');
+  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.17');
   for (const file of ['assets/app.js', 'assets/model.js', 'settings.js', 'assets/fields.js', 'assets/layout.js', 'assets/icons.js', 'assets/appearance.js']) {
     const url = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/${file}`);
     assert.ok(url, `${output}: ${file} resolves`);
-    assert.equal(new URL(url).searchParams.get('v'), file==='assets/app.js' ? 'boardgames-01.16' : file==='settings.js' ? 'boardgames-01.11' : ['assets/model.js','assets/fields.js'].includes(file) ? 'boardgames-01.10.1' : 'boardgames-01.13', `${output}: ${file} uses this release`);
+    assert.equal(new URL(url).searchParams.get('v'), file==='assets/app.js' ? 'boardgames-01.17' : file==='settings.js' ? 'boardgames-01.11' : ['assets/model.js','assets/fields.js'].includes(file) ? 'boardgames-01.10.1' : 'boardgames-01.13', `${output}: ${file} uses this release`);
   }
   assert.ok([...modules].some(value => new URL(value).pathname === `${site.pathname}fabric/weaves/runtime.js` && new URL(value).searchParams.get('patch') === '04.15'));
   const cores = [...modules].filter(value => new URL(value).pathname === `${site.pathname}knott/core/knott.js`);
@@ -183,7 +183,7 @@ for (const basePath of ['/Knott/', '/renamed-fork/']) {
       assert.match(html, /class="bg-published-preview"/);
       assert.match(html, /class="bg-preview-shelf"/);
       assert.match(html, /class="bg-preview-table"/);
-      assert.match(html, /rel="modulepreload"[^>]*assets\/app\.js\?v=boardgames-01.16/);
+      assert.match(html, /rel="modulepreload"[^>]*assets\/app\.js\?v=boardgames-01.17/);
       assert.doesNotMatch(html, /rel="modulepreload"[^>]*(?:assets\/chains\.js|weaves\/chain-session\.js)/);
       assert.match(html, /rel="preload" as="fetch"/);
       assert.match(html, /src="https:\/\/images\.example\.test\/azul\.png"/);
@@ -224,7 +224,7 @@ test('published custom game titles are escaped once and template-like names rema
 });
 
  test('unbuilt pages retain the release probe and stable wrapper; failed boot preserves static content',async()=>{
- const {doc,hooks}=boardgameDocument();doc.baseURI='https://example.test/fork/';const moduleURL='https://example.test/fork/fabric/themes/boardgames/boot.js';let reads=0,imports=[];const ok=await bootBoardgames({document:doc,moduleURL,storage:null,now:()=>1,fetcher:async url=>{reads++;assert.match(url,/release\.json\?check=1/);return {ok:true,json:async()=>({version:'01.16'})};},loadModule:async url=>imports.push(url)});assert.equal(ok.ok,true);assert.equal(reads,1);assert.match(imports[0],/boardgames\/app\.js\?v=boardgames-01.16/);const failure=await bootBoardgames({document:doc,moduleURL,storage:null,fetcher:async()=>({ok:false,status:503}),loadModule:()=>assert.fail('Must not import on failed release probe')});assert.equal(failure.ok,false);assert.equal(hooks.static.hidden,false);assert.match(hooks.status.textContent,/Could not load/);
+ const {doc,hooks}=boardgameDocument();doc.baseURI='https://example.test/fork/';const moduleURL='https://example.test/fork/fabric/themes/boardgames/boot.js';let reads=0,imports=[];const ok=await bootBoardgames({document:doc,moduleURL,storage:null,now:()=>1,fetcher:async url=>{reads++;assert.match(url,/release\.json\?check=1/);return {ok:true,json:async()=>({version:'01.17'})};},loadModule:async url=>imports.push(url)});assert.equal(ok.ok,true);assert.equal(reads,1);assert.match(imports[0],/boardgames\/app\.js\?v=boardgames-01.17/);const failure=await bootBoardgames({document:doc,moduleURL,storage:null,fetcher:async()=>({ok:false,status:503}),loadModule:()=>assert.fail('Must not import on failed release probe')});assert.equal(failure.ok,false);assert.equal(hooks.static.hidden,false);assert.match(hooks.status.textContent,/Could not load/);
  });
 
 // These pages are authored through Fabric, not hardcoded by the theme.
@@ -256,15 +256,15 @@ for (const basePath of ['/Knott/', '/renamed-fork/']) {
     for(const p of config.fabric.pages){
       const html=await read(root,`dist/${p.path}/index.html`);
       assert.ok(html.includes(`bg-authored-${p.themeLayout.id}`));
-      assert.ok(html.includes(`${basePath}fabric/themes/boardgames/assets/page.js?v=boardgames-01.16`));
-      assert.ok(html.includes(`${basePath}fabric/themes/boardgames/style.css?v=boardgames-01.16`));
+      assert.ok(html.includes(`${basePath}fabric/themes/boardgames/assets/page.js?v=boardgames-01.17`));
+      assert.ok(html.includes(`${basePath}fabric/themes/boardgames/style.css?v=boardgames-01.17`));
       assert.doesNotMatch(html,/data-bg-page="(?:catalog|detail)"|boardgames\/boot\.js|boardgames\/assets\/app\.js/);
     }
     const history=await read(root,'dist/history/index.html');
     assert.match(history,/<table>/);assert.match(history,/>Azul<\/span>/);assert.match(history,/2026-12-07/);assert.match(history,/>3<\/td>/);
     const selected=await read(root,'dist/selected/index.html');
     assert.match(selected,/data-knott-page-collection/);assert.match(selected,/data-knott-weave="available-games-count" data-knott-thread="abstract-games"/);assert.match(selected,/>Azul<\/a>/);assert.doesNotMatch(selected,/>Root<\/a>/);
-    const stats=await read(root,'dist/statistics/index.html');assert.match(stats,/data-knott-weave="fixture-home-counter"/);assert.match(stats,/data-knott-weave="available-games-count"/);assert.match(stats,/fabric\/weaves\/embed\.js\?v=1\.1\.0/);
+    const stats=await read(root,'dist/statistics/index.html');assert.match(stats,/data-knott-weave="fixture-home-counter"/);assert.match(stats,/data-knott-weave="available-games-count"/);assert.match(stats,/fabric\/weaves\/embed\.js\?v=1\.2\.0/);
     const picker=await read(root,'dist/picker/index.html');assert.match(picker,/data-knott-weave="available-game-picker"/);
     assert.match(await read(root,'dist/featured/index.html'),/<strong>Before play<\/strong>/);
     assert.equal(await read(root,'knott.yaml'),before);assert.equal(await read(root,'data/strings/games.yaml'),games);
@@ -275,3 +275,87 @@ for (const basePath of ['/Knott/', '/renamed-fork/']) {
     assert.match(await read(root,'dist/history/index.html'),/<nav class="bg-page-nav" aria-label="Site navigation"><\/nav>/);
   });
 }
+
+// Statistics is a layout, not a second analytics engine. Use the actual published
+// project files, core embed runtime, and an isolated DOM/controller harness.
+import {createKnott} from '../core/knott.js';
+import {createPageThreadRegistry,threadForPath} from '../core/saved-threads.js';
+import {mountWeaves} from '../../fabric/weaves/runtime.js';
+import {mountStatistics} from '../../fabric/themes/boardgames/assets/statistics.js';
+
+async function until(predicate){for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}assert.fail('Statistics did not reach expected state');}
+
+test('Statistics layout publishes authored components and separates lifetime coverage from filtered activity',async t=>{
+  const {root}=await fixture(t),config=parse(await read(root,'knott.yaml'));
+  const schema=parse(await read(root,'data/schemas/games.yaml'));
+  schema.fields.push({name:'play_records',label:'Play records',type:'relation',string:'plays',reference:'game_id'});
+  await write(root,'data/schemas/games.yaml',schema);
+  await write(root,'data/strings/plays.yaml',[
+    {id:'a',game_id:'azul',date:'2026-11-04',players:2},
+    {id:'b',game_id:'azul',date:'2026-12-07',players:3},
+    {id:'c',game_id:'root',date:'2026-12-08',players:4}
+  ]);
+  const weaves=[
+    {id:'collection',name:'Games in collection',type:'counter',source:'games'},
+    {id:'lifetime',name:'Lifetime plays',type:'counter',source:'plays'},
+    {id:'coverage',name:'Lifetime collection coverage',type:'aggregate',source:'games',aggregate:{operation:'count',relation:'play_records',relationMode:'coverage'},chart:'donut'},
+    {id:'activity-filter',name:'Filter play activity',type:'filter-controls',source:'plays',thread:'activity',controls:[{id:'period',kind:'date-range',label:'Period',field:'date'},{id:'players',kind:'number',label:'Players',field:'players'}]},
+    {id:'sessions',name:'Filtered sessions',type:'aggregate',source:'plays',aggregate:{operation:'count'},chart:'value'},
+    {id:'distinct',name:'Filtered distinct games',type:'aggregate',source:'plays',aggregate:{operation:'distinct',field:'game_id'},chart:'value'},
+    {id:'mean',name:'Filtered mean players',type:'aggregate',source:'plays',aggregate:{operation:'mean',field:'players'},chart:'value'},
+    {id:'frequency',name:'Playing frequency',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'date',interval:'month',order:'group-asc'},chart:'line'},
+    {id:'ranking',name:'Most played',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'game_id',order:'value-desc'},chart:'bar'}
+  ];
+  await write(root,'fabric/weaves/saved.yaml',[...parse(await read(root,'fabric/weaves/saved.yaml')),...weaves]);
+  config.fabric.threads=[{id:'activity',name:'Play activity',source:'plays',filters:[]}];
+  config.fabric.pages=[{id:'statistics',title:'Statistics',path:'stats/activity',type:'composed',source:{},themeLayout:{theme:'boardgames',id:'statistics'},thread:'activity',components:weaves.map((w,i)=>({kind:'weave',id:w.id,region:'main',...(i>=3?{thread:true}:{})}))}];
+  config.fabric.navigation=[{label:'Shelf',target:{kind:'home'}},{label:'Statistics',target:{kind:'page',id:'statistics'}}];
+  await write(root,'knott.yaml',config);
+  const sourceNames=['knott.yaml','fabric/weaves/saved.yaml','data/strings/games.yaml','data/strings/plays.yaml'];
+  const originals=await Promise.all(sourceNames.map(name=>read(root,name)));
+  const base=new URL('https://example.test/renamed-statistics/');
+  await publish({root,baseURL:base.href});
+  const html=await read(root,'dist/stats/activity/index.html');
+  assert.match(html,/bg-authored-statistics/);assert.match(html,/data-bg-statistics-toolbar hidden/);
+  assert.match(html,/href="\/renamed-statistics\/stats\/activity\/" aria-current="page">Statistics/);
+  assert.match(html,/fabric\/weaves\/embed\.js\?v=1\.2\.0/);
+  assert.match(html,/fabric\/themes\/boardgames\/assets\/page\.js\?v=boardgames-01\.17/);
+  assert.doesNotMatch(html,/boardgames\/boot\.js|boardgames\/assets\/app\.js/);
+  const placements=[...html.matchAll(/data-knott-weave="([^"]+)"(?: data-knott-thread="([^"]+)")?/g)];
+  assert.deepEqual(placements.map(m=>m[1]),weaves.map(w=>w.id));
+  assert.deepEqual(placements.map(m=>m[2]),weaves.map((w,i)=>i>=3?'activity':undefined));
+  assert.match(await read(root,'dist/fabric/themes/boardgames/assets/statistics.js'),/mountStatistics/);
+  assert.match(await read(root,'dist/fabric/weaves/aggregate-view.js'),/renderAggregate/);
+  const client=createKnott({base,storage:null,compiled:null,fetcher:async url=>{
+    try{return new Response(await readFile(path.join(root,'dist',new URL(url).pathname.slice(base.pathname.length))),{status:200});}catch{return new Response('',{status:404});}
+  }});
+  const definition=threadForPath(await client.config(),base.pathname+'stats/activity/',base.pathname);
+  assert.equal(definition.id,'activity');const threads=createPageThreadRegistry({knott:client,definition});t.after(()=>threads.dispose());
+  const {doc}=boardgameDocument();doc.body.replaceChildren();
+  const main=doc.createElement('main'),toolbar=doc.createElement('div');main.setAttribute('data-bg-statistics','');toolbar.setAttribute('data-bg-statistics-toolbar','');toolbar.hidden=true;
+  const buttons=['charts','data'].map(mode=>{const b=doc.createElement('button');b.setAttribute('data-bg-statistics-mode',mode);toolbar.append(b);return b;});doc.body.append(toolbar,main);
+  const nodes=new Map(placements.map(m=>{const node=doc.createElement('section');node.dataset.knottWeave=m[1];if(m[2])node.dataset.knottThread=m[2];main.append(node);return [m[1],node];}));
+  let notify;class Observer {constructor(callback){notify=callback;}observe(node,opts){assert.equal(node,main);assert.deepEqual(opts,{childList:true,subtree:true});}disconnect(){notify=null;}}
+  const disposeStats=mountStatistics({document:doc,Observer});t.after(disposeStats);
+  const dispose=await mountWeaves(main,{knott:client,threads,basePath:base.pathname});t.after(dispose);
+  const get=id=>nodes.get(id),value=id=>get(id).querySelector('.knott-weave-count')?.textContent;
+  const details=id=>get(id).querySelector('.knott-aggregate-data');
+  await until(()=>value('sessions')==='3'&&value('mean')==='3'&&get('coverage').querySelector('.knott-aggregate-donut')&&get('frequency').querySelector('.knott-aggregate-line')&&get('ranking').querySelectorAll('.knott-aggregate-bar-row').length===2);
+  assert.equal(value('collection'),'3');assert.equal(value('lifetime'),'3');assert.equal(value('distinct'),'2');
+  const coverage=get('coverage').querySelector('.knott-aggregate-legend').textContent;
+  assert.match(coverage,/2 \(66\.66667%\)/);assert.match(coverage,/1 \(33\.33333%\)/);
+  notify();assert.equal(toolbar.hidden,false);details('coverage').open=true;
+  await buttons[1].click();assert.equal(main.dataset.bgStatisticsView,'data');assert.equal(buttons[1].getAttribute('aria-pressed'),'true');assert.ok(main.querySelectorAll('.knott-aggregate-data').every(d=>d.open));
+  const filter=get('activity-filter'),players=filter.querySelectorAll('input').find(n=>n.name==='filter-players');players.value='2';await players.fire('input');
+  await until(()=>value('sessions')==='1'&&value('distinct')==='1'&&value('mean')==='2'&&get('ranking').querySelectorAll('.knott-aggregate-bar-row').length===1);notify();
+  assert.equal(details('ranking').open,true);assert.equal(value('lifetime'),'3');assert.equal(get('coverage').querySelector('.knott-aggregate-legend').textContent,coverage);
+  players.value='99';await players.fire('input');await until(()=>value('sessions')==='0'&&get('ranking').textContent.includes('No matching groups.'));notify();assert.equal(toolbar.hidden,false);assert.equal(value('lifetime'),'3');
+  await filter.querySelector('button').click();await until(()=>value('sessions')==='3'&&get('ranking').querySelectorAll('.knott-aggregate-bar-row').length===2);notify();assert.equal(details('ranking').open,true);
+  const from=filter.querySelectorAll('input').find(n=>n.name==='filter-period-min');from.value='2026-12-01';await from.fire('input');
+  await until(()=>value('sessions')==='2'&&value('mean')==='3.5'&&get('frequency').querySelector('.knott-aggregate-table'));notify();assert.equal(value('lifetime'),'3');assert.equal(get('coverage').querySelector('.knott-aggregate-legend').textContent,coverage);
+  await filter.querySelector('button').click();await until(()=>value('sessions')==='3'&&get('frequency').querySelector('.knott-aggregate-line'));notify();
+  await buttons[0].click();assert.equal(main.dataset.bgStatisticsView,'charts');assert.equal(details('coverage').open,true);assert.equal(details('ranking').open,false);
+  assert.deepEqual(await Promise.all(sourceNames.map(name=>read(root,name))),originals);
+  assert.deepEqual(await Promise.all(sourceNames.map(name=>read(root,'dist/'+name))),originals);
+  disposeStats();assert.equal(notify,null);assert.equal(toolbar.hidden,true);
+});

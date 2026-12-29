@@ -1,7 +1,7 @@
 format: 1
 name: Boardgame Shelf
-version: "01.16"
-description: Cover-led catalogue, connected play interactions and authored Fabric Pages.
+version: "01.17"
+description: Cover-led catalogue, connected play interactions, authored Fabric Pages and statistics.
 navigation: true
 settings:
   - key: title
@@ -197,3 +197,7 @@ layouts:
       label: Overview
       template: layouts/composed.html
       types: [composed, interaction]
+    - id: statistics
+      label: Statistics
+      template: layouts/statistics.html
+      types: [composed]

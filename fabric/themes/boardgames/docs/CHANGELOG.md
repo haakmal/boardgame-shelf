@@ -1,3 +1,10 @@
+## 01.17 — Statistics
+
+- Adds an opt-in responsive Statistics layout for Composed Pages and a Charts / Data presentation switch.
+- Uses Knott 1.2 Aggregate results, related-record coverage and shared Page Threads.
+- Documents lifetime versus filtered play activity, without hardcoded calculations or saved content.
+- Preserves the catalogue, existing layouts, settings, navigation and root homepage. Requires Knott 1.2.0.
+
 ## 01.16 — Fabric Pages
 
 - Opt-in managed navigation and shared theme Page layouts for history, collections, editorial content and composed interactions.
