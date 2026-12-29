@@ -30,6 +30,33 @@ fabric:
       themeLayout:
         theme: boardgames
         id: history
+    - id: statistics
+      title: Statistics
+      path: stats
+      type: composed
+      source: {}
+      layout: list
+      components:
+        - kind: weave
+          id: games-in-collection
+          region: main
+        - kind: weave
+          id: recorded-play
+          region: main
+      themeLayout:
+        theme: boardgames
+        id: composed
+    - id: games-for-three
+      title: Games for three
+      path: for-three
+      type: collection
+      source:
+        string: games
+      layout: table
+      thread: games-for-three
+      themeLayout:
+        theme: boardgames
+        id: collection
   navigation:
     - label: Shelf
       target:
@@ -38,6 +65,17 @@ fabric:
       target:
         kind: page
         id: play-history
+  threads:
+    - id: games-for-three
+      name: Games for three
+      source: games
+      filters:
+        - field: min_players
+          operator: lte
+          value: 3
+        - field: max_players
+          operator: gte
+          value: 3
 publishing:
   enabled: true
   branch: main

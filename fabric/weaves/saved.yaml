@@ -104,3 +104,15 @@
     players:
       context: players
   id: record-known-game
+- name: Games in collection
+  type: counter
+  source: games
+  filters: []
+  buttonLabel: Pick a knot
+  id: games-in-collection
+- name: Recorded play
+  type: counter
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  id: recorded-play
