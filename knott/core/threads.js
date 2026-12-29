@@ -63,7 +63,11 @@ function evaluate(records, contributions, schema) {
 }
 
 /** Create one explicitly owned registry for a page and its chosen Knott client. */
-export function createThreadRegistry({knott, onError = defaultError} = {}) {
+export function filterThreadRecords(records, filters, schema) {
+  return evaluate(records, new Map([["baseline", normalise(filters,schema)]]), schema);
+}
+export function createThreadRegistry({knott, onError = defaultError, definitions = []} = {}) {
+  const baselines = new Map(definitions.map(t=>[t.id,freeze(structuredClone(t))]));
   if (!knott || ['get', 'schema', 'subscribe'].some(key => typeof knott[key] !== 'function')) throw new TypeError('Threads need a Knott client.');
   if (typeof onError !== 'function') throw new TypeError('Thread onError must be a function.');
   const sources = new Map(), threads = new Map();
@@ -105,7 +109,8 @@ export function createThreadRegistry({knott, onError = defaultError} = {}) {
     if (!data) { snapshot(thread, error === null ? 'loading' : 'error', noRecords, error); return; }
     try {
       for (const filters of thread.contributions.values()) normalise(filters, data.schema);
-      snapshot(thread, 'ready', evaluate(data.records, thread.contributions, data.schema));
+      const baseline=thread.baseline?filterThreadRecords(data.records,thread.baseline.filters,data.schema):data.records;
+      snapshot(thread, 'ready', evaluate(baseline, thread.contributions, data.schema));
     } catch (failure) { snapshot(thread, 'error', noRecords, errorText(failure)); }
   }
   // One read pair per source per refresh batch; reject obsolete asynchronous
@@ -157,6 +162,8 @@ export function createThreadRegistry({knott, onError = defaultError} = {}) {
   function open(name, sourceName) {
     assertOpen();
     if (!identifier(name) || !identifier(sourceName)) throw new Error('Thread and String need valid IDs.');
+    const baseline=baselines.get(name);
+    if(baseline&&baseline.source!==sourceName)throw new Error(`Saved Thread ${name} uses String ${baseline.source}.`);
     const existing = threads.get(name);
     if (existing) {
       if (existing.source.name !== sourceName) throw new Error(`Thread ${name} already uses String ${existing.source.name}.`);
@@ -165,7 +172,7 @@ export function createThreadRegistry({knott, onError = defaultError} = {}) {
     let source = sources.get(sourceName);
     const newSource = !source;
     if (!source) { source = {name: sourceName, threads: new Set(), epoch: 0, pending: null, data: null, error: null}; sources.set(sourceName, source); }
-    const thread = {name, source, contributions: new Map(), listeners: new Map(), queue: [], delivering: false, snapshot: null};
+    const thread = {name, source, baseline, contributions: new Map(), listeners: new Map(), queue: [], delivering: false, snapshot: null};
     thread.handle = Object.freeze({
       name, source: sourceName,
       snapshot() { ensureThread(thread); return thread.snapshot; },

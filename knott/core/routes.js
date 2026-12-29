@@ -49,6 +49,12 @@ export function knotHref(config, name, record, { basePath = '/' } = {}) {
 export async function pageKnotContext(knott, pathname, basePath = '/') {
   const config = await knott.config();
   const current = pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
+  const page=(config.fabric?.pages||[]).find(p=>`${normalizeBasePath(basePath)}${p.path}/`===current);
+  if(page?.type==='content'&&Object.hasOwn(config.strings,page.source?.string)){
+    const knot=await knott.get(page.source.string,page.source.knot);
+    if(knot)return {knotId:knot.id,stringId:page.source.string};
+  }
+  if(page?.type==='collection'&&Object.hasOwn(config.strings,page.source?.string))return {stringId:page.source.string};
   for (const name of Object.keys(config.strings)) {
     const route = stringPath(config, name);
     if (route === null) continue;

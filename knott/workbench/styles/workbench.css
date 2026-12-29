@@ -676,3 +676,38 @@ body[data-access="ready"] > #project-login-screen {display:none;}
 
 .settings-section-list button>.icon { flex:none; width:15px; height:15px; }
 :root[data-text-size="large"] :is(.small,.muted,.field-hint,.hint,.loom-muted),:root[data-text-size="largest"] :is(.small,.muted,.field-hint,.hint,.loom-muted) { font-size:var(--hint-size); }
+
+/* Fabric authoring: one list and one editor, sharing the workspace controls. */
+.fabric-workspace { flex:1; min-height:0; min-width:0; display:grid; grid-template-columns:minmax(200px, 30%) minmax(0,1fr); }
+.fabric-workspace[hidden] { display:none; }
+.fabric-page-list,.fabric-page-detail { min-width:0; overflow:auto; padding:var(--space-6); display:flex; flex-direction:column; gap:var(--space-3); }
+.fabric-page-list { border-right:1px solid var(--border); }
+.fabric-pane-heading,.fabric-page-actions { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+.fabric-pane-heading h2 { flex:1; }
+.fabric-page-row { text-align:left; justify-content:flex-start; align-items:flex-start; display:flex; flex-direction:column; gap:var(--space-1); }
+.fabric-page-row[aria-pressed="true"] { background:var(--selected); }
+.fabric-field { display:flex; flex-direction:column; gap:var(--space-2); max-width:44rem; }
+.fabric-field input,.fabric-field select { width:100%; }
+.fabric-page-detail h2,.fabric-page-list h2,.fabric-page-detail p { margin:0; }
+.fabric-page-actions { margin-top:var(--space-3); }
+@media(max-width:760px) { .fabric-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,35%) minmax(0,1fr); } .fabric-page-list { border-right:0; border-bottom:1px solid var(--border); } .fabric-page-list,.fabric-page-detail { padding:var(--space-3); } }
+/* Fabric composition uses the shared control sizes and spacing. */
+.fabric-component-group { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--border); border-radius:var(--radius); max-width:44rem; }
+.fabric-component-group h3 { margin:0; }
+.fabric-component-row { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+.fabric-component-row>span:first-child,.fabric-component-row>select { flex:1; min-width:0; overflow-wrap:anywhere; }
+.fabric-component-row>button { flex:none; }
+.fabric-page-preview { display:flex; flex-direction:column; gap:var(--space-4); padding:var(--space-6); border:1px solid var(--border); max-width:60rem; min-width:0; overflow-wrap:anywhere; }
+.fabric-preview-component { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); border:1px dashed var(--border); padding:var(--space-3); }
+.fabric-preview-content { min-width:0; overflow:auto; }
+.fabric-preview-content table { width:100%; border-collapse:collapse; }
+.fabric-preview-content :is(th,td) { padding:var(--space-2); text-align:left; border-bottom:1px solid var(--border); }
+.fabric-preview-field { display:flex; flex-direction:column; gap:var(--space-1); padding:var(--space-2) 0; }
+.fabric-page-list > .ui-view-switch { align-self:stretch; }
+.fabric-page-list > .ui-view-switch button { flex:1; min-width:0; padding-inline:var(--space-2); }
+.fabric-navigation-preview { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); padding:var(--space-3); border:1px solid var(--border); border-radius:var(--radius); overflow-wrap:anywhere; }
+.fabric-page-detail > .fabric-component-group { min-width:0; }
+/* Page Thread placement shares the checkbox and compact field treatment. */
+.fabric-thread-check {display:flex;align-items:center;gap:var(--space-2);margin-block:var(--space-1);font-size:var(--text-sm,13px);}
+.fabric-thread-check input {flex:none;width:auto;}
+.fabric-page-list .ui-view-switch {flex-wrap:wrap;}

@@ -75,3 +75,7 @@ For the Games String, keep Title as the primary label, categories and player ran
 ## Repeated structured content
 
 Some collections need repeated groups rather than a plain text List. For example, a boardgame might store several editions, each with a year, publisher and language. Each item in a Structured list has its own stable ID and typed subfields. An opted-in Markdown note can reference `[[editions.id=first.year]]` without duplicating the year. The recipe book uses the same capability for ingredients, quantities and units. See [Structured lists and internal references](../structured-content.md) for schema, editor and rendering examples.
+
+## Editorial tools in 1.0
+
+Use bulk selection for reviewed changes, Quick Add to create referenced Knots from a form, and readable item identifiers in structured lists. Markdown Source and Inline references are alternate views of the same source; Preview renders the resolved content. Save draft preserves unfinished edits, Mark ready validates and stages them. See [structured content](../structured-content.md) and [Workbench](../workbench.md).

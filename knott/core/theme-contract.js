@@ -28,7 +28,8 @@ export function assertThemeSetting(def, value, strings) {
 
 export function assertThemeContract(value) {
   validateData(value);
-  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions','chrome'],'contract');
+  allowed(value,['format','name','version','description','settings','roles','threads','layouts','regions','chrome','navigation'],'contract');
+  if(own(value,'navigation')&&typeof value.navigation!=='boolean')fail('navigation must be true or false.');
   if(value.format!==1)fail('unsupported format; expected 1.');
   text(value.name,'name');
   for(const key of ['version','description'])if(own(value,key))text(value[key],key);
@@ -57,7 +58,7 @@ export function assertThemeContract(value) {
   const ids=new Set();
   for(const def of threads){allowed(def,['id','nameSetting','label','source','sourceSetting'],'Thread');text(def.label,'Thread label');source(def);if(!threadId(def.id)||ids.has(def.id))fail(`invalid or duplicate Thread ${def.id}.`);ids.add(def.id);if(own(def,'nameSetting')&&definitions.get(def.nameSetting)?.type!=='thread')fail(`${def.id}: nameSetting must name a Thread setting.`);}
   if(own(value,'layouts')) {
-    allowed(value.layouts,['collection','knot'],'layouts');
+    allowed(value.layouts,['collection','knot','page'],'layouts');
     for(const kind of ['collection','knot']) {
       const names=new Set();
       for(const def of items(value.layouts[kind]??[],`${kind} layouts`)) {
@@ -66,6 +67,16 @@ export function assertThemeContract(value) {
         names.add(def.id);text(def.label,`${def.id} label`);
         if(typeof def.template!=='string'||!/^layouts\/[a-zA-Z0-9][a-zA-Z0-9_-]*\.html$/.test(def.template))fail(`${def.id}: layout must be an HTML file in layouts/.`);
       }
+    }
+  }
+  if(own(value.layouts||{},'page')) {
+    const names=new Set();
+    for(const def of items(value.layouts.page,'Page layouts')) {
+      allowed(def,['id','label','template','types'],'Page layout');
+      if(!validKey(def.id)||names.has(def.id))fail(`invalid or duplicate Page layout ${def.id}.`);
+      names.add(def.id);text(def.label,'Page layout label');
+      if(typeof def.template!=='string'||!/^layouts\/[a-zA-Z0-9][a-zA-Z0-9_-]*\.html$/.test(def.template))fail('Page layout must be an HTML file in layouts/.');
+      if(!Array.isArray(def.types)||!def.types.length||new Set(def.types).size!==def.types.length||def.types.some(t=>!['collection','content','composed','interaction'].includes(t)))fail('Page layout needs compatible Page types.');
     }
   }
   const regionIds=new Set();
@@ -235,6 +246,7 @@ export function discoverThreads(manifest, weaves, context) {
     if(!threadId(name)||!own(manifest.strings,source))return;
     const key=JSON.stringify([name,source]);if(!found.has(key))found.set(key,{name,source,label,origins:[]});found.get(key).origins.push(origin);
   };
+  for(const def of manifest.fabric?.threads||[])add(def.id,def.source,def.name,{kind:'saved',label:def.name});
   for(const def of context?.contract.threads||[]){
     const name=def.nameSetting?context.settings[def.nameSetting]:def.id;
     add(name,roleSource(def,context),def.label,{kind:'theme',label:context.contract.name});

@@ -5,7 +5,7 @@ import {referenceSpecs, structuredText, resolveInternalReference} from './struct
 import {escapeHTML, resolveContentURL, renderMarkdown, renderStructuredList} from './content.js?v=04.14.1';
 import {knotHref} from './routes.js';
 import {fieldLabel} from './field-values.js?v=04.14.1';
-import {createThreadRegistry} from './threads.js?v=0.6.0-rc.5&patch=04.12.1';
+import {createThreadRegistry} from './threads.js?v=1.1.0';
 import {compileFilterControls} from './filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 
 const own=(obj,key)=>Object.hasOwn(obj||{},key);

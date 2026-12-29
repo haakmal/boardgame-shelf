@@ -13,7 +13,7 @@ export function threadChoice({config,key,choices,field,option,textControl,change
   if(matching.length){
     select=el('select');select.name=`${key}-choice`;
     if(!required)select.append(option('','Independent'));
-    for(const item of matching)select.append(option(item.name,`${item.name} — ${item.origins.find(o=>o.kind==='theme')?.label||'Saved Weaves'}`));
+    for(const item of matching)select.append(option(item.name,`${item.name} — ${item.origins.find(o=>o.kind==='saved'||o.kind==='theme')?.label||'Saved Weaves'}`));
     // A colon cannot occur in a valid Thread name.
     select.append(option(':custom','Enter a Thread name…'));
     select.addEventListener('change',async()=>{

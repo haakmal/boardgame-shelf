@@ -185,3 +185,16 @@ test('unfiltered options use the immutable shared source snapshot without anothe
   const f=fake(t),a=f.registry.open('shelf','games');await a.ready();const source=a.sourceSnapshot();assert.equal(source.records.length,6);assert.ok(Object.isFrozen(source));assert.ok(Object.isFrozen(source.schema.fields));a.setFilters('players',players(7));assert.equal(a.snapshot().matchingCount,0);assert.equal(a.sourceSnapshot().records,source.records);assert.equal(f.calls.length,2);
   assert.equal(guideFor('filter-weaves').path,'filter-weaves.md');assert.equal(resolveGuideLink('filter-weaves.md','loom','https://example.test/docs/'),'https://example.test/docs/?guide=filter-weaves');
 });
+
+test('saved Thread baselines survive visitor clearing, source refresh and independent Page sessions',async t=>{
+  const f=fake(t), definition={id:'two-player',name:'Two player',source:'games',filters:players(2)};
+  const first=createThreadRegistry({knott:f.client,definitions:[definition]}),second=createThreadRegistry({knott:f.client,definitions:[definition]});
+  t.after(()=>{first.dispose();second.dispose();});
+  const a=first.open(definition.id,'games'),b=second.open(definition.id,'games');
+  await Promise.all([a.ready(),b.ready()]);assert.deepEqual(ids(a.snapshot()),['a','c','d','e','f']);
+  a.setFilters('visitor',[category('abstract')]);assert.deepEqual(ids(a.snapshot()),['c','f']);assert.equal(b.snapshot().matchingCount,5);
+  a.clearFilters('visitor');assert.equal(a.snapshot().matchingCount,5);a.clearFilters('baseline');assert.equal(a.snapshot().matchingCount,5);
+  assert.throws(()=>first.open(definition.id,'other'),/Saved Thread/);
+  definition.filters=[];await first.refresh('games');assert.equal(a.snapshot().matchingCount,5);
+  f.records.get('games').push({id:'g',min_players:2,max_players:3});await first.refresh('games');assert.equal(a.snapshot().matchingCount,6);
+});

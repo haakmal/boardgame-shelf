@@ -1,6 +1,6 @@
 # Knott handbook
 
-Knott is a small, Git-based CMS for data-driven websites. It separates structured content from reusable interactions and authored presentation. This handbook follows one project from start to finish: a collection of boardgames, a picker for choosing what to play, and a history of recorded sessions. The same architecture works for portfolios, directories, archives and journals.
+Knott is a Git-based authoring system for structured content and composable websites. It separates structured content from reusable interactions and authored presentation. This handbook follows one project from start to finish: a collection of boardgames, a picker for choosing what to play, and a history of recorded sessions. The same architecture works for portfolios, directories, archives and journals.
 
 ## The working model
 
@@ -10,9 +10,12 @@ Knott is a small, Git-based CMS for data-driven websites. It separates structure
 | Knot | One record, with a stable ID | Azul, one play session |
 | Field | A typed value defined in the String schema | Title, player count, date |
 | Workbench | Edit content and its structure | Add Azul, define categories |
-| Loom | Configure reusable operations (Weaves) | Pick a game, count games, record a play |
-| Thread | Temporary shared view of one String | The games matching today's filters |
-| Fabric | Authored public website | A shelf of game covers |
+| Loom | Configure Weaves and Chains | Pick a game, count games, record a play |
+| Chain | Connected stages with typed values | Player count → Filter → Draw → Select → Record |
+| Settings | Configure authoring and the website | Choose appearance and connections |
+| Thread | Reusable collection definition or temporary shared view of one String | Two-player games, or games matching today's filters |
+| Page | Independent published destination using content and/or interactions | Play history, statistics |
+| Fabric | Author Pages, navigation and reusable Threads; present the public website | Shelf, history and a site menu |
 | Theme | Reusable visual and structural system | Index, Editorial, Table, Boardgame Shelf |
 
 A Weave acts on data. A Thread lets several Weaves and website components share the same matching records. Neither is another collection. Fabric decides how information is presented. See the [terminology](../terminology.md) and [design charter](../principles.md) for the established contract.
@@ -33,7 +36,7 @@ Use a distinct port for each checkout (`npm run dev -- --port 8123` for a second
 
 ## Find your way around
 
-Workbench manages Strings and their Knots and Fields. Loom is the adjacent workspace for Weaves. Switching between the two preserves unfinished edits. Appearance separates Workbench mode/density from the website's theme settings. The Knott project menu contains configuration, publishing, repository access and documentation.
+Workbench manages Strings and their Knots and Fields. Loom authors Weaves and Chains. Fabric authors Pages, Navigation and saved Threads. Settings, accessible from the site menu, is a dedicated workspace for local preferences, website configuration, repository access, drafts and updates. Switching preserves unfinished forms. See [Settings and workspaces](../settings.md).
 
 For example, add a game in Workbench, switch to Loom and preview the existing Game picker, then return to the still-open game editor. Nothing is recorded merely by previewing the picker.
 

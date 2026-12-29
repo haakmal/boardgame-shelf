@@ -1,5 +1,5 @@
 /** Read-only Filter Weave. All matching is delegated to the Thread registry. */
-import {createThreadRegistry} from '../../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
+import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
 import {compileFilterControls, filterOptions, validateFilterControls, resolveFixedFilters} from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 let sequence = 0;
 export function mountFilterWeave(root, {knott, config, context = {}, preview = false, threads, onResult = () => {}, isCurrent = () => true}) {

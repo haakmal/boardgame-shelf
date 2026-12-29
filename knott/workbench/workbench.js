@@ -1,11 +1,12 @@
+import {mountFabricPages} from './fabric-pages.js?v=1.1.0';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
 import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=04.17.3';
-import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=04.20.12';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=04.20.12';
+import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.1.0';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.1.0';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
@@ -15,10 +16,10 @@ import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.
 import {structuredSchemaEditor} from './structured-editor.js?v=04.20.8';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {loadThemeContract} from '../core/theme-contract.js?v=04.20.5';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.1.0';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=04.20.5';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.1.0';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
@@ -32,7 +33,7 @@ import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
 import { mountConfiguration } from './configuration.js?v=04.9.4';
 import { createAppearance, accentOptions } from './appearance.js?v=04.20.10';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=04.20.5';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.1.0';
 import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
@@ -54,6 +55,7 @@ let manifest, stringName, schema, knots = [], selected = null, view = 'table';
 let editor = null, repository = null, repoSettings = {}, request = 0, renderTicket = 0, referenceLabels = {}, relationLabels = new Map();
 let uiBusy = false, bench = 'knots';
 let publication = null, publicationMonitor = null, updateReceipt = null;
+let fabricPages=null;
 let activeWorkspace = 'workbench', loom = null, loomMount = null, loomModule = null, workspaceRequest = 0;
 let benchPending = new Set(), benchRefresh = null;
 let projectManifest, projectConfigTicket=0;
@@ -168,7 +170,7 @@ async function operation(action,{announce=false}={}) {
   if (uiBusy) return;
   uiBusy = true;
   $('workspace').inert = true;
-  $('loom-workspace').inert = true;
+  $('loom-workspace').inert = true; $('fabric-workspace').inert = true;
   $('project-detail').inert = true; $('project-actions').inert = true; $('settings-navigation').inert=true;
   document.querySelector('.top').inert = true;
   // The update panel announces through the non-inert project-state live region.
@@ -176,7 +178,7 @@ async function operation(action,{announce=false}={}) {
   updateStatus();
   try { return await action(); }
   finally {
-    uiBusy = false; $('workspace').inert = false; $('loom-workspace').inert = false;
+    uiBusy = false; $('workspace').inert = false; $('loom-workspace').inert = false; $('fabric-workspace').inert = false;
     $('project-detail').inert = false; $('project-actions').inert = false; $('settings-navigation').inert=false; document.querySelector('.top').inert = false;
     document.body.removeAttribute('aria-busy'); updateStatus();
     if(pendingProjectFocus){restoreProjectFocus(pendingProjectFocus);pendingProjectFocus=null;}
@@ -227,10 +229,10 @@ function updateStatus() {
   }else{link.replaceChildren();delete link.dataset.state;link.removeAttribute('href');link.removeAttribute('title');}
   if(projectEditor?.kind==='publishing'&&projectEditor.statusNode)projectEditor.statusNode.textContent=matches?publication.label:'No publishing status checked.';
 }
-function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty(); }
+function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=04.20.11').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.1.0').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -253,20 +255,22 @@ function mountLoomOnce() {
 async function switchWorkspace(next) {
   if(uiBusy)return;
   if(settingsVisible){if(!canLeaveProject())return;closeProject(true);}
-  if(projectEditor || (next===activeWorkspace && (next!=='loom'||loom)))return;
+  if(projectEditor || (next===activeWorkspace && (next!=='loom'||loom)&&(next!=='fabric'||fabricPages?.loaded)))return;
   const ticket=++workspaceRequest;
   activeWorkspace=next;
-  $('workspace').hidden=next!=='workbench';$('loom-workspace').hidden=next!=='loom';
+  $('workspace').hidden=next!=='workbench';$('loom-workspace').hidden=next!=='loom';$('fabric-workspace').hidden=next!=='fabric';
+  $('fabric-view').setAttribute('aria-pressed',String(next==='fabric'));
   $('workbench-view').setAttribute('aria-pressed',String(next==='workbench'));
   $('loom-view').setAttribute('aria-pressed',String(next==='loom'));
-  $('skip-workspace').href=next==='loom'?'#loom-workspace':'#browser';
-  document.title=`Knott / ${next==='loom'?'Loom':'Workbench'}`;
-  if(next==='workbench')void loom?.setActive(false);
-  const host=next==='loom'?$('loom-workspace'):$('workspace');
+  $('skip-workspace').href=next==='loom'?'#loom-workspace':next==='fabric'?'#fabric-workspace':'#browser';
+  document.title=`Knott / ${next==='loom'?'Loom':next==='fabric'?'Fabric':'Workbench'}`;
+  if(next!=='loom')void loom?.setActive(false);
+  const host=next==='loom'?$('loom-workspace'):next==='fabric'?$('fabric-workspace'):$('workspace');
   function restoreFocus(){
     const remembered=workspaceFocus[next];
     if(remembered&&remembered!==host&&host.contains(remembered)&&!remembered.disabled)remembered.focus();
     else if(next==='loom')loom?loom.focus():host.focus();
+    else if(next==='fabric')host.focus();
     else (!$('inspector').hidden?$('inspector-title'):$('browser')).focus();
   }
   restoreFocus();
@@ -278,7 +282,8 @@ async function switchWorkspace(next) {
     const refreshing=loom.setActive(true);
     if(!wasMounted && document.activeElement===host)restoreFocus();
     await refreshing;
-  } else await flushBenchChanges();
+  } else if(next==='fabric'){fabricPages??=mountFabricPages({host,knott,notify,onDirty:updateStatus});await fabricPages.refresh();}
+  else await flushBenchChanges();
 }
 function canLeaveProject() {
   return !uiBusy && (!projectEditor?.dirty || confirm('Discard the unsaved changes in these project settings? Previously saved drafts will remain.'));
@@ -299,11 +304,13 @@ function setSettingsVisible(visible) {
   }
   $('settings-workspace').hidden=!visible;
   $('workspace').hidden=visible||activeWorkspace!=='workbench';$('loom-workspace').hidden=visible||activeWorkspace!=='loom';
-  $('settings-view').setAttribute('aria-pressed',String(visible));
+  $('settings-menu').setAttribute('aria-pressed',String(visible));
+  $('fabric-workspace').hidden=visible||activeWorkspace!=='fabric';
+  $('fabric-view').setAttribute('aria-pressed',String(!visible&&activeWorkspace==='fabric'));
   $('workbench-view').setAttribute('aria-pressed',String(!visible&&activeWorkspace==='workbench'));
   $('loom-view').setAttribute('aria-pressed',String(!visible&&activeWorkspace==='loom'));
-  $('skip-workspace').href=visible?'#settings-workspace':activeWorkspace==='loom'?'#loom-workspace':'#browser';
-  document.title=`Knott / ${visible?'Settings':activeWorkspace==='loom'?'Loom':'Workbench'}`;
+  $('skip-workspace').href=visible?'#settings-workspace':activeWorkspace==='loom'?'#loom-workspace':activeWorkspace==='fabric'?'#fabric-workspace':'#browser';
+  document.title=`Knott / ${visible?'Settings':activeWorkspace==='loom'?'Loom':activeWorkspace==='fabric'?'Fabric':'Workbench'}`;
   $('project-close').setAttribute('aria-label',visible?'Return to workspace':'Close project dialog');
   $('project-close').title=visible?'Return to workspace':'Close project dialog';
 }
@@ -333,13 +340,13 @@ function restoreProjectFocus(preferred) {
   let target=preferred;
   const menu=target?.closest('details.menu');
   if(menu&&!menu.open)target=menu.querySelector('summary');
-  if(!target||target===document.body||!document.body.contains(target)||target.disabled||target.closest('[hidden]'))target=$(activeWorkspace==='loom'?'loom-view':'workbench-view');
+  if(!target||target===document.body||!document.body.contains(target)||target.disabled||target.closest('[hidden]'))target=$(activeWorkspace==='loom'?'loom-view':activeWorkspace==='fabric'?'fabric-view':'workbench-view');
   target.focus();
 }
 function closeProject(force=false) {
   if(!force&&!canLeaveProject())return;
   projectEditor=null;setSettingsVisible(false);if($('project-dialog').open)$('project-dialog').close();document.body.append($('toast'));
-  const target=projectReturnFocus||$(activeWorkspace==='loom'?'loom-view':'workbench-view');
+  const target=projectReturnFocus||$(activeWorkspace==='loom'?'loom-view':activeWorkspace==='fabric'?'fabric-view':'workbench-view');
   projectReturnFocus=null;
   if(uiBusy)pendingProjectFocus=target;else restoreProjectFocus(target);
 }
@@ -424,7 +431,7 @@ function benchDependsOn(name) {
 function queueBenchChange(event) {
   benchPending.add(event?.string||'*');updateStatus();
   if(activeWorkspace==='workbench'&&!uiBusy)void flushBenchChanges().catch(showError);
-  else if(activeWorkspace==='loom'){
+  else if(activeWorkspace==='loom'||activeWorkspace==='fabric'){
     // Project-wide controls still need the manifest, but not the hidden table.
     const ticket=++projectConfigTicket;
     void knott.config().then(next=>{if(ticket===projectConfigTicket){projectManifest=next;updateStatus();}}).catch(showError);
@@ -1661,7 +1668,7 @@ function renderUpdateStatus(){
 function openUpdates(){
   const current=projectPanel('Updates','updates');if(!current)return;
   const root=$('project-detail');
-  root.append(el('p','Core updates only. Project data, themes and drafts are preserved.','hint'));
+  root.append(el('p','Development checkpoint. Use the local checkpoint installer, not public browser updates.','hint'));
   const source=el('a',releaseRepository);source.href=releaseRepository;source.target='_blank';source.rel='noopener noreferrer';root.append(source);
   const automatic=toggle('Check automatically when Workbench opens',updateChecks.automatic,value=>{
     if(!updateChecks.setAutomatic(value))notify('Could not save this preference in browser storage. It applies for this visit only.','error');
@@ -1806,6 +1813,7 @@ function guardReconciliation(paths) {
   const changed=new Set(paths), definition=manifest.strings[stringName];
   const workbenchAffected=changed.has('knott.yaml') || (definition&&(changed.has(definition.data)||changed.has(definition.schema)));
   if(editor?.dirty&&workbenchAffected)throw new Error('Save or discard the unfinished Workbench form before resolving its files. Your form is unchanged.');
+  if(fabricPages?.isDirty()&&changed.has('knott.yaml'))throw new Error('Save or discard the unfinished Fabric changes before resolving project configuration.');
   if(loom?.isDirty()&&(changed.has('knott.yaml')||changed.has(projectManifest.weaves || 'fabric/weaves/saved.yaml')||changed.has('fabric/weaves/chains.yaml')))throw new Error('Save or discard the unfinished Loom form before resolving its configuration file. Your form is unchanged.');
 }
 async function refreshReconciledEditors(paths, previousManifest) {
@@ -1832,6 +1840,7 @@ async function refreshReconciledEditors(paths, previousManifest) {
     }
   }
   if(loom)await loom.refresh();
+  if(fabricPages)await fabricPages.refresh();
   updateStatus();
 }
 async function reviewGitHubChanges({changes=knott.changes(),reviewState,review}={}) {
@@ -1972,7 +1981,7 @@ $('select-mode').onclick=toggleSelectionMode;
 function closeEditor(){if(uiBusy)return;if(isSelectionEditor()){if(!canLeave())return;editor=bench==='strings'?schemaListEditor():null;$('inspector').hidden=true;renderRecords();return;}if(editor?.kind==='schema'){try{applySource();editor.tab='form';editor.openField=null;$('inspector').hidden=true;markNav();renderRecords();}catch(error){showError(error);}return;}dismiss();}
 $('close').onclick=closeEditor;$('form-tab').onclick=safe(()=>switchEditorTab('form'));$('source-tab').onclick=safe(()=>switchEditorTab('source'));
 $('publishing-menu').onclick=safe(openRepository);$('settings-menu').onclick=safe(()=>appearance());
-$('settings-view').onclick=safe(()=>appearance());
+$('fabric-view').onclick=safe(()=>switchWorkspace('fabric'));
 for(const [section,id] of Object.entries(websiteSections))$(id).onclick=safe(()=>appearance(section));
 $('configuration').onclick=safe(configuration);$('project-settings').onclick=safe(openRepository);$('commit').onclick=showCommit;
 $('getting-started').onclick=openGettingStarted;
@@ -2012,6 +2021,7 @@ document.addEventListener('keydown',event=>{
     if(uiBusy)return;
     if(projectEditor)return projectEditor.save?.();
     if(activeWorkspace==='loom')return safe(()=>loom?.save())();
+    if(activeWorkspace==='fabric')return safe(()=>fabricPages?.save())();
     if(editor?.kind==='record')return safe(saveEditorial)();
     if(editor?.kind==='sequence'&&editor.dirty)return safe(()=>saveSequence(editor,false))();
     if(editor?.kind==='selection'&&editor.dirty)return safe(()=>applyBulkSelection(editor,false))();
@@ -2035,6 +2045,7 @@ try{
   if(first)await selectString(first,{initial:true});else emptyWorkspace();
   const parameters = new URLSearchParams(globalThis.location?.search || '');
   if (parameters.get('view') === 'loom') await switchWorkspace('loom');
+  if (parameters.get('view') === 'fabric') await switchWorkspace('fabric');
   if (parameters.get('setup') === '1') openGettingStarted();
 }catch(error){$('heading').textContent='Unable to load';showError(error);}
 

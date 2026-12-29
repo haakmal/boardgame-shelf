@@ -1,5 +1,14 @@
 # Verification
 
+## 1.1.0 release verification
+
+The four Fabric development checkpoints consolidate into one checked upgrade from 1.0.0. The automated suite covers independent Page routes, composition, navigation, saved Threads, and existing Workbench and Loom behaviour. Real-browser and live-repository deployment are not certified.
+
+## 1.0.0 release verification
+
+The reconstructed 04.20.11 baseline was upgraded and tested with Node 22.16.0: 623 core tests passed, followed by the isolated eight-page / six-knot publication build under a project URL prefix. The compatibility bridge passed 130 focused tests. Node 24 remains the supported project target. These are automated runtime, controller and build tests, not real-browser visual QA or live authenticated deployment.
+
+
 ## 04.3 website-theme verification
 
 On Node **24.22.3**, `npm run check` passes **331 tests**, none failed or skipped, followed by the isolated **eight-page / six-knot** fixture build. This retains the previous 317 cases and adds seven theme/configuration cases, six Appearance controller cases and one custom-theme publication case.

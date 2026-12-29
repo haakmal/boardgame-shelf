@@ -1,12 +1,12 @@
 /** Shared Fabric and Loom Chain renderer. Explicit Actions only; no automatic publishing. */
-import {createWeaveChain} from './chain.js?v=04.20.2';
-import {createThreadRegistry} from '../../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
+import {createWeaveChain} from './chain.js?v=1.1.0';
+import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
 import {resolveInputValues,inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 import {referenceChoices} from '../../knott/core/references.js?v=04.14.1';
 const display=v=>Array.isArray(v)?v.join(' · '):typeof v==='boolean'?(v?'Yes':'No'):v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
 const kindLabel=stage=>stage.kind==='input'?'Input':stage.kind==='selection'?'Selection':stage.kind==='action'?'Action':stage.weave.type==='randomiser'?'Randomiser':stage.weave.type==='counter'?'Counter':'Filtered list';
 
-export function mountChainView({host,knott,chain,onClose,onBusy=()=>{},notify=()=>{},writer,threads:pageThreads,initialMode,basePath="/",presentation="preview",showBack=true}){
+export function mountChainView({host,knott,chain,onClose,onBusy=()=>{},notify=()=>{},writer,threads:pageThreads,definitions=[],initialMode,basePath="/",presentation="preview",showBack=true}){
   if(!["preview","standard"].includes(presentation))throw Error("Unknown Chain presentation.");
   const preview=presentation==="preview";
   const canWrite=!!writer&&(preview||initialMode!=="test");
@@ -46,7 +46,7 @@ const field=(label,control)=>{const n=el('label',null,'loom-field');n.append(el(
       else {if(stage.kind==='action'&&preview){row.mapped=el('div');row.references=Object.fromEntries(await Promise.all(schema.fields.filter(f=>f.type==='reference').map(async f=>[f.name,await referenceChoices(knott,f)])));section.append(row.mapped);}row.run=button('Run',()=>execute(stage),stage.kind==='action'?'primary':'quiet');row.run.disabled=true;section.append(row.run,result);}
       section.append(error);rows.set(stage.id,row);nodes.push(section);
     }stagesHost.replaceChildren(...nodes);}
-  async function start(){if(!alive||busy||starting)return;const token=++ticket;starting=true;lock(false);notice.textContent='Preparing Chain…';stagesHost.replaceChildren();try{clean();dryRun=preview?mode.value!=='stage':!canWrite;schemas=new Map();for(const source of new Set(chain.stages.map(s=>s.weave?.source).filter(Boolean)))schemas.set(source,await knott.schema(source));if(!alive||token!==ticket)return;threads=pageThreads||createThreadRegistry({knott});context=await createWeaveChain({knott,writer:dryRun?undefined:(typeof writer==='function'?writer():writer),dryRun,threads,stages:chain.stages});if(!alive||token!==ticket){clean();return;}await buildRows(chain.stages);if(!alive||token!==ticket){clean();return;}off=context.subscribe(update);notice.textContent=preview?(dryRun?'Test session · Actions validate without saving.':'Staging session · Actions require confirmation and enter the publication queue.'):'';starting=false;update(context.snapshot());}catch(e){fail(e);clean();stagesHost.replaceChildren();}finally{if(alive&&token===ticket){starting=false;lock(false);}}}
+  async function start(){if(!alive||busy||starting)return;const token=++ticket;starting=true;lock(false);notice.textContent='Preparing Chain…';stagesHost.replaceChildren();try{clean();dryRun=preview?mode.value!=='stage':!canWrite;schemas=new Map();for(const source of new Set(chain.stages.map(s=>s.weave?.source).filter(Boolean)))schemas.set(source,await knott.schema(source));if(!alive||token!==ticket)return;threads=pageThreads||createThreadRegistry({knott,definitions});context=await createWeaveChain({knott,writer:dryRun?undefined:(typeof writer==='function'?writer():writer),dryRun,threads,stages:chain.stages});if(!alive||token!==ticket){clean();return;}await buildRows(chain.stages);if(!alive||token!==ticket){clean();return;}off=context.subscribe(update);notice.textContent=preview?(dryRun?'Test session · Actions validate without saving.':'Staging session · Actions require confirmation and enter the publication queue.'):'';starting=false;update(context.snapshot());}catch(e){fail(e);clean();stagesHost.replaceChildren();}finally{if(alive&&token===ticket){starting=false;lock(false);}}}
   mode.addEventListener('change',()=>start());const ready=start();
   return {ready,destroy(){if(!alive)return;alive=false;ticket++;if(context?.snapshot().busy){off?.();off=context.subscribe(s=>{if(!s.busy)queueMicrotask(()=>clean());});}else clean();onBusy(false);host.replaceChildren();},isBusy:()=>busy||starting};
 }

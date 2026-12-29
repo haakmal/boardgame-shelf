@@ -74,3 +74,7 @@ Copy a saved embed in Loom. At the project root, include the stylesheet in the h
 Relative paths depend on the page location. Block, Inline and Compact alter presentation, not behaviour. A placement override does not change the saved Weave. Read-only Randomisers, Counters and Filtered lists can also be mounted headlessly by custom JavaScript. Inputs retain visible validation and explicit actions. Regions offer another way to place saved Weaves without editing the embed markup; see the next chapter.
 
 **Reference:** [Loom](../loom.md), [Filter controls](../filter-weaves.md), [connected Weaves](../connected-weaves.md), [Input recipes](../weave-recipes.md), [presentation and headless API](../weave-presentation.md).
+
+## Compose a Chain
+
+Open Chains in Loom. Add independent Inputs, saved Weaves and Selection stages; explicitly map each downstream input to a compatible output. A copied Weave stage is independent of its original. Use the Preview selector to test without saving or deliberately stage an Action. For the complete game-picker-to-Record-play example, see [Chains](../chains.md).

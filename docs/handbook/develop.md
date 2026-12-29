@@ -25,7 +25,7 @@ See [Data API](../api.md), [Thread API](../threads.md), [headless read Weaves](.
 
 ## Keep the design coherent
 
-Use the standing [design charter](../principles.md) and [protected capability baseline](../capability-baseline.md). Preserve flat grayscale Workbench conventions, native controls, labels, keyboard focus and density tokens. For a collapsible settings section, the shared native disclosure component uses a clickable heading, caret, border, divided content and inset spacing. Use it for sections, not for menu popovers or field help. Fabric retains the theme's own visual identity.
+Use the standing [design charter](../principles.md) and [protected capability baseline](../capability-baseline.md). Preserve shared UI tokens, action hierarchy, native controls, hints, keyboard focus and density. Accents and accessibility preferences apply to authoring; Fabric retains its own design. For a collapsible settings section, the shared native disclosure component uses a clickable heading, caret, border, divided content and inset spacing. Use it for sections, not for menu popovers or field help. Fabric retains the theme's own visual identity.
 
 The designer can write HTML and CSS directly; a simple site should not acquire dependencies because a more elaborate theme needs them. Keep generated artifacts disposable and public configuration free of secrets. A theme is trusted code, not a security sandbox.
 
@@ -36,6 +36,8 @@ Knott's checked overlays list exact paths and before/after hashes. Use the packa
 For example, the final 04.13.2 reconciliation preserved the authored `available-game-picker` embed in an Index template. A later maintenance package should not change that template merely to update documentation. Content, schemas, settings, root homepage and saved Weaves belong to the project. Keep independent backups of unfinished browser work.
 
 ## Release and verify
+
+The stable product uses major.minor.patch. See [release policy](../stable-releases.md).
 
 Run the complete isolated tests and prefix build; inspect actual browser rendering, narrow screens, keyboard interaction, Light/Dark and deployment. A DOM harness is not a visual browser test. Verify the installed release and successful GitHub Check and Publish before treating it as accepted. Revert an update commit to roll back code; preserve unrelated content commits and drafts.
 

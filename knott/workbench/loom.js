@@ -1,9 +1,11 @@
+import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
+import {savedThreads} from '../core/saved-threads.js?v=1.1.0';
 import {mountLoomLayout} from './loom-layout.js?v=04.20.11';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=04.20.9';
-import {mountChainPreview} from './loom-chain-preview.js?v=04.20.9';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=1.1.0';
+import {mountChainPreview} from './loom-chain-preview.js?v=1.1.0';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
-import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=04.20.5';
-import {threadChoice} from './thread-choice.js?v=04.13';
+import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.1.0';
+import {threadChoice} from './thread-choice.js?v=1.1.0';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';
 import { referenceChoices } from '../core/references.js?v=04.14.1';
@@ -14,7 +16,7 @@ import { assertField } from '../core/validation.js?v=04.14.1';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js?v=04.14.1';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=04.15';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.1.0';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
 const copy = value => structuredClone(value);
@@ -161,7 +163,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   host.replaceChildren(root);
 
   const dirty = () => current !== null && (serialise(current) !== clean || selectionMode !== cleanSelectionMode);
-  chainPanel=mountChainPanel({host:chainHost,knott,getWeaves:()=>saved,onDirty,notify,canChange:()=>alive&&!busy&&!refreshing&&!sourceLoading&&!chainPreviewBusy,previewBusy:()=>chainPreviewBusy,onDefinition:(definition,valid)=>{latestChain=definition?copy(definition):null;latestChainValid=valid;if(chainPreview&&(!valid||serialise(definition)!==chainPreviewDefinition)&&!chainPreviewBusy)clearChainPreview();if(previewMode==='chain'&&layout.shown('preview'))queueMicrotask(()=>void syncChainPreview());},stageDirty:()=>!!stageEdit&&dirty(),stageEditing:()=>!!stageEdit,editStage:async stage=>{
+  chainPanel=mountChainPanel({host:chainHost,knott,getWeaves:()=>saved,onDirty,notify,canChange:()=>alive&&!busy&&!refreshing&&!sourceLoading&&!chainPreviewBusy,previewBusy:()=>chainPreviewBusy,onDefinition:(definition,valid)=>{latestChain=definition?copy(definition):null;latestChainValid=valid;if(chainPreview&&(!valid||serialise([definition,savedThreads(manifest)])!==chainPreviewDefinition)&&!chainPreviewBusy)clearChainPreview();if(previewMode==='chain'&&layout.shown('preview'))queueMicrotask(()=>void syncChainPreview());},stageDirty:()=>!!stageEdit&&dirty(),stageEditing:()=>!!stageEdit,editStage:async stage=>{
     if(!canLeave())return false;layout.set('weaves',true);syncWeaveToolbar();stageEdit=stage;await setCurrent(stage.weave);return true;
   },leaveStage:async()=>{if(stageEdit){stageEdit=null;await setCurrent(saved[0]||null);}}});
   function clearChainPreview(){if(chainPreviewBusy)return;const old=chainPreview;chainPreview=null;chainPreviewDefinition='';old?.destroy();}
@@ -169,9 +171,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   async function syncChainPreview(){
     if(!alive||previewMode!=='chain'||!layout.shown('preview')||chainPreviewBusy||busy||refreshing||sourceLoading)return;
     if(!latestChain||!latestChainValid){clearChainPreview();chainPreviewHost.replaceChildren(el('p',latestChain?(stageEdit&&dirty()?'Apply or discard stage edits before previewing.':'Complete Chain connections before previewing.'):'No Chain selected. Create or choose a Chain.','loom-preview-message'));return;}
-    const fingerprint=serialise(latestChain);if(chainPreview&&chainPreviewDefinition===fingerprint)return;
+    const fingerprint=serialise([latestChain,savedThreads(manifest)]);if(chainPreview&&chainPreviewDefinition===fingerprint)return;
     clearChainPreview();chainPreviewDefinition=fingerprint;
-    chainPreview=mountChainPreview({host:chainPreviewHost,knott,chain:copy(latestChain),notify,onClose:()=>selectPreview('weave'),onBusy:value=>{const was=chainPreviewBusy;chainPreviewBusy=value;chainHost.inert=value;chainHost.setAttribute('aria-busy',String(value));updateControls();if(was&&!value&&alive&&pendingRefresh&&!busy){pendingRefresh=false;if(visible())void refresh();else defer();}}});await chainPreview.ready;
+    chainPreview=mountChainPreview({host:chainPreviewHost,knott,chain:copy(latestChain),definitions:savedThreads(manifest),notify,onClose:()=>selectPreview('weave'),onBusy:value=>{const was=chainPreviewBusy;chainPreviewBusy=value;chainHost.inert=value;chainHost.setAttribute('aria-busy',String(value));updateControls();if(was&&!value&&alive&&pendingRefresh&&!busy){pendingRefresh=false;if(visible())void refresh();else defer();}}});await chainPreview.ready;
   }
   async function selectPreview(mode){if(chainPreviewBusy||busy||refreshing||sourceLoading)return;previewMode=mode;syncPreviewSwitch();if(mode==='chain'){if(!chainLoaded){chainLoaded=true;await chainPanel.refresh();}await syncChainPreview();}else await updatePreview();}
   async function syncRegions(){
@@ -299,7 +301,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if(!layout.shown('preview')||previewMode!=='weave')return;
     renderPreviewValues();
     const message = !loadError&&!selected&&!stageEdit&&!dirty()&&!current?.name ? 'No Weave selected. Create or choose a Weave.' : problem();
-    const fingerprint = serialise({ current, previewContext, selectionMode, recordsError, schema, loadError, sourceError, message, routes: manifest.strings });
+    const fingerprint = serialise({ current, previewContext, selectionMode, recordsError, schema, loadError, sourceError, message, routes: manifest.strings, definitions:savedThreads(manifest) });
     if (fingerprint === previewFingerprint) return;
     previewFingerprint = fingerprint;
     const ticket = ++previewTicket;
@@ -308,7 +310,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     const surface = el('section', null, 'knott-weave');
     preview.replaceChildren(surface);
     try {
-      const dispose = await mountWeave(surface, { knott: previewStore, config: copy(current), context: copy(previewContext), preview: true, basePath: siteBase, linkTarget: '_blank' });
+      const registry=createThreadRegistry({knott:previewStore,definitions:savedThreads(manifest)});
+      let unmount;try{unmount=await mountWeave(surface, { knott: previewStore, config: copy(current), context: copy(previewContext), preview: true, basePath: siteBase, linkTarget: '_blank', threads:registry });}catch(error){registry.dispose();throw error;}
+      const dispose=()=>{unmount();registry.dispose();};
       if (!alive || ticket !== previewTicket) dispose();
       else previewDispose = dispose;
     } catch (error) {

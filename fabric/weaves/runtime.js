@@ -1,8 +1,8 @@
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
-import { createThreadRegistry } from '../../knott/core/threads.js?v=0.6.0-rc.5&patch=04.12.1';
+import { createThreadRegistry } from '../../knott/core/threads.js?v=1.1.0';
 export {createThreadRegistry};
-import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=04.12.1';
+import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=1.1.0';
 import { MATCHER_WEAVE, matchModes, validateMatcher, rankReferences, referenceSelection } from '../../knott/core/reference-matcher.js?v=04.15';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';

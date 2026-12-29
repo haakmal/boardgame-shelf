@@ -4,32 +4,13 @@ A site keeps its own copy of Knott. Updating the main Knott repository does not 
 
 ## The current update
 
-**04.14** consolidates documentation and adds Remember me to Workbench login. It requires the reconciled 04.13.2 release; Boardgame Shelf 01.12 needs no new companion. No data migration. See [04.14 changes](../knott/updates/04.14.md). For older releases see [historical updates](updates.md).
+Knott 1.1.0 upgrades directly from 1.0.0 without a data migration. Install using Settings → Updates or the checked public TAR. Development checkpoint installers are not public catalogue entries. For installations still on 04.x, see [stable releases](stable-releases.md) for the one-time browser bridge and the separate stable catalogue. For older releases see [historical updates](updates.md).
 
 ## Apply the checked package
 
-Use Node 24. Save unfinished forms and export pending drafts if you need a separate backup. Download the matching release archive and extract it outside your repository. From the repository root, inspect the working tree and reconcile upstream commits. For example:
+Use Node 24 or later. Save forms and export unfinished drafts when needed. From a clean project repository, extract the matching release archive outside the repository. Preview with `node /path/to/update.mjs --root "$PWD"`, then add `--apply` only after the review passes. Run `npm run check`, inspect the manifest paths and commit the intended changes. Do not force a mismatch.
 
-```sh
-git status --short
-nvm use
-# If clean:
-git pull --ff-only
-node ~/Downloads/knott-04.14-handbook-login/update.mjs --root "$PWD"
-node ~/Downloads/knott-04.14-handbook-login/update.mjs --root "$PWD" --apply
-npm run check
-```
-
-Stop on any unexpected hash. A committed customisation also changes the hash; preserve it and reconcile against the intended new file. The updater does not modify files when preflight fails. Inspect the diff and stage only manifest paths:
-
-```sh
-node -e 'const {execFileSync}=require("node:child_process");const m=require(process.argv[1]);execFileSync("git",["add","--",...m.files.map(f=>f.path)],{stdio:"inherit"})' "$HOME/Downloads/knott-04.14-handbook-login/update.json"
-git diff --cached --stat
-git commit -m "Knott 04.14 - Handbook and login"
-git push
-```
-
-Reload Workbench and Documentation after deployment. Rebuild local dist when needed. Revert the update commit to roll back code, preserving separate content commits and drafts. Sign out before reverting if you used Remember me; the older login ignores the device marker. Workbench Publish still publishes drafts, not code updates.
+The browser updater under Settings → Updates supports reviewed, cumulative, migration-free packages. It requires an appropriate repository connection and no approved publication queue. Reopen the site after deployment. The legacy bridge requires a second update check.
 
 ## What a Knott update owns
 
@@ -45,7 +26,7 @@ Updates should name individual files, not replace entire directories. The curren
 
 A package hash detects an unexpected file or a damaged payload. It does not authenticate the publisher: obtain packages from the intended Knott release source. The main project is [haakmal/knott](https://github.com/haakmal/knott). This patch is supplied as an archive; the installer does not fetch a remote branch or discover releases.
 
-The intended distribution method is a named GitHub release with its update archive, file manifest and change notes. [GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) can carry those assets. An eventual **Update Knott** screen can use the same review rules. That screen has not been implemented.
+The intended distribution method is a named GitHub release with its update archive, file manifest and change notes. [GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) can carry those assets. The Settings → Updates screen implements these review rules for checked browser packages.
 
 [Syncing a GitHub fork](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/syncing-a-fork) merges upstream repository history. That remains an option for maintainers of a source fork, but a copied starter may have separate history and repository-wide merges can include demo pages and documentation. The checked package does not depend on shared Git history.
 
@@ -57,7 +38,7 @@ Your own schema changes can still affect a theme or weave that uses those field 
 
 There is currently no general project-format version marker or migration screen. The core has a specific recovery path for browser drafts from the older 03B.1 folder change; that does not constitute a general data-migration system. This maintenance installer accepts only `dataMigration: null` and refuses packages declaring a data migration. It never modifies content as a side effect of updating code.
 
-Before shipping a release that genuinely changes a saved format, that release must provide the following workflow. These are requirements for a future migration, not commands or controls available in 04.3.1.
+Before shipping a release that genuinely changes a saved format, that release must provide the following workflow. These are requirements for a future migration, not a general migration command in 1.0.
 
 1. **Declare compatibility.** State the supported old format, target format, affected files and any theme/API changes. Introduce explicit format metadata when needed. Do not confuse it with the site's own package version or schema field names. The installed code must refuse incompatible writes rather than silently reinterpret an unknown format.
 2. **Preserve the starting point.** Save and reconcile browser drafts, export any remaining drafts, and retain a copy or commit of the actual project. A disk or Git backup does not include unfinished browser work. Avoid editing or publishing from another open tab while the migration is being applied.
@@ -68,4 +49,4 @@ Before shipping a release that genuinely changes a saved format, that release mu
 
 For an incompatible format, a checked local command is the first implementation. A future Workbench update view can present **Compatibility → Changes → Apply**, with the same migration logic and validations. Neither opening the website nor a visitor using a weave should trigger a project migration.
 
-File checks cannot guarantee that arbitrary custom JavaScript still works with a new API. Release notes and a build of the real site remain necessary when a release changes the APIs or templates your theme uses. This patch changes neither.
+File checks cannot guarantee that arbitrary custom JavaScript still works with a new API. Release notes and a build of the real site remain necessary when a release changes the APIs or templates your theme uses. Review theme opt-in contracts for the new Page and navigation functionality.
