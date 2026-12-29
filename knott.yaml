@@ -65,6 +65,14 @@ fabric:
       target:
         kind: page
         id: play-history
+    - label: Games for three
+      target:
+        kind: page
+        id: games-for-three
+    - label: Statistics
+      target:
+        kind: page
+        id: statistics
   threads:
     - id: games-for-three
       name: Games for three
