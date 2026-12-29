@@ -83,3 +83,8 @@ fields:
   - name: notes
     label: Notes
     type: textarea
+  - name: field_1
+    label: Play records
+    type: relation
+    string: plays
+    reference: game_id

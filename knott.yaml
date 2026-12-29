@@ -41,11 +41,43 @@ fabric:
           id: games-in-collection
           region: main
         - kind: weave
-          id: recorded-play
+          id: lifetime-plays
           region: main
+        - kind: weave
+          id: lifetime-collection-coverage
+          region: main
+        - kind: weave
+          id: filter-play-activity
+          region: main
+          thread: true
+        - kind: weave
+          id: session
+          region: main
+          thread: true
+        - kind: weave
+          id: distinct-games
+          region: main
+          thread: true
+        - kind: weave
+          id: mean-players
+          region: main
+          thread: true
+        - kind: weave
+          id: playiing-frequency
+          region: main
+          thread: true
+        - kind: weave
+          id: most-played
+          region: main
+          thread: true
+        - kind: weave
+          id: player-distribution
+          region: main
+          thread: true
       themeLayout:
         theme: boardgames
-        id: composed
+        id: statistics
+      thread: play-activity
     - id: games-for-three
       title: Games for three
       path: for-three
@@ -84,6 +116,10 @@ fabric:
         - field: max_players
           operator: gte
           value: 3
+    - id: play-activity
+      name: Play activity
+      source: plays
+      filters: []
 publishing:
   enabled: true
   branch: main

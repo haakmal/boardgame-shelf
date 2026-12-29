@@ -116,3 +116,96 @@
   filters: []
   buttonLabel: Pick a knot
   id: recorded-play
+- name: Lifetime plays
+  type: counter
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  id: lifetime-plays
+- name: Lifetime collection coverage
+  type: aggregate
+  source: games
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: count
+    relation: field_1
+    relationMode: coverage
+  chart: donut
+  id: lifetime-collection-coverage
+- name: Filter play activity
+  type: filter-controls
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  fromThread: play-activity
+  thread: play-activity
+  controls:
+    - id: control-1
+      kind: date-range
+      label: Period
+      field: date
+    - id: control-2
+      kind: number-range
+      label: Players
+      field: players
+  id: filter-play-activity
+- name: Session
+  type: aggregate
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: count
+  id: session
+- name: Distinct games
+  type: aggregate
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: distinct
+    field: game_id
+  id: distinct-games
+- name: Mean players
+  type: aggregate
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: mean
+    field: players
+  id: mean-players
+- name: Playing frequency
+  type: aggregate
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: count
+    groupBy: date
+    order: group-asc
+    interval: month
+  chart: line
+  id: playiing-frequency
+- name: Most played
+  type: aggregate
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: count
+    groupBy: game_id
+    order: value-desc
+  chart: bar
+  id: most-played
+- name: Player distribution
+  type: aggregate
+  source: plays
+  filters: []
+  buttonLabel: Pick a knot
+  aggregate:
+    operation: count
+    groupBy: players
+  chart: bar
+  id: player-distribution
