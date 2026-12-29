@@ -1,11 +1,11 @@
-import {savedThreads,pageThread,connectableWeave,filterSavedThread} from '../core/saved-threads.js?v=1.1.0';
+import {savedThreads,pageThread,connectableWeave,filterSavedThread} from '../core/saved-threads.js?v=1.2.0';
 import {operators} from '../core/conditions.js?v=04.14.1';
 import {el, button, display} from './dom.js';
 import {parse,stringify} from '../core/yaml.js';
-import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.1.0';
+import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.2.0';
 import {siteNavigation,resolveNavigation} from '../core/navigation.js?v=1.1.0';
 import {slugify,stringPath} from '../core/routes.js';
-import {loadThemeContract} from '../core/theme-contract.js?v=1.1.0';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.2.0';
 
 // Author Pages through declared layouts and ordered components, not arbitrary HTML.
 export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {

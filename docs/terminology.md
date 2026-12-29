@@ -31,6 +31,7 @@ Threads are derived views, not relations, independent collections or write targe
 | --- | --- | --- |
 | Filtered list | Display matching Knots | `filter` (existing) |
 | Counter | Count matching Knots | `counter` (existing) |
+| Aggregate | Read-only grouped, numeric or relational calculations, with independent visualisation | `aggregate` (1.2) |
 | Randomiser | Choose one or more distinct matching Knots per draw | `randomiser` (existing) |
 | Input | Explicitly add or update Knots using existing controls | `form` (existing) |
 | Filter | Live controls contributing conditions to a Thread | `filter-controls` (04.12.1) |
@@ -39,7 +40,7 @@ Retain Form, Button, Number, Text area and Toggle as Input controls. The distinc
 
 See [design charter](principles.md), [Threads](threads.md) and [capability baseline](capability-baseline.md).
 
-**Weave presentation** — Block, Inline or Compact describes the visual arrangement of the same Weave. Headless describes an explicit developer-owned read integration, not another data entity or saved mode. Retain Weave rather than Widget as the canonical term. See [Weave presentation](weave-presentation.md).
+**Weave presentation** — Block, Inline or Compact describes the visual arrangement of the same Weave. Headless describes an explicit developer-owned read integration, not another data entity or saved mode. Retain Weave rather than Widget as the canonical term. See [Weave presentation](weave-presentation.md) and [Aggregate Weaves](aggregate.md).
 
 A **Theme contract** is optional declarative metadata for a theme. A **Field role** maps a presentation purpose to an existing Field; it neither creates nor renames a Field. A **Thread declaration** advertises a name and source, not a persistent runtime Thread. See [Theme contracts](theme-contracts.md).
 

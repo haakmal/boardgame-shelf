@@ -24,7 +24,7 @@ export function pageThread(config,page){
   if(page.type==='content'||(page.type==='collection'&&page.source.string!==t.source))throw Error(`Page ${page.title}: choose a compatible Thread.`);
   return t;
 }
-export const connectableWeave=w=>['filter','counter','randomiser','reference-matcher','filter-controls'].includes(w?.type);
+export const connectableWeave=w=>['filter','counter','randomiser','aggregate','reference-matcher','filter-controls'].includes(w?.type);
 export function threadForPath(config,pathname,basePath='/'){
   const route=String(pathname??'').replace(/index\.html$/,'').replace(/\/?$/,'/');
   const page=(config.fabric?.pages??[]).find(p=>route===`${normalizeBasePath(basePath)}${p.path}/`);

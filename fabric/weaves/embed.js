@@ -1,10 +1,10 @@
 // The publisher rebases this module's script src; its own imports stay stable.
 import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.16';
-import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.1.0';
+import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.2.0';
 import { pageKnotContext } from '../../knott/core/routes.js?v=1.1.0';
 import { applyThemeChromeSettings } from '../../knott/core/theme-chrome.js?v=04.14.3';
 
-import {createPageThreadRegistry,threadForPath} from '../../knott/core/saved-threads.js?v=1.1.0';
+import {createPageThreadRegistry,threadForPath} from '../../knott/core/saved-threads.js?v=1.2.0';
 
 // Configurations and read-only weaves use published files. Input forms share a
 // separate draft client, created only when a form needs it. Its default project
@@ -16,7 +16,7 @@ let drafts;
 const writer = () => (drafts ??= createKnott());
 const basePath = new URL('../../', import.meta.url).pathname;
 if(document.querySelector?.('[data-knott-region]')) {
-  const {mountRegions}=await import('../regions.js?v=1.1.0');
+  const {mountRegions}=await import('../regions.js?v=1.2.0');
   try {await mountRegions(document,{knott,theme:document.querySelector('main[data-theme]')?.dataset.theme||undefined});} catch(error){const first=document.querySelector('[data-knott-region]');if(first){const status=document.createElement('p');status.setAttribute('role','status');status.textContent=`Could not load Region: ${error.message}`;first.append(status);}}
 }
 // Empty built regions need no project/schema requests or registry. A source
@@ -32,7 +32,7 @@ if(definition&&document.querySelector?.('[data-knott-page-collection]')){
   await mountPageThreadCollections(document,{knott,threads,definition,basePath});
 }
 if(document.querySelector?.('[data-knott-chain]')) {
-  const {mountSavedChains}=await import('./chain-embed.js?v=1.1.0');
+  const {mountSavedChains}=await import('./chain-embed.js?v=1.2.0');
   await mountSavedChains(document,{knott,writer,basePath,threads});
 }
 if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) {
@@ -40,7 +40,7 @@ if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) 
   await mountConnectedCollections(document,{knott,threads,basePath});
 }
 if(document.querySelector?.('[data-knott-string], [data-knott-knot]')) {
-  const {mountBindings} = await import('../bindings.js?v=1.1.0');
+  const {mountBindings} = await import('../bindings.js?v=1.2.0');
   await mountBindings(document,{knott,threads,context,basePath});
 }
 }

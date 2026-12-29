@@ -1,5 +1,5 @@
 /** Shared Fabric and Loom Chain renderer. Explicit Actions only; no automatic publishing. */
-import {createWeaveChain} from './chain.js?v=1.1.0';
+import {createWeaveChain} from './chain.js?v=1.2.0';
 import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
 import {resolveInputValues,inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 import {referenceChoices} from '../../knott/core/references.js?v=04.14.1';

@@ -1,10 +1,12 @@
+import {validateAggregate} from '../core/aggregate.js?v=1.2.0';
+import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0';
 import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
-import {savedThreads} from '../core/saved-threads.js?v=1.1.0';
+import {savedThreads} from '../core/saved-threads.js?v=1.2.0';
 import {mountLoomLayout} from './loom-layout.js?v=04.20.11';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=1.1.0';
-import {mountChainPreview} from './loom-chain-preview.js?v=1.1.0';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=1.2.0';
+import {mountChainPreview} from './loom-chain-preview.js?v=1.2.0';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
-import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.1.0';
+import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.2.0';
 import {threadChoice} from './thread-choice.js?v=1.1.0';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';
@@ -16,12 +18,12 @@ import { assertField } from '../core/validation.js?v=04.14.1';
 import { fieldInputValue, fieldInputText } from '../core/field-values.js?v=04.14.1';
 import { el, button, icon, helpHint } from './dom.js';
 import { labelledField } from './forms.js';
-import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.1.0';
+import { operators, loadWeaves, validateWeave, select, mountWeave, generateEmbed, weavePresentations } from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.2.0';
 import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
-const types = { randomiser: 'Randomiser', filter: 'Filtered list', counter: 'Counter', form: 'Input', [FILTER_WEAVE]: 'Filter', [MATCHER_WEAVE]: 'Reference matcher' };
+const types = { randomiser: 'Randomiser', filter: 'Filtered list', counter: 'Counter', aggregate: 'Aggregate', form: 'Input', [FILTER_WEAVE]: 'Filter', [MATCHER_WEAVE]: 'Reference matcher' };
 const inputControls = { form: 'Form', button: 'Button', number: 'Number', textarea: 'Text area', toggle: 'Toggle' };
 const emptyOperators = new Set(['empty', 'filled']);
 const siteBase = new URL('../../', import.meta.url).pathname;
@@ -64,7 +66,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   let alive = true, busy = false, refreshing = false, sourceLoading = false, pendingRefresh = false;
   let manifest = { strings: {} }, saved = [], current = null, selected = '', clean = '', baselineRecord = null;
   let themeContext=null, threadDiscoveryError='', knownThreads=[];
-  let schema = { fields: [] }, references = new Map(), filePath = '', sourceError = '', loadError = '';
+  let schema = { fields: [] }, references = new Map(), relationSchemas=new Map(), filePath = '', sourceError = '', loadError = '';
   let previewTicket = 0, sourceTicket = 0, previewDispose, previewFingerprint = '', embedPath = './';
   let previewContext = {}, contextFingerprint = '';
   let selectionMode = 'all', cleanSelectionMode = 'all', cleanEmptySelection = false, selectionOpen = false, selectionQuery = '';
@@ -238,6 +240,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     if (usesSelection() && selectionMode === 'selected' && !current.selectedIds?.length) return 'Choose at least one knot, or use All matching knots.';
     try {
       validateWeave(current, schema);
+      if(current.type==='aggregate'&&current.aggregate?.relation){const relation=schema.fields.find(f=>f.name===current.aggregate.relation);const related=relationSchemas.get(relation?.string);if(!related)throw Error('Related String is unavailable.');validateAggregate({...current.aggregate,source:current.source},schema,related);}
       if (current.type === 'form' && inputMode(current) === 'update' && current.targetId && recordsReady && !conditionContextKeys(current).length && !select(records, current).some(record => record.id === current.targetId)) {
         return 'The chosen entry is unavailable. Adjust the conditions or selected knots, or choose another entry.';
       }
@@ -490,7 +493,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       section.hidden = !usesSelection();
       panel.hidden = !selectionOpen; toggle.setAttribute('aria-expanded', String(selectionOpen));
       mode.value = selectionMode; chooser.hidden = selectionMode !== 'selected';
-      displayGroup.hidden = current.type === 'counter' && !missingDisplay();
+      displayGroup.hidden = current.type === 'aggregate' || (current.type === 'counter' && !missingDisplay());
       primaryButton.hidden = !current.display;
       retry.hidden = !recordsError;
       if (rebuild) rebuildRows();
@@ -720,15 +723,16 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const next = typeSelect.value;
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || !Object.hasOwn(types, next)) { typeSelect.value = current.type; return; }
       if (next === current.type) return;
-      const wasFilter = current.type === FILTER_WEAVE || current.type === MATCHER_WEAVE;
+      const wasFilter = current.type === FILTER_WEAVE || current.type === MATCHER_WEAVE || current.type === 'aggregate';
       current.type = next;
+      if(next==='aggregate'){current.aggregate??={operation:'count'};delete current.display;}
       if (next === FILTER_WEAVE) { current.thread ||= `${current.source || 'collection'}-view`; current.controls ??= []; }
       if (next === 'form') { current.mode ||= inputMode(current); includeRequiredInputs(); }
-      if (wasFilter || next === FILTER_WEAVE || next === MATCHER_WEAVE) { renderConfig(); await changed(); await readRecords(); await changed(); configPane.querySelector('select')?.focus(); return; }
+      if (wasFilter || next === FILTER_WEAVE || next === MATCHER_WEAVE || next === 'aggregate') { renderConfig(); await changed(); await readRecords(); await changed(); configPane.querySelector('select')?.focus(); return; }
       // Retain the actual condition inputs, including incomplete native number input.
       renderButtonText(); updateType(); await changed(); await readRecords(); await changed();
     });
-    configPane.append(field('Type', typeSelect, 'Randomiser picks one or more matching records. Filtered list shows every match. Counter counts matches. Reference matcher ranks coverage of selected references. Filter provides live Thread controls. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
+    configPane.append(field('Type', typeSelect, 'Randomiser picks one or more matching records. Filtered list shows every match. Counter counts matches. Aggregate calculates and charts grouped values. Reference matcher ranks coverage of selected references. Filter provides live Thread controls. Input adds or updates an entry as a browser draft. Changing type keeps this weave’s source and conditions.'));
     const name = textControl('name', current.name, value => { current.name = value; }); name.placeholder = 'Weave name';
     configPane.append(field('Name', name, 'The name shown above this weave. Renaming keeps its saved ID, so placed embeds continue to work.'));
     const presentation = el('select'); presentation.name = 'presentation';
@@ -748,9 +752,9 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     sourceSelect.addEventListener('change', async () => {
       const next = sourceSelect.value;
       if (!alive || busy || chainPreviewBusy || refreshing || sourceLoading || next === current.source) { sourceSelect.value = current.source; return; }
-      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.controls?.length || current.thread || current.fromThread || current.matchField) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
+      if ((current.filters?.length || selectionMode === 'selected' || current.display || current.fields || current.targetId || current.targetContext || current.values || current.controls?.length || current.thread || current.fromThread || current.matchField || current.aggregate?.field || current.aggregate?.groupBy || current.aggregate?.relation) && !globalThis.confirm('Changing the String clears this weave’s conditions, selected knots, result label, input fields, supplied values and Filter controls. Continue?')) { sourceSelect.value = current.source; return; }
       const form = current, ticket = sourceTicket + 1;
-      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;
+      current.source = next; current.filters = []; delete current.selectedIds; delete current.display; delete current.fields; delete current.targetId; delete current.targetContext; delete current.values; delete current.thread; delete current.fromThread; delete current.controls; delete current.matchField;delete current.aggregate;delete current.chart;
       if(current.type === FILTER_WEAVE){current.thread = `${next || "collection"}-view`;current.controls=[];}
       previewContext = {}; contextFingerprint = '';
       selectionMode = 'all'; selectionQuery = ''; resetRecords();
@@ -774,6 +778,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       const mode=el('select');mode.name='matchMode';mode.append(option('closest','Closest matches'),option('complete','Complete matches'));mode.value=current.matchMode||'closest';mode.addEventListener('change',async()=>{current.matchMode=mode.value;await changed();});
       configPane.append(field('Match field',matchField,'Choose a reference or a reference inside a Structured list. Its target String supplies visitor choices.'),field('Default match mode',mode,'Closest ranks by coverage. Complete requires every unique reference. Visitors can change this in the Weave.'));
     }
+    if(current.type==='aggregate'){const aggregateSection=el('section',null,'loom-conditions');configPane.append(aggregateSection);renderAggregateEditor(aggregateSection,{config:current,schema,relationSchemas,el,field,option,changed});}
     const threadSlot = el('div');
     threadSlot.append(threadChoice({config:current,key:'fromThread',choices:knownThreads,field,option,textControl,changed,discoveryError:threadDiscoveryError}));
     if(current.type!==FILTER_WEAVE)configPane.append(threadSlot);
@@ -862,7 +867,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     renderInputControls(inputSection, updateType);
     function updateType() {
       conditions.hidden = createsKnots();hideEmpty.hidden=current.type!=='filter';
-      threadSlot.hidden=!['filter','counter','randomiser',MATCHER_WEAVE].includes(current.type);countSlot.hidden=current.type!=='randomiser';
+      threadSlot.hidden=!['filter','counter','randomiser','aggregate',MATCHER_WEAVE].includes(current.type);countSlot.hidden=current.type!=='randomiser';
       selectionUI?.update(); inputUI?.update();
     }
     updateType();
@@ -870,7 +875,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   async function readSchema() {
     const ticket = ++sourceTicket;
     sourceLoading = true; updateControls();
-    sourceError = ''; references = new Map();
+    sourceError = ''; references = new Map(); relationSchemas=new Map();
     try {
       if (!current?.source || !Object.hasOwn(manifest.strings, current.source)) { schema = { fields: [] }; return; }
       const next = await knott.schema(current.source);
@@ -882,6 +887,10 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
       }));
       if (!alive || ticket !== sourceTicket) return;
       results.forEach((result, index) => { if (result.status === 'fulfilled') references.set(links[index].name, result.value); });
+      const related=[...new Set(schema.fields.filter(f=>f.type==='relation').map(f=>f.string))];
+      const structures=await Promise.allSettled(related.map(s=>s===current.source?Promise.resolve(next):knott.schema(s)));
+      if(!alive||ticket!==sourceTicket)return;
+      structures.forEach((result,i)=>{if(result.status==='fulfilled')relationSchemas.set(related[i],result.value);});
     } catch (error) { if (alive && ticket === sourceTicket) { schema = { fields: [] }; sourceError = error.message; } }
     finally { if (alive && ticket === sourceTicket) { sourceLoading = false; updateControls(); } }
   }
@@ -1000,16 +1009,16 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
         const item = selected ? saved.find(item => item.id === selected) : null;
         if ((selected && (!item || serialise(item) !== baselineRecord))) await setCurrent(item || saved[0] || null);
         else {
-          const before = serialise(schema), previousReferences = serialise([...references]), previousSource = sourceError;
+          const before = serialise(schema), previousReferences = serialise([[...references],[...relationSchemas]]), previousSource = sourceError;
           await readSchema();
-          if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references]) || previousSource !== sourceError) renderConfig();
+          if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([[...references],[...relationSchemas]]) || previousSource !== sourceError) renderConfig();
           await readRecords({reload: true});
           updateOptions(); await updatePreview();
         }
       } else {
-        const before = serialise(schema), previousReferences = serialise([...references]);
+        const before = serialise(schema), previousReferences = serialise([[...references],[...relationSchemas]]);
         await readSchema();
-        if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([...references])) renderConfig();
+        if (threadsChanged || stringsChanged || serialise(schema) !== before || previousReferences !== serialise([[...references],[...relationSchemas]])) renderConfig();
         await readRecords({reload: true});
         updateOptions(); await updatePreview();
       }

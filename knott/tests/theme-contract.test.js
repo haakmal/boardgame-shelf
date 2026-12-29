@@ -35,8 +35,8 @@ test('legacy hints never evaluate code, reject dynamic or mutable declarations, 
 });
 test('Thread discovery combines declarations and active saved types, respects source and detects ambiguous names',async()=>{
  const {store,manifest}=fixture(),context=await loadThemeContext(store,manifest);
- const choices=discoverThreads(manifest,[{id:'f',name:'Filter',type:'filter-controls',source:'games',thread:'evening'},{id:'r',type:'randomiser',source:'games',thread:'dormant',fromThread:'evening'},{id:'old',type:'filter',source:'games',thread:'inactive'},{id:'other',type:'counter',source:'plays',fromThread:'evening'},{id:'input',type:'form',source:'games',fromThread:'input-thread'}],context);
- assert.deepEqual(choices.map(c=>[c.name,c.source,c.conflict,c.origins.length]),[['evening','games',true,3],['evening','plays',true,1]]);
+ const choices=discoverThreads(manifest,[{id:'f',name:'Filter',type:'filter-controls',source:'games',thread:'evening'},{id:'r',type:'randomiser',source:'games',thread:'dormant',fromThread:'evening'},{id:'old',type:'filter',source:'games',thread:'inactive'},{id:'other',type:'counter',source:'plays',fromThread:'evening'},{id:'stats',type:'aggregate',source:'plays',fromThread:'statistics'},{id:'input',type:'form',source:'games',fromThread:'input-thread'}],context);
+ assert.deepEqual(choices.map(c=>[c.name,c.source,c.conflict,c.origins.length]),[['evening','games',true,3],['evening','plays',true,1],['statistics','plays',false,1]]);
  assert.equal(choices[0].origins[0].label,'Shelf');assert.equal(store.changes().length,0);
 });
 test('theme overrides merge atomically with other project settings, reject incompatible mappings and reset to legacy',async()=>{

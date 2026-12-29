@@ -8,6 +8,7 @@ Once the collection is structured, Loom defines what visitors and authors can do
 | --- | --- | --- |
 | Randomiser | Choose matching Knots | Pick three available games |
 | Counter | Count matching Knots | Count games matching today's filters |
+| Aggregate | Calculate, group and visualise matching or related records | Monthly plays, average players, collection coverage |
 | Filtered list | Display matching Knots | List cooperative games |
 | Filter | Live controls that restrict a Thread | Players, category, available time |
 | Input | Explicitly create or update a Knot | Record a play |
@@ -74,6 +75,14 @@ Copy a saved embed in Loom. At the project root, include the stylesheet in the h
 Relative paths depend on the page location. Block, Inline and Compact alter presentation, not behaviour. A placement override does not change the saved Weave. Read-only Randomisers, Counters and Filtered lists can also be mounted headlessly by custom JavaScript. Inputs retain visible validation and explicit actions. Regions offer another way to place saved Weaves without editing the embed markup; see the next chapter.
 
 **Reference:** [Loom](../loom.md), [Filter controls](../filter-weaves.md), [connected Weaves](../connected-weaves.md), [Input recipes](../weave-recipes.md), [presentation and headless API](../weave-presentation.md).
+
+## Interpret information with Aggregates
+
+Create an Aggregate for Play history. Choose Count, group by Game, order Largest first, and select Bar. A second Aggregate can group by Date with Month interval and Line display. Use Value for an ungrouped Mean of Players. Conditions and a compatible saved Thread restrict the source population. Place these saved Weaves on a Fabric Composed Page; a shared Filter can update all consumers of the same Thread.
+
+For coverage, select Games as the source and an inverse Relation to Play history under Calculate from. Choose With / without related records, Count and Donut. Each game contributes once, even if it has many plays. The relation must use the existing Game Reference; no extra stored play-count Field is needed. Numeric summaries omit missing values and retain valid zeros. The data table exposes contributing counts. Overlapping list groups and non-additive summaries cannot be treated as exclusive donut slices.
+
+See [Aggregate Weaves](../aggregate.md) for configuration, calendar grouping, compatible charts and headless results. Aggregate is read-only and is not yet a Chain stage or calculated schema Field.
 
 ## Compose a Chain
 

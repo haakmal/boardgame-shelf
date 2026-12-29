@@ -41,7 +41,7 @@ class Element {
   focus() { globalThis.document.activeElement = this; }
   select() { this.selectionMade = true; }
 }
-globalThis.document = { createElement: tag => new Element(tag), activeElement: null };
+globalThis.document = { createElement: tag => new Element(tag), createElementNS: (_ns,tag) => new Element(tag), activeElement: null };
 let confirmation = true;
 globalThis.confirm = () => confirmation;
 const copied = [];
@@ -60,9 +60,10 @@ async function chooseKnot(view, id, checked = true) {
   node.checked = checked; await node.fire('change'); await settle();
   return node;
 }
-async function setup({ items = initial, path = 'data/weaves.yaml', raw } = {}) {
+async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation = false } = {}) {
   confirmation = true;
   const files = new Map(fixtures), manifest = parse(files.get('knott.yaml'));
+  if(relation){const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'play_records',label:'Play records',type:'relation',string:'plays',reference:'game_id'});files.set('data/schemas/games.yaml',stringify(schema));}
   manifest.weaves = path; files.set('knott.yaml', stringify(manifest)); files.set(path, raw ?? stringify(items));
   const values = new Map(), storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const knott = createKnott({ base: new URL('https://loom.test/'), storage, fetcher: async url => { const source = files.get(new URL(url).pathname.slice(1)); return { ok: source !== undefined, status: source === undefined ? 404 : 200, text: async () => source ?? '' }; } });
@@ -81,7 +82,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.equal(view.byId('loom-save').disabled, true);
   assert.equal(view.controller.isDirty(), false);
   assert.equal(view.input('type').value, 'randomiser');
-  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['form', 'Input'], ['filter-controls', 'Filter'], ['reference-matcher', 'Reference matcher']]);
+  assert.deepEqual(view.input('type').children.map(node => [node.value, node.textContent]), [['randomiser', 'Randomiser'], ['filter', 'Filtered list'], ['counter', 'Counter'], ['aggregate', 'Aggregate'], ['form', 'Input'], ['filter-controls', 'Filter'], ['reference-matcher', 'Reference matcher']]);
   assert.ok([...view.host.querySelectorAll('label')].some(node => node.textContent === 'Type' && node.htmlFor === view.input('type').id));
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
@@ -1161,4 +1162,28 @@ await test('Mobile Open Weave selects its editor and Chain preview retains its i
     await v.byId('loom-preview-toggle').fire('click');await v.byId('loom-preview-chain').fire('click');await settle();const preview=v.byId('loom-chain-preview');const input=[...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players');assert.ok(input);input.value='3';await input.fire('input');await settle();await click(preview,'Run');const before=preview.textContent;
     await v.byId('loom-chains-toggle').fire('click');assert.equal(v.byId('loom-test').hidden,true);await v.byId('loom-weaves-toggle').fire('click');await v.byId('loom-preview-toggle').fire('click');await settle();assert.equal(v.byId('loom-config').hidden,true);assert.equal(panel().hidden,true);assert.equal(v.byId('loom-test').hidden,false);assert.equal(preview.textContent,before);assert.equal([...preview.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')==='Players'),input);assert.equal(input.value,'3');assert.equal(v.controller.isDirty(),false);
   }finally{v?.controller.destroy();if(previous)Object.defineProperty(globalThis,'matchMedia',previous);else delete globalThis.matchMedia;}
+});
+
+await test('Aggregate editor saves a typed calculation separately from chart presentation, and previews without writes', async()=>{
+  const view=await setup();await view.click('New weave');await view.edit('name','Play statistics');await view.edit('type','aggregate','change');await view.edit('source','plays','change');
+  await view.edit('aggregateOperation','mean','change');await view.edit('aggregateField','players','change');await view.edit('aggregateGroup','game_id','change');
+  assert.equal(view.input('aggregateChart').value,'bar');assert.ok(view.host.querySelector('.knott-aggregate-bars'));assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2.5/);
+  assert.deepEqual(view.knott.changes(),[]);await view.edit('aggregateChart','table','change');assert.ok(view.host.querySelector('.knott-aggregate-table'));await view.click('Save');
+  const item=(await view.saved()).find(w=>w.name==='Play statistics');assert.deepEqual(item.aggregate,{operation:'mean',field:'players',groupBy:'game_id'});assert.equal(item.chart,'table');
+  await view.edit('aggregateGroup','date','change');await view.edit('aggregateChart','line','change');assert.equal(view.input('aggregateOrder').value,'group-asc');assert.ok(view.host.querySelector('.knott-aggregate-line'));view.controller.destroy();
+});
+
+await test('Loom saves an Aggregate Thread and calendar interval, then clears the interval on changing grouping Field',async()=>{
+ const view=await setup({items:[{id:'history-count',name:'History counter',type:'counter',source:'plays',fromThread:'history'},{id:'monthly',name:'Monthly plays',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'date'},chart:'bar'}]});
+ await view.edit('weave','monthly','change');
+ await view.edit('aggregateInterval','month','change');await view.edit('fromThread-choice','history','change');
+ assert.equal(view.input('fromThread').value,'history');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/2026-09/);assert.deepEqual(view.knott.changes(),[]);
+ await view.click('Save');const item=(await view.saved()).find(w=>w.id==='monthly');assert.equal(item.aggregate.interval,'month');assert.equal(item.fromThread,'history');
+ await view.edit('aggregateGroup','players','change');assert.equal(view.input('aggregateInterval'),undefined);await view.click('Save');assert.equal((await view.saved()).find(w=>w.id==='monthly').aggregate.interval,undefined);view.controller.destroy();
+});
+
+await test('Loom authors relational aggregates using related schema fields and coverage',async()=>{
+ const view=await setup({relation:true});await view.click('New weave');await view.edit('name','Collection coverage');await view.edit('type','aggregate','change');await view.edit('source','games','change');await view.edit('aggregateRelation','play_records','change');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2/);assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Cascadia0/);
+ await view.edit('aggregateOperation','mean','change');await view.edit('aggregateField','players','change');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2.5/);
+ await view.edit('aggregateRelationMode','coverage','change');assert.ok(view.host.querySelector('.knott-aggregate-donut'));assert.deepEqual(view.knott.changes(),[]);await view.click('Save');const item=(await view.saved()).find(w=>w.name==='Collection coverage');assert.deepEqual(item.aggregate,{operation:'count',relation:'play_records',relationMode:'coverage'});assert.equal(item.chart,'donut');view.controller.destroy();
 });

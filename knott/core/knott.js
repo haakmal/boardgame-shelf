@@ -1,5 +1,5 @@
-import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.1.0';
-import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.1.0';
+import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.2.0';
+import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.2.0';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
 import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
 import { parse, stringify, validateData } from './yaml.js';
@@ -10,7 +10,7 @@ import { assertRelationSchemas, resolveRelations } from './relations.js';
 import { referenceSpecs } from './structured-list.js';
 import { fieldDefaults } from './field-values.js?v=04.14.1';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
-import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.1.0';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.2.0';
 import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 

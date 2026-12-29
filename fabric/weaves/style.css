@@ -184,3 +184,23 @@
 .knott-weave-match-list li + li { margin-top:.85rem; }
 .knott-weave-match-summary { margin:.25rem 0; font-size:.85rem; }
 .knott-weave-match-list progress { width:100%; max-width:18rem; height:.5rem; accent-color:var(--text,currentColor); }
+
+/* Aggregate output. Themes may override the ink and six series colours. */
+.knott-aggregate-bars { display:grid; gap:.8rem; }
+.knott-aggregate-bar-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.25rem .75rem; align-items:baseline; font-size:.85rem; overflow-wrap:anywhere; }
+.knott-aggregate-number { font-variant-numeric:tabular-nums; }
+.knott-aggregate-track { grid-column:1/-1; width:100%; height:.85rem; background:var(--surface,transparent); display:block; }
+.knott-aggregate-svg { display:block; width:100%; height:auto; max-width:100%; }
+.knott-aggregate-axis { display:flex; justify-content:space-between; gap:.5rem; font-size:.75rem; overflow-wrap:anywhere; }
+.knott-aggregate-line { display:grid; gap:.4rem; }
+.knott-aggregate-donut { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); align-items:center; gap:1rem; }
+.knott-aggregate-legend { margin:0; padding-inline-start:1.25rem; font-size:.85rem; overflow-wrap:anywhere; }
+.knott-aggregate-data { margin-top:1rem; font-size:.85rem; }
+.knott-aggregate-data summary { cursor:pointer; }
+.knott-aggregate-table-wrap { max-width:100%; overflow-x:auto; }
+.knott-aggregate-table { width:100%; border-collapse:collapse; font-size:.85rem; font-variant-numeric:tabular-nums; }
+.knott-aggregate-table :is(th,td) { padding:.45rem .6rem; border-bottom:1px solid var(--border,var(--line,currentColor)); text-align:start; }
+.knott-aggregate-table td { text-align:end; }
+.knott-aggregate-table th { font-weight:500; }
+.knott-aggregate-swatch { display:inline-block; vertical-align:middle; margin-inline-end:.4rem; }
+.knott-aggregate-legend li + li { margin-top:.3rem; }

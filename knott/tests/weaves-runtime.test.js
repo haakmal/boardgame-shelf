@@ -25,7 +25,7 @@ class Element {
   removeEventListener(type,listener) { this.events.get(type)?.delete(listener); }
   async fire(type) { for(const listener of this.events.get(type)||[])await listener({target:this,preventDefault(){}}); }
 }
-const doc={createElement(tag){return new Element(tag,doc);}};
+const doc={createElement(tag){return new Element(tag,doc);},createElementNS(_ns,tag){return new Element(tag,doc);}};
 const root=()=>doc.createElement('section');
 const embed=id=>{const node=root();node.dataset.knottWeave=id;return node;};
 const base=new URL('https://example.test/collection/');
@@ -411,4 +411,61 @@ test('saved Reference matcher retains visitor choices when the presentation or t
   await store.stageFile('fabric/weaves/saved.yaml',stringify([{...config,presentation:'compact'}]));
   await until(()=>node.dataset.knottPresentationResolved==='compact'&&node.textContent.includes('2 matching knots'));
   assert.equal(node.querySelector('.knott-weave-match-controls').querySelector('select'),choose);stop();
+});
+
+test('Aggregate saved and headless mounts resolve references and use identical read-only calculations',async()=>{
+  const {store,files}=await project(),config={id:'stats',name:'Statistics',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'game_id',order:'value-desc'},chart:'bar'};
+  files.set('fabric/weaves/saved.yaml',stringify([config]));const before=store.changes(),node=root(),results=[];
+  const dispose=await mountWeave(node,{knott:store,config,onResult:r=>results.push(r.result)});assert.ok(node.querySelector('.knott-aggregate-bars'));assert.match(node.textContent,/Azul/);assert.match(node.textContent,/Root/);assert.ok(node.querySelector('table'));
+  const head=[];const stop=await mountHeadlessWeave({knott:store,config,onResult:r=>head.push(r.result),onStatus:()=>{}});assert.deepEqual(head[0],results[0]);assert.deepEqual(head[0].rows.map(r=>[r.key,r.value]),[['azul',2],['root',1]]);assert.deepEqual(store.changes(),before);stop();dispose();
+  const scope=root(),saved=embed('stats');scope.append(saved);const unmount=await mountWeaves(scope,{knott:store});assert.ok(saved.querySelector('.knott-aggregate-bars'));unmount();
+});
+test('Aggregate chart guards reject unsuitable definitions and fall back to data tables for unsuitable results',async()=>{
+  const {store}=await project(),schema=await store.schema('plays'),base={type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'game_id'}};
+  assert.throws(()=>validateWeave({...base,chart:'line'},schema),/Number or Date/);assert.throws(()=>validateWeave({...base,chart:'value'},schema),/ungrouped/);
+  assert.throws(()=>validateWeave({...base,chart:'donut',aggregate:{operation:'mean',field:'players',groupBy:'game_id'}},schema),/additive/);
+  const node=root(),dispose=await mountWeave(node,{knott:store,config:{...base,chart:'donut'}});assert.ok(node.querySelector('.knott-aggregate-donut'));assert.ok(node.querySelector('table'));dispose();
+  const empty=root(),stop=await mountWeave(empty,{knott:store,config:{...base,chart:'bar',filters:[{field:'players',operator:'gt',value:100}]}});assert.match(empty.textContent,/No matching groups/);stop();
+});
+
+test('saved Aggregate embeds share a Page Thread with Filter and Counter; local conditions and baseline are retained',async()=>{
+ const {store}=await project(),observed=observe(store);let reads=0;
+ const client={...observed.knott,get(name){if(name==='plays')reads++;return store.get(name);}};
+ const definition={id:'history',name:'History',source:'plays',filters:[{field:'players',operator:'gte',value:2}]};
+ // Restrict the baseline to Azul; Root must not reappear when visitor filters clear.
+ definition.filters.push({field:'game_id',operator:'eq',value:'azul'});
+ const threads=createThreadRegistry({knott:client,definitions:[definition]});
+ const configs=[{id:'filter',type:'filter-controls',source:'plays',thread:'history',controls:[{id:'players',kind:'number',label:'Players',field:'players'}]},{id:'count',type:'counter',source:'plays'},{id:'monthly',type:'aggregate',source:'plays',aggregate:{operation:'count',groupBy:'date',interval:'month'},chart:'bar'},
+  {id:'mean',type:'aggregate',source:'plays',fromThread:'history',aggregate:{operation:'mean',field:'players'},chart:'value',filters:[{field:'players',operator:'gte',value:3}]}];
+ await store.stageFile('fabric/weaves/saved.yaml',stringify(configs));
+ const scope=root(),filter=embed('filter'),counter=embed('count'),monthly=embed('monthly'),mean=embed('mean');counter.dataset.knottThread='history';monthly.dataset.knottThread='history';scope.append(filter,counter,monthly,mean);
+ const before=store.changes(),stop=await mountWeaves(scope,{knott:client,threads});
+ await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='2'&&monthly.querySelectorAll('.knott-aggregate-bar-row').length===2&&mean.querySelector('.knott-weave-count')?.textContent==='3');
+ assert.equal(reads,1);assert.match(monthly.textContent,/2026-11/);assert.match(monthly.textContent,/2026-12/);assert.doesNotMatch(monthly.textContent,/2026-09/);
+ const input=filter.querySelector('input');input.value='2';await input.fire('input');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='1'&&monthly.querySelectorAll('.knott-aggregate-bar-row').length===1&&mean.querySelector('.knott-weave-count')?.textContent==='—');
+ assert.match(monthly.textContent,/2026-12/);assert.doesNotMatch(monthly.textContent,/2026-11/);
+ input.value='99';await input.fire('input');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='0'&&monthly.textContent.includes('No matching groups.'));
+ await filter.querySelector('button').fire('click');await until(()=>counter.querySelector('.knott-weave-count')?.textContent==='2'&&monthly.querySelectorAll('.knott-aggregate-bar-row').length===2);assert.doesNotMatch(monthly.textContent,/2026-09/);
+ assert.equal(reads,1);assert.deepEqual(store.changes(),before);stop();threads.dispose();assert.equal(observed.count(),0);
+});
+
+test('headless connected Aggregate updates reference labels and stops listening on disposal',async()=>{
+ const {store}=await project(),observed=observe(store),threads=createThreadRegistry({knott:observed.knott});const view=threads.open('plays-view','plays');let result;
+ const config={type:'aggregate',source:'plays',fromThread:'plays-view',aggregate:{operation:'count',groupBy:'game_id'}};
+ const stop=await mountHeadlessWeave({knott:observed.knott,threads,config,onResult:r=>result=r.result,onStatus:()=>{}});
+ assert.deepEqual(result.rows.map(r=>[r.label,r.value]),[['Azul',2],['Root',1]]);
+ view.setFilters('players',[{field:'players',operator:'eq',value:3}]);await until(()=>result.matchingCount===1);assert.deepEqual(result.rows.map(r=>[r.label,r.value]),[['Azul',1]]);
+ await store.update('games','azul',{title:'Azul revised'});await until(()=>result.rows[0].label==='Azul revised');
+ stop();const last=result;view.clearFilters('players');await new Promise(resolve=>setTimeout(resolve,10));assert.equal(result,last);threads.dispose();assert.equal(observed.count(),0);
+ assert.throws(()=>validateWeave({...config,fromThread:'../bad'}),/Thread/);
+});
+
+test('connected relational aggregate responds to related record updates and owner Thread filters',async()=>{
+ const {files,create}=await project();const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'play_records',type:'relation',string:'plays',reference:'game_id'});files.set('data/schemas/games.yaml',stringify(schema));const store=create();
+ const node=root(),scope=root(),filter=embed('owner-filter');scope.append(filter,node);node.dataset.knottWeave='coverage';const manifest=parse(files.get('knott.yaml'));manifest.fabric??={};manifest.fabric.threads=[{id:'owners',name:'Owners',source:'games',filters:[{field:'available',operator:'eq',value:true}]}];files.set('knott.yaml',stringify(manifest));
+ files.set('fabric/weaves/saved.yaml',stringify([{id:'owner-filter',type:'filter-controls',source:'games',thread:'owners',controls:[{id:'min',kind:'number',label:'Minimum',field:'min_players'}]},{id:'coverage',type:'aggregate',source:'games',fromThread:'owners',aggregate:{operation:'count',relation:'play_records',relationMode:'coverage'},chart:'bar'}]));
+ const dispose=await mountWeaves(scope,{knott:store});await until(()=>node.querySelector('.knott-aggregate-bars')?.textContent.includes('With related records2'));assert.match(node.querySelector('.knott-aggregate-bars').textContent,/Without related records4/);
+ await store.update('plays','play-02',{game_id:'wingspan'});await until(()=>node.querySelector('.knott-aggregate-bars')?.textContent.includes('With related records2'));
+ const input=filter.querySelector('input');input.value='1';await input.fire('input');await until(()=>node.querySelector('.knott-aggregate-bars')?.textContent.includes('With related records1'));assert.match(node.querySelector('.knott-aggregate-bars').textContent,/Without related records1/);
+ await store.update('plays','play-02',{game_id:'azul'});await until(()=>node.querySelector('.knott-aggregate-bars')?.textContent.includes('With related records0'));assert.match(node.querySelector('.knott-aggregate-bars').textContent,/Without related records2/);dispose();
 });
