@@ -87,7 +87,7 @@ await test('Loom is a compact labelled editor and uses the runtime component for
   assert.ok(view.host.querySelector('.knott-weave-action'));
   assert.equal(view.byId('loom-code-toggle').textContent, 'View code');
   assert.equal(view.byId('loom-code-toggle').querySelector('span').dataset.icon, 'code');
-  assert.ok([...view.host.querySelectorAll('label,h2,h3')].every(node => !node.querySelector('.icon')));
+  assert.ok([...view.host.querySelectorAll('label,h2,h3')].every(node => !node.querySelector('.icon') || node.className.includes('loom-selector')));
   assert.ok([...view.host.querySelectorAll('span')].some(node => node.dataset.icon === 'shuffle'));
   assert.ok([...view.host.querySelectorAll('summary')].every(node => node.getAttribute('aria-label')?.startsWith('Help:')));
   assert.equal(view.byId('loom-code').hidden, true);
@@ -1014,7 +1014,7 @@ await test('Loom discovers theme and saved Threads by source and retains manual 
  view.files.set('fabric/themes/index/theme.yaml',stringify(contract));
  // Reopen with a fresh client to avoid a previously cached missing contract.
  view.controller.destroy();await view.knott.readFile('fabric/themes/index/theme.yaml',{fresh:true});view.controller=await mountLoom({host:view.host,knott:view.knott});
- const choices=view.input('fromThread-choice');assert.ok(choices);assert.ok(choices.children.some(o=>o.value==='shelf'&&o.textContent.includes('Reference shelf')));assert.ok(!choices.children.some(o=>o.value==='sessions'));
+ const choices=view.input('fromThread-choice');assert.ok(choices);assert.ok(Array.from(choices.querySelectorAll('option')).some(o=>o.value==='shelf'));assert.ok(!Array.from(choices.querySelectorAll('option')).some(o=>o.value==='sessions'));
  await view.edit('fromThread-choice','shelf','change');assert.equal(view.input('fromThread').value,'shelf');assert.match(view.host.textContent,/Reference shelf \(theme\)/);assert.equal(view.controller.isDirty(),true);
  await view.edit('fromThread-choice',':custom','change');await view.edit('fromThread','tonight');assert.equal(view.input('fromThread').value,'tonight');await view.byId('loom-save').fire('click');await settle();assert.equal((await view.saved()).find(w=>w.id==='game-picker').fromThread,'tonight');view.controller.destroy();
 });
@@ -1186,4 +1186,14 @@ await test('Loom authors relational aggregates using related schema fields and c
  const view=await setup({relation:true});await view.click('New weave');await view.edit('name','Collection coverage');await view.edit('type','aggregate','change');await view.edit('source','games','change');await view.edit('aggregateRelation','play_records','change');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2/);assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Cascadia0/);
  await view.edit('aggregateOperation','mean','change');await view.edit('aggregateField','players','change');assert.match(view.host.querySelector('.knott-aggregate-bars').textContent,/Azul2.5/);
  await view.edit('aggregateRelationMode','coverage','change');assert.ok(view.host.querySelector('.knott-aggregate-donut'));assert.deepEqual(view.knott.changes(),[]);await view.click('Save');const item=(await view.saved()).find(w=>w.name==='Collection coverage');assert.deepEqual(item.aggregate,{operation:'count',relation:'play_records',relationMode:'coverage'});assert.equal(item.chart,'donut');view.controller.destroy();
+});
+
+await test('Grouped Weave picker retains IDs and updates selected type icon',async()=>{
+  const v=await setup({items:[...initial,{id:'other-count',name:'Another count',type:'counter',source:'games'}]});
+  const picker=v.byId('loom-weave');const groups=Array.from(picker.querySelectorAll('optgroup'));
+  assert.deepEqual(groups.map(g=>g.label),['Counter','Randomiser']);
+  assert.deepEqual(Array.from(groups[0].querySelectorAll('option')).map(o=>o.value),['other-count','game-count']);
+  assert.equal(v.host.querySelector('.loom-selected-kind').dataset.icon,'shuffle');
+  await v.edit('weave','other-count','change');assert.equal(v.byId('loom-weave').value,'other-count');
+  assert.equal(v.host.querySelector('.loom-selected-kind').dataset.icon,'hash');assert.equal(v.controller.isDirty(),false);v.controller.destroy();
 });

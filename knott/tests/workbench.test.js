@@ -1418,7 +1418,7 @@ await test('Appearance uses a dedicated Regions section and saves ordered Region
  try{
   await $('appearance').fire('click');await edit('theme-folder',id);await $('theme-add').fire('click');for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
   const region=$('project-detail').querySelectorAll('.settings-form-section').find(p=>p.dataset.settingsSection==='regions');assert.ok(region&&region.hidden);await $('settings-regions').fire('click');assert.equal(region.hidden,false);
-  const add=async value=>{const picker=projectField('theme-region-toolbar');assert.ok(picker.children.some(o=>o.value===value));await chooseProject('theme-region-toolbar',value);const button=region.querySelectorAll('button').find(b=>b.textContent==='Add');await button.fire('click');};
+  const add=async value=>{const picker=projectField('theme-region-toolbar');assert.ok(picker.querySelectorAll('option').some(o=>o.value===value));await chooseProject('theme-region-toolbar',value);const button=region.querySelectorAll('button').find(b=>b.textContent==='Add');await button.fire('click');};
   await add('available-game-picker');await add('available-games-count');
   const rows=()=>region.querySelectorAll('.region-item');assert.equal(rows().length,2);const move=rows()[1].querySelectorAll('button').find(b=>b.getAttribute('aria-label')?.startsWith('Move up:'));await move.fire('click');assert.match(rows()[0].textContent,/Available games/);
   await $('appearance').fire('click');assert.equal(region.hidden,true);await $('settings-regions').fire('click');assert.equal(rows().length,2);assert.equal(knott.changes().length,0);
@@ -1505,11 +1505,11 @@ test('Updates settings discovers a newer release without staging files and suppo
   try {
     globalThis.fetch=async(url,options)=>{
       if(String(url)==='https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue-v1.json'){
-        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'1.2.1',baseRelease:'1.2.0',kind:'checked',notes:'Example release',tag:'v1.2.1',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
+        calls++;assert.equal(options.credentials,'omit');return {ok:true,text:async()=>JSON.stringify({format:1,releases:[{version:'1.2.2',baseRelease:'1.2.1',kind:'checked',notes:'Example release',tag:'v1.2.2',archive:'update.tar',manifest:'update.json',dataMigration:null}]})};
       }return priorFetch(url,options);
     };
     await $('update-settings').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');
-    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.2\.1/);assert.match($('project-detail').textContent,/1\.2\.0/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Installed version/);assert.equal(JSON.stringify(knott.changes()),before);
+    await click($('project-actions'),'Check for updates');assert.equal(calls,1);assert.equal($('update-notice').hidden,false);assert.match($('update-notice').getAttribute('aria-label'),/1\.2\.2/);assert.match($('project-detail').textContent,/1\.2\.1/);assert.match($('project-detail').textContent,/Example release/);assert.match($('project-detail').textContent,/Installed version/);assert.equal(JSON.stringify(knott.changes()),before);
     const automatic=$('project-detail').querySelector('input');automatic.checked=false;await automatic.fire('change');assert.equal(storage.get(`knott:update-check:${projectBase.href}`),'off');
     await $('project-close').fire('click');await $('update-notice').fire('click');assert.equal($('update-settings').getAttribute('aria-pressed'),'true');await $('project-close').fire('click');
   }finally{globalThis.fetch=priorFetch;storage.delete(`knott:update-check:${projectBase.href}`);}
@@ -1518,23 +1518,23 @@ test('Updates settings discovers a newer release without staging files and suppo
 await test('browser update review is separate from Publish and requires explicit confirmation',async()=>{
   const priorFetch=globalThis.fetch,originalRequest=GitHubRepository.prototype.request;
   const {sha256}=await import('../workbench/update-installation.js');const hash=s=>sha256(new TextEncoder().encode(s));
-  const old=JSON.stringify({version:'1.2.0'}),next=JSON.stringify({version:'1.2.1'}),path='knott/version.json';
+  const old=JSON.stringify({version:'1.2.1'}),next=JSON.stringify({version:'1.2.2'}),path='knott/version.json';
   const newPath='knott/workbench/example.js', appliedPath='knott/workbench/already.js', changedPath='knott/workbench/changed.js';
   const updated='export const value=2;', original='export const value=1;';
-  const payload=JSON.stringify({format:1,release:'1.2.1',baseRelease:'1.2.0',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next},{path:newPath,before:null,after:await hash(updated),source:updated},{path:appliedPath,before:await hash(original),after:await hash(updated),source:updated},{path:changedPath,before:await hash(original),after:await hash(updated),source:updated}]});
-  const entry={version:'1.2.1',baseRelease:'1.2.0',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v1.2.1',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
-  const final=JSON.stringify({version:'1.2.2'});
-  const payload2=JSON.stringify({format:1,release:'1.2.2',baseRelease:'1.2.1',dataMigration:null,files:[{path,before:await hash(next),after:await hash(final),source:final}]});
-  const entry2={...entry,version:'1.2.2',baseRelease:'1.2.1',tag:'v1.2.2',browserSha256:await hash(payload2)};
+  const payload=JSON.stringify({format:1,release:'1.2.2',baseRelease:'1.2.1',dataMigration:null,files:[{path,before:await hash(old),after:await hash(next),source:next},{path:newPath,before:null,after:await hash(updated),source:updated},{path:appliedPath,before:await hash(original),after:await hash(updated),source:updated},{path:changedPath,before:await hash(original),after:await hash(updated),source:updated}]});
+  const entry={version:'1.2.2',baseRelease:'1.2.1',kind:'checked',dataMigration:null,notes:'Test browser update',tag:'v1.2.2',archive:'update.tar',manifest:'update.json',browserSha256:await hash(payload)};
+  const final=JSON.stringify({version:'1.2.3'});
+  const payload2=JSON.stringify({format:1,release:'1.2.3',baseRelease:'1.2.2',dataMigration:null,files:[{path,before:await hash(next),after:await hash(final),source:final}]});
+  const entry2={...entry,version:'1.2.3',baseRelease:'1.2.2',tag:'v1.2.3',browserSha256:await hash(payload2)};
   const queue=JSON.stringify(knott.changes());assert.equal(queue,'[]');
   let failPackage=true, conflict=true, releaseBlob;const blobGate=new Promise(resolve=>releaseBlob=resolve);
   try{
-    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue-v1.json')?new Response(JSON.stringify({format:1,releases:[entry,entry2]})):String(url).endsWith('/packages/1.2.1.json')?new Response(payload):String(url).endsWith('/packages/1.2.2.json')?(failPackage?new Response('',{status:503}):new Response(payload2)):priorFetch(url,opts);
+    globalThis.fetch=async(url,opts)=>String(url).endsWith('/catalogue-v1.json')?new Response(JSON.stringify({format:1,releases:[entry,entry2]})):String(url).endsWith('/packages/1.2.2.json')?new Response(payload):String(url).endsWith('/packages/1.2.3.json')?(failPackage?new Response('',{status:503}):new Response(payload2)):priorFetch(url,opts);
     GitHubRepository.prototype.request=async function(path){if(path.startsWith('git/commits/'))return {tree:{sha:'a'.repeat(40)}};if(path.startsWith('git/trees/'))return {tree:[['knott/version.json','b'],[appliedPath,'c'],[changedPath,'d']].map(([path,key])=>({path,type:'blob',mode:'100644',sha:key.repeat(40)}))};if(path.startsWith('git/blobs/')){await blobGate;const source=path.endsWith('b'.repeat(40))?old:path.endsWith('c'.repeat(40))?updated:conflict?'customised':original;return {encoding:'base64',content:Buffer.from(source).toString('base64')};}throw Error(path);};
     await withRepositoryUI({},async receipts=>{
       await $('update-settings').fire('click');await click($('project-actions'),'Check for updates');
       assert.match($('project-detail').textContent,/Included releases \(2\)/);
-      const target=$('project-detail').querySelector('select');target.value='next';await target.fire('change');assert.match($('project-detail').textContent,/Next update: 1.2.1/);
+      const target=$('project-detail').querySelector('select');target.value='next';await target.fire('change');assert.match($('project-detail').textContent,/Next update: 1.2.2/);
       const targetAgain=$('project-detail').querySelector('select');targetAgain.value='latest';await targetAgain.fire('change');
       await click($('project-detail'),'Review cumulative update');assert.match($('project-detail').textContent,/Update review failed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'error');assert.equal($('project-detail').inert,false);
       await click($('project-detail'),'Back to updates');failPackage=false;
@@ -1553,7 +1553,7 @@ await test('browser update review is separate from Publish and requires explicit
       confirmAnswer=true;const installing=click($('project-detail'),'Install update');
       try{await settleUI();assert.match($('project-detail').textContent,/Installing update/);assert.match($('project-detail').textContent,/Creating Git commit/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'working');assert.equal($('project-detail').querySelector('progress').hidden,true);assert.equal(receipts.commits.length,0);}
       finally{releaseCommit();await installing;GitHubRepository.prototype.commit=originalCommit;}
-      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 1.2.2');assert.match($('project-detail').textContent,/Update 1\.2\.2 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await settleUI();assert.equal($('publication-status').hidden,false);assert.equal($('publication-status').querySelector('.icon').dataset.icon,'circle-check');assert.equal($('publication-status').querySelector('.publication-label').textContent,'Published');await $('project-close').fire('click');
+      assert.equal(receipts.commits.length,1);assert.equal(receipts.commits[0].message,'Update Knott to 1.2.3');assert.match($('project-detail').textContent,/Update 1\.2\.3 committed/);assert.equal($('project-detail').querySelector('.processing-status').dataset.state,'success');assert.equal(JSON.stringify(knott.changes()),queue);await settleUI();assert.equal($('publication-status').hidden,false);assert.equal($('publication-status').querySelector('.icon').dataset.icon,'circle-check');assert.equal($('publication-status').querySelector('.publication-label').textContent,'Published');await $('project-close').fire('click');
     });
   }finally{globalThis.fetch=priorFetch;GitHubRepository.prototype.request=originalRequest;confirmAnswer=true;}
 });
@@ -1931,7 +1931,7 @@ await test('Fabric composes saved components, previews without writes, and prote
     const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
     const set=async(name,value,event='input')=>{const el=field(name);assert.ok(el,name);el.value=value;await el.fire(event);};
     await click(host,'New Page');await set('page-title','Game dashboard');await set('page-path','dashboard');await set('page-page-type','composed','change');
-    const add=async id=>{const picker=field('page-add-main');const option=picker.children.find(o=>o.textContent.startsWith(id));assert.ok(option,id);picker.value=option.value;await picker.fire('change');const row=picker.parent;await click(row,'Add');};
+    const add=async id=>{const picker=field('page-add-main');const option=picker.querySelectorAll('option').find(o=>o.textContent.startsWith(id));assert.ok(option,id);picker.value=option.value;await picker.fire('change');const row=picker.parent;await click(row,'Add');};
     await add('Game picker');await add('Available games');
     const up=host.querySelectorAll('button').filter(b=>b.getAttribute('aria-label')==='Move component up').at(-1);await up.fire('click');
     await click(host,'Preview');assert.ok(host.textContent.includes('Game dashboard'));assert.ok(host.textContent.indexOf('Available games')<host.textContent.indexOf('Game picker'));assert.equal(knott.changes().length,0);
@@ -1955,7 +1955,7 @@ await test('Fabric chooses declared theme layouts and protects a saved Chain use
     const set=async(name,value,event='input')=>{const el=field(name);assert.ok(el,name);el.value=value;await el.fire(event);};
     await click(host,'New Page');await set('page-title','Choose');await set('page-path','choose');await set('page-page-type','interaction','change');
     assert.ok(field('page-theme-layout').children.some(o=>o.value==='interaction'));await set('page-theme-layout','interaction','change');
-    const picker=field('page-add-main'),option=picker.children.find(o=>o.textContent.startsWith('Choose players'));assert.ok(option);picker.value=option.value;await picker.fire('change');await click(picker.parent,'Add');
+    const picker=field('page-add-main'),option=picker.querySelectorAll('option').find(o=>o.textContent.startsWith('Choose players'));assert.ok(option);picker.value=option.value;await picker.fire('change');await click(picker.parent,'Add');
     await click(host,'Save Page');const page=(await knott.config()).fabric.pages[0];assert.deepEqual(page.themeLayout,{theme:'index',id:'interaction'});assert.deepEqual(page.components,[{kind:'chain',id:'choose',region:'main'}]);
     await assert.rejects(knott.stageFile(chainsPath,'[]'),/missing chain choose/);await click(host,'Remove Page');assert.deepEqual((await knott.config()).fabric.pages,[]);
   }finally{confirmAnswer=true;await $('workbench-view').fire('click');fixtureOverrides.delete(contractPath);fixtureOverrides.delete(templatePath);fixtureOverrides.delete(chainsPath);await knott.resetDrafts();await settleUI();}
@@ -1995,5 +1995,25 @@ await test('Fabric authors and attaches a named Thread with fixed conditions wit
     await click(host,'Pages');await click(host,'New Page');await set('page-title','Azul page');await set('page-path','azul-page');await set('page-page-thread','azul-only','change');await click(host,'Preview');await settleUI();assert.match(host.textContent,/Azul/);assert.doesNotMatch(host.textContent,/Codenames/);
     await click(host,'Edit');await click(host,'Save Page');await settleUI();assert.equal((await knott.config()).fabric.pages[0].thread,'azul-only');assert.deepEqual(knott.changes().map(c=>c.path),['knott.yaml']);
     await assert.rejects(knott.setFabric({threads:[]}),/missing Thread/);await assert.rejects(knott.removeString('games'),/saved Thread/);
+  }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
+});
+
+await test('Fabric toolbar selects Pages and Threads without losing guarded edits, navigation has a dedicated sticky preview',async()=>{
+  await knott.resetDrafts();await settleUI();
+  try{
+    await knott.setFabric({pages:[{id:'first',title:'First',path:'first-page',type:'collection',source:{string:'games'},layout:'list'},{id:'second',title:'Second',path:'second-page',type:'collection',source:{string:'games'},layout:'table'}]});
+    await $('fabric-view').fire('click');await settleUI();const host=$('fabric-workspace');await click(host,'Pages');
+    const field=name=>host.querySelectorAll('input,select').find(n=>n.name===name);
+    const picker=field('fabric-page-picker');assert.ok(picker);assert.equal(picker.querySelector('optgroup').label,'Collection');
+    assert.equal(host.querySelector('.fabric-toolbar').querySelectorAll('button').find(b=>b.textContent==='Threads').querySelector('.icon').dataset.icon,'spool');
+    const title=field('page-title');title.value='Unsaved first';await title.fire('input');confirmAnswer=false;picker.value='second';await picker.fire('change');assert.equal(picker.value,'first');assert.equal(field('page-title').value,'Unsaved first');
+    confirmAnswer=true;picker.value='second';await picker.fire('change');assert.equal(field('page-title').value,'Second');
+    await click(host,'Navigation');assert.equal(host.dataset.mode,'navigation');assert.equal(host.querySelector('.fabric-page-list').hidden,true);
+    await click(host,'Create navigation');const sticky=host.querySelector('.fabric-navigation-sticky');assert.ok(sticky);assert.match(sticky.textContent,/Home/);
+    const label=field('navigation-label-0');label.value='Shelf';await label.fire('input');assert.match(sticky.textContent,/Shelf/);
+    await click(host,'Threads');await click(host,'New Thread');await settleUI();assert.ok(field('fabric-thread-picker'));
+    assert.equal(host.querySelectorAll('button').find(b=>b.textContent==='Remove Thread').querySelector('.icon').dataset.icon,'trash');
+    assert.equal(host.querySelectorAll('button').find(b=>b.textContent==='Save Threads').querySelector('.icon').dataset.icon,'floppy-disk');
+    const css=await readFile(new URL('../workbench/styles/workbench.css',import.meta.url),'utf8');assert.match(css,/@media\(max-width:900px\)[\s\S]*?\.fabric-page-list \{ display:none; \}/);assert.match(css,/\.fabric-navigation-sticky \{ position:sticky; top:0;/);
   }finally{confirmAnswer=true;await $('workbench-view').fire('click');await knott.resetDrafts();await settleUI();}
 });

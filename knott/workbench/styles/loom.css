@@ -192,3 +192,13 @@
 .loom-chain-row-line { min-width:0; }
 .loom-chain-panel { container-type:inline-size; }
 @container (max-width:270px) { .loom-chain-stage { white-space:normal; flex-wrap:wrap; gap:var(--space-1); } .loom-chain-stage>span { overflow-wrap:anywhere; } .loom-chain-stage small { max-width:100%; overflow-wrap:anywhere; } }
+
+/* Authoring hierarchy shared with Fabric: distinct sections, quiet field labels. */
+.loom-config :is(h2,h3),.loom-chain-detail h3,.loom-preview-values h3 { font-size:calc(var(--font-size) * 1.25); font-weight:650; line-height:1.35; letter-spacing:-.02em; }
+.loom-config .loom-conditions>h3:not(:first-child) { margin-top:var(--space-4); }
+.loom-config .loom-conditions,.loom-config .loom-selection { border-top:1px solid var(--border); padding-top:var(--space-4); }
+.loom-config .loom-field-head>label { font-size:var(--label-size); font-weight:500; }
+.loom-selected-kind { flex:none; }
+
+@media(max-width:900px) { .loom-selector>span.loom-selected-kind { display:inline-block; } }
+.loom-chain-stage>.icon { align-self:center; }

@@ -1,13 +1,14 @@
 import {validateAggregate} from '../core/aggregate.js?v=1.2.0';
+import {weaveKinds,weaveKind,weaveOptions,groupedOptions} from './authoring-choices.js?v=1.2.1';
 import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0';
 import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
 import {savedThreads} from '../core/saved-threads.js?v=1.2.0';
 import {mountLoomLayout} from './loom-layout.js?v=04.20.11';
-import {mountChainPanel,stageKind} from './loom-chains.js?v=1.2.0';
+import {mountChainPanel,stageKind} from './loom-chains.js?v=1.2.1';
 import {mountChainPreview} from './loom-chain-preview.js?v=1.2.0';
 import { MATCHER_WEAVE, matcherFields } from '../core/reference-matcher.js?v=04.15';
 import {loadThemeContext, discoverThreads} from '../core/theme-contract.js?v=1.2.0';
-import {threadChoice} from './thread-choice.js?v=1.1.0';
+import {threadChoice} from './thread-choice.js?v=1.2.1';
 import { FILTER_WEAVE } from '../core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { renderFilterEditor } from './loom-filter.js?v=0.6.0-rc.5&patch=04.13';
 import { referenceChoices } from '../core/references.js?v=04.14.1';
@@ -23,7 +24,7 @@ import { inputControl, inputMode, inputContextKeys } from '../../fabric/weaves/i
 
 const copy = value => structuredClone(value);
 const serialise = value => JSON.stringify(value);
-const types = { randomiser: 'Randomiser', filter: 'Filtered list', counter: 'Counter', aggregate: 'Aggregate', form: 'Input', [FILTER_WEAVE]: 'Filter', [MATCHER_WEAVE]: 'Reference matcher' };
+const types = Object.fromEntries(Object.entries(weaveKinds).map(([key,value])=>[key,value.label]));
 const inputControls = { form: 'Form', button: 'Button', number: 'Number', textarea: 'Text area', toggle: 'Toggle' };
 const emptyOperators = new Set(['empty', 'filled']);
 const siteBase = new URL('../../', import.meta.url).pathname;
@@ -111,7 +112,8 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   selector.id = 'loom-weave'; selector.name = 'weave'; selector.setAttribute('aria-label', 'Weave');
   const selectorLabel = el('label', null, 'context-select loom-selector');
   selectorLabel.htmlFor = selector.id;
-  selectorLabel.append(el('span', 'Weave'), selector);
+  const selectedIcon=icon('grid-lines');selectedIcon.className+=' loom-selected-kind';
+  selectorLabel.append(el('span', 'Weave'), selectedIcon, selector);
   const create = button('New weave', () => chooseNew(), 'primary', 'plus'); create.id = 'loom-new';
   create.replaceChildren(icon('plus'),el('span','New weave','loom-new-label'));create.setAttribute('aria-label','New weave');create.title='New weave';
   const saveButton = button('Save', () => save(), 'primary', 'floppy-disk'); saveButton.id = 'loom-save';
@@ -251,12 +253,14 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   function updateOptions() {
     selector.replaceChildren();
     if (!selected) selector.append(option('', stageEdit?`Chain stage · ${stageEdit.name}`:current?.name?.trim() || 'New weave'));
-    for (const item of saved) selector.append(option(item.id, item.name || item.id));
+    groupedOptions(selector,weaveOptions(saved));
+    selectedIcon.dataset.icon=weaveKind(current?.type).icon;
     if (selected && !saved.some(item => item.id === selected)) selector.append(option(selected, `${current.name || selected} — missing`));
     selector.value = selected;
   }
   function updateControls() {
     if (!alive) return;
+    selectedIcon.dataset.icon=weaveKind(current?.type).icon;
     root.setAttribute('aria-busy', String(busy || chainPreviewBusy || refreshing || sourceLoading || waitingForRecords()));
     saveButton.disabled = busy || chainPreviewBusy || refreshing || sourceLoading || waitingForRecords() || !!problem() || ((!!selected||!!stageEdit) && !dirty()) || (!!stageEdit&&!stageKind(current));
     saveButton.setAttribute('aria-label',stageEdit?'Apply stage settings':'Save');saveButton.title=stageEdit?'Apply stage settings':'Save';

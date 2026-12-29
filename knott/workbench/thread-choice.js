@@ -1,3 +1,4 @@
+import {groupedOptions} from './authoring-choices.js?v=1.2.1';
 import {el} from './dom.js';
 
 /** A known-Thread selector with the original manual name escape hatch. */
@@ -13,7 +14,7 @@ export function threadChoice({config,key,choices,field,option,textControl,change
   if(matching.length){
     select=el('select');select.name=`${key}-choice`;
     if(!required)select.append(option('','Independent'));
-    for(const item of matching)select.append(option(item.name,`${item.name} — ${item.origins.find(o=>o.kind==='saved'||o.kind==='theme')?.label||'Saved Weaves'}`));
+    groupedOptions(select,matching.map(item=>({value:item.name,label:item.name,group:item.origins.some(o=>o.kind==='saved')?'Saved Threads':item.origins.some(o=>o.kind==='theme')?'Theme Threads':'Weave connections'})));
     // A colon cannot occur in a valid Thread name.
     select.append(option(':custom','Enter a Thread name…'));
     select.addEventListener('change',async()=>{

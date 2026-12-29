@@ -64,3 +64,9 @@
 
 .icon[data-icon="monitor"] { --icon-url:url("../icons/monitor.svg"); }
 .icon[data-icon="undo"] { --icon-url:url("../icons/undo.svg"); }
+
+.icon[data-icon="fabric"] { --icon-url:url("../icons/fabric.svg"); }
+.icon[data-icon="files"] { --icon-url:url("../icons/files.svg"); }
+.icon[data-icon="spool"] { --icon-url:url("../icons/spool.svg"); }
+.icon[data-icon="hash"] { --icon-url:url("../icons/hash.svg"); }
+.icon[data-icon="chart-column"] { --icon-url:url("../icons/chart-column.svg"); }

@@ -1,6 +1,7 @@
+import {weaveOptions,groupedOptions,weaveKind} from './authoring-choices.js?v=1.2.1';
 import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
 import {parse} from '../core/yaml.js';
-import {el, button} from './dom.js';
+import {el, button, icon} from './dom.js';
 import {formField,toggle} from './forms.js';
 import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.2.0';
 import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=1.2.0';
@@ -134,15 +135,15 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
           if(!ids.length)list.append(el('p','No Weaves placed.','field-hint'));
           const save=next=>{set(id,'regions',def.id,next);draw();};
           ids.forEach((weave,index)=>{
-            const row=el('div',null,'region-item'),label=el('span',savedWeaves.find(w=>w.id===weave)?.name||weave);
+            const row=el('div',null,'region-item'),item=savedWeaves.find(w=>w.id===weave),label=el('span',item?.name||weave,'fabric-component-label');label.prepend(icon(weaveKind(item?.type).icon));
             const move=delta=>{const next=[...ids];[next[index],next[index+delta]]=[next[index+delta],next[index]];save(next);};
             const up=button('Move up',()=>move(-1),'','arrow-up'),down=button('Move down',()=>move(1),'','arrow-down'),remove=button('Remove',()=>save(ids.filter((_,i)=>i!==index)),'','xmark');
             up.disabled=index===0||!!weaveError;down.disabled=index===ids.length-1||!!weaveError;remove.disabled=!!weaveError;
             for(const [control,action] of [[up,'Move up'],[down,'Move down'],[remove,'Remove']]){control.setAttribute('aria-label',`${action}: ${label.textContent}`);}
             row.append(label,up,down,remove);list.append(row);
           });
-          const options=[{value:'',label:'Choose a Weave'},...savedWeaves.filter(w=>!ids.includes(w.id)).map(w=>({value:w.id,label:w.name||w.id}))];
-          let choice='';const picker=formField('Add Weave','',value=>{choice=value;add.disabled=!choice||!!weaveError;},{options});picker.input.name=`theme-region-${def.id}`;
+          const options=[{value:'',label:'Choose a Weave'},...weaveOptions(savedWeaves.filter(w=>!ids.includes(w.id)))];
+          let choice='';const picker=formField('Add Weave','',value=>{choice=value;add.disabled=!choice||!!weaveError;},{options});picker.input.name=`theme-region-${def.id}`;picker.input.replaceChildren();groupedOptions(picker.input,options);picker.input.value='';
           const add=button('Add',()=>{if(choice&&!ids.includes(choice))save([...ids,choice]);},'','plus');add.disabled=true;picker.input.disabled=!!weaveError||options.length===1;addRow.append(picker.wrapper,add);
         }
         draw();body.append(group);

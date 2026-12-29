@@ -59,3 +59,5 @@ To add an icon, place its SVG and relevant license here and declare its URL in `
 `lock.svg` is a local outline symbol for local access settings.
 
 `trash.svg`, `monitor.svg` and `undo.svg` use original local rounded outline geometry (04.20.10). The trash icon replaces the former solid Font Awesome asset; existing action labels and names are unchanged.
+
+The 1.2.1 Fabric, files, hash and chart-column outline symbols are local Knott drawings. Spool is from Lucide (ISC; see LUCIDE-LICENSE.txt).
