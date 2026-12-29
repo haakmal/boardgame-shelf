@@ -1,7 +1,8 @@
 format: 1
 name: Boardgame Shelf
-version: "01.15"
-description: Cover-led catalogue with connected filters, picker and play history.
+version: "01.16"
+description: Cover-led catalogue, connected play interactions and authored Fabric Pages.
+navigation: true
 settings:
   - key: title
     group: appearance
@@ -177,3 +178,22 @@ chrome:
     label: Collection link
     kind: link
     defaultLabel: Collection
+
+layouts:
+  page:
+    - id: history
+      label: Play history
+      template: layouts/history.html
+      types: [collection]
+    - id: collection
+      label: Shelf collection
+      template: layouts/collection.html
+      types: [collection]
+    - id: content
+      label: Editorial page
+      template: layouts/content.html
+      types: [content]
+    - id: composed
+      label: Overview
+      template: layouts/composed.html
+      types: [composed, interaction]

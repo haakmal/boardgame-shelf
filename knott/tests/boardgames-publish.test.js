@@ -125,8 +125,8 @@ async function assertAssetGraph(root, site, html, output) {
     if (url.pathname === `${site.pathname}${theme}/boot.js`) bootstrap = url;
   }
   assert.ok(bootstrap, `${output}: a stable theme loader is included`);
-  assert.equal(bootstrap.search, '?v=boardgames-01.15', 'Published loader is pinned to this build.');
-  const marker=doc.createElement('meta');marker.setAttribute('name','knott-theme-startup');marker.setAttribute('content','boardgames-01.15');doc.head.append(marker);
+  assert.equal(bootstrap.search, '?v=boardgames-01.16', 'Published loader is pinned to this build.');
+  const marker=doc.createElement('meta');marker.setAttribute('name','knott-theme-startup');marker.setAttribute('content','boardgames-01.16');doc.head.append(marker);
   const started = await bootBoardgames({loadStyle:async(link,href)=>link.setAttribute('href',href),document: doc, moduleURL: bootstrap.href, storage: null, now: () => 0,
     fetcher: async (url, options) => {
       assert.fail('A pinned published page must not fetch release.json.');
@@ -137,12 +137,12 @@ async function assertAssetGraph(root, site, html, output) {
   await localFile(new URL(started.styleURL));
   const app = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/assets/app.js`);
   assert.ok(app, `${output}: theme application is included`);
-  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.15');
-  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.15');
+  assert.equal(new URL(app).searchParams.get('v'), 'boardgames-01.16');
+  assert.equal(new URL(started.styleURL).searchParams.get('v'), 'boardgames-01.16');
   for (const file of ['assets/app.js', 'assets/model.js', 'settings.js', 'assets/fields.js', 'assets/layout.js', 'assets/icons.js', 'assets/appearance.js']) {
     const url = [...modules].find(value => new URL(value).pathname === `${site.pathname}${theme}/${file}`);
     assert.ok(url, `${output}: ${file} resolves`);
-    assert.equal(new URL(url).searchParams.get('v'), file==='assets/app.js' ? 'boardgames-01.15' : file==='settings.js' ? 'boardgames-01.11' : ['assets/model.js','assets/fields.js'].includes(file) ? 'boardgames-01.10.1' : 'boardgames-01.13', `${output}: ${file} uses this release`);
+    assert.equal(new URL(url).searchParams.get('v'), file==='assets/app.js' ? 'boardgames-01.16' : file==='settings.js' ? 'boardgames-01.11' : ['assets/model.js','assets/fields.js'].includes(file) ? 'boardgames-01.10.1' : 'boardgames-01.13', `${output}: ${file} uses this release`);
   }
   assert.ok([...modules].some(value => new URL(value).pathname === `${site.pathname}fabric/weaves/runtime.js` && new URL(value).searchParams.get('patch') === '04.15'));
   const cores = [...modules].filter(value => new URL(value).pathname === `${site.pathname}knott/core/knott.js`);
@@ -183,7 +183,7 @@ for (const basePath of ['/Knott/', '/renamed-fork/']) {
       assert.match(html, /class="bg-published-preview"/);
       assert.match(html, /class="bg-preview-shelf"/);
       assert.match(html, /class="bg-preview-table"/);
-      assert.match(html, /rel="modulepreload"[^>]*assets\/app\.js\?v=boardgames-01.15/);
+      assert.match(html, /rel="modulepreload"[^>]*assets\/app\.js\?v=boardgames-01.16/);
       assert.doesNotMatch(html, /rel="modulepreload"[^>]*(?:assets\/chains\.js|weaves\/chain-session\.js)/);
       assert.match(html, /rel="preload" as="fetch"/);
       assert.match(html, /src="https:\/\/images\.example\.test\/azul\.png"/);
@@ -224,5 +224,54 @@ test('published custom game titles are escaped once and template-like names rema
 });
 
  test('unbuilt pages retain the release probe and stable wrapper; failed boot preserves static content',async()=>{
- const {doc,hooks}=boardgameDocument();doc.baseURI='https://example.test/fork/';const moduleURL='https://example.test/fork/fabric/themes/boardgames/boot.js';let reads=0,imports=[];const ok=await bootBoardgames({document:doc,moduleURL,storage:null,now:()=>1,fetcher:async url=>{reads++;assert.match(url,/release\.json\?check=1/);return {ok:true,json:async()=>({version:'01.15'})};},loadModule:async url=>imports.push(url)});assert.equal(ok.ok,true);assert.equal(reads,1);assert.match(imports[0],/boardgames\/app\.js\?v=boardgames-01.15/);const failure=await bootBoardgames({document:doc,moduleURL,storage:null,fetcher:async()=>({ok:false,status:503}),loadModule:()=>assert.fail('Must not import on failed release probe')});assert.equal(failure.ok,false);assert.equal(hooks.static.hidden,false);assert.match(hooks.status.textContent,/Could not load/);
+ const {doc,hooks}=boardgameDocument();doc.baseURI='https://example.test/fork/';const moduleURL='https://example.test/fork/fabric/themes/boardgames/boot.js';let reads=0,imports=[];const ok=await bootBoardgames({document:doc,moduleURL,storage:null,now:()=>1,fetcher:async url=>{reads++;assert.match(url,/release\.json\?check=1/);return {ok:true,json:async()=>({version:'01.16'})};},loadModule:async url=>imports.push(url)});assert.equal(ok.ok,true);assert.equal(reads,1);assert.match(imports[0],/boardgames\/app\.js\?v=boardgames-01.16/);const failure=await bootBoardgames({document:doc,moduleURL,storage:null,fetcher:async()=>({ok:false,status:503}),loadModule:()=>assert.fail('Must not import on failed release probe')});assert.equal(failure.ok,false);assert.equal(hooks.static.hidden,false);assert.match(hooks.status.textContent,/Could not load/);
  });
+
+// These pages are authored through Fabric, not hardcoded by the theme.
+for (const basePath of ['/Knott/', '/renamed-fork/']) {
+  test(`Fabric Pages use Boardgame Shelf layouts and managed navigation under ${basePath}`, async t => {
+    const {root,placements}=await fixture(t);
+    const config=parse(await read(root,'knott.yaml'));
+    config.fabric.threads=[{id:'abstract-games',name:'Abstract games',source:'games',filters:[{field:'min_players',operator:'gte',value:2},{field:'categories',operator:'contains',value:'Abstract'}]}];
+    const page=(id,title,type,source,layout,extra={})=>({id,title,path:id,type,source,themeLayout:{theme:'boardgames',id:layout},...extra});
+    config.fabric.pages=[
+      page('history','Play history','collection',{string:'plays'},'history',{layout:'table'}),
+      page('selected','Selected games','collection',{string:'games'},'collection',{layout:'table',thread:'abstract-games',components:[{kind:'weave',id:'available-games-count',region:'before',thread:true}]}),
+      page('featured','Featured game','content',{string:'games',knot:'azul'},'content'),
+      page('statistics','Statistics','composed',{},'composed',{components:[{kind:'weave',id:placements[0].id,region:'main'},{kind:'weave',id:'available-games-count',region:'main'}]}),
+      page('picker','Pick a game','interaction',{},'composed',{components:[{kind:'weave',id:'available-game-picker',region:'main'}]})
+    ];
+    config.fabric.navigation=[{label:'Shelf',target:{kind:'home'}},...config.fabric.pages.map(p=>({label:p.title,target:{kind:'page',id:p.id}}))];
+    await write(root,'knott.yaml',config);
+    const before=await read(root,'knott.yaml'), games=await read(root,'data/strings/games.yaml');
+    await publish({root,baseURL:`https://example.test${basePath}`});
+    for(const [output,active] of [['index.html','Shelf'],['library/games/index.html',null],['library/games/blue-tiles/index.html',null],...config.fabric.pages.map(p=>[`${p.path}/index.html`,p.title])]){
+      const html=await read(root,`dist/${output}`);
+      assert.match(html,/class="bg-page-nav"/);
+      assert.ok(html.includes(`href="${basePath}history/"`));
+      assert.ok(html.includes(`href="${basePath}selected/"`));
+      if(active)assert.ok(html.includes(`aria-current="page">${active}</a>`));
+      else assert.doesNotMatch(html,/aria-current="page"/);
+    }
+    for(const p of config.fabric.pages){
+      const html=await read(root,`dist/${p.path}/index.html`);
+      assert.ok(html.includes(`bg-authored-${p.themeLayout.id}`));
+      assert.ok(html.includes(`${basePath}fabric/themes/boardgames/assets/page.js?v=boardgames-01.16`));
+      assert.ok(html.includes(`${basePath}fabric/themes/boardgames/style.css?v=boardgames-01.16`));
+      assert.doesNotMatch(html,/data-bg-page="(?:catalog|detail)"|boardgames\/boot\.js|boardgames\/assets\/app\.js/);
+    }
+    const history=await read(root,'dist/history/index.html');
+    assert.match(history,/<table>/);assert.match(history,/>Azul<\/span>/);assert.match(history,/2026-12-07/);assert.match(history,/>3<\/td>/);
+    const selected=await read(root,'dist/selected/index.html');
+    assert.match(selected,/data-knott-page-collection/);assert.match(selected,/data-knott-weave="available-games-count" data-knott-thread="abstract-games"/);assert.match(selected,/>Azul<\/a>/);assert.doesNotMatch(selected,/>Root<\/a>/);
+    const stats=await read(root,'dist/statistics/index.html');assert.match(stats,/data-knott-weave="fixture-home-counter"/);assert.match(stats,/data-knott-weave="available-games-count"/);assert.match(stats,/fabric\/weaves\/embed\.js\?v=1\.1\.0/);
+    const picker=await read(root,'dist/picker/index.html');assert.match(picker,/data-knott-weave="available-game-picker"/);
+    assert.match(await read(root,'dist/featured/index.html'),/<strong>Before play<\/strong>/);
+    assert.equal(await read(root,'knott.yaml'),before);assert.equal(await read(root,'data/strings/games.yaml'),games);
+    delete config.fabric.navigation;await write(root,'knott.yaml',config);await publish({root,baseURL:`https://example.test${basePath}`});
+    assert.match(await read(root,'dist/history/index.html'),/<!--knott:navigation-->/);
+    assert.match(await read(root,'dist/history/index.html'),new RegExp(`href="${basePath}">Shelf</a>`));
+    config.fabric.navigation=[];await write(root,'knott.yaml',config);await publish({root,baseURL:`https://example.test${basePath}`});
+    assert.match(await read(root,'dist/history/index.html'),/<nav class="bg-page-nav" aria-label="Site navigation"><\/nav>/);
+  });
+}

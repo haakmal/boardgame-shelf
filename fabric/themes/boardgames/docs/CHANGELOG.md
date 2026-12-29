@@ -1,3 +1,10 @@
+## 01.16 — Fabric Pages
+
+- Opt-in managed navigation and shared theme Page layouts for history, collections, editorial content and composed interactions.
+- Authored Pages reuse Knott 1.1 rendering and Page Threads, with independent appearance controls.
+- Existing progressive catalogue and play logging unchanged.
+- Root homepage remains project-owned; add the navigation slot explicitly.
+
 # 01.15 — Headless Chains
 
 - Remove the experimental catalogue Chain panel. Direct play uses the existing Played area, with a player count and explicit Record play action.
