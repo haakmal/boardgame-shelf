@@ -16,7 +16,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
   const sidebar=el('aside',null,'fabric-page-list'), detail=el('section',null,'fabric-page-detail');
   const toolbar=el('div',null,'fabric-toolbar');
   host.replaceChildren(toolbar,sidebar,detail);
-  function mark(value){dirty=value;onDirty();}
+  function mark(value){dirty=value;for(const control of toolbar.querySelectorAll('button'))if(control.dataset.fabricDirty==='true')control.disabled=!dirty;onDirty();}
   function canLeave(){return !busy&&(!dirty||confirm('Discard the unsaved Fabric changes?'));}
   function open(id){threadDraft=clone(savedThreads(config));if(!threadDraft.some(t=>t.id===threadSelected))threadSelected=threadDraft[0]?.id||null;nav=clone(siteNavigation(config,pages));preview=false;selected=id;form=id?clone(pages.find(p=>p.id===id)):null;mark(false);render();}
   async function refresh(){
@@ -74,23 +74,23 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
     section.append(el('h3',region==='before'?'Before content':region==='after'?'After content':'Main content'));
     const items=placements(region);
     for(const [i,c] of items.entries()){
-      const row=el('div',null,'fabric-component-row');
+      const entry=el('div',null,'fabric-placement');const row=el('div',null,'fabric-component-row');
       const label=el('span',null,'fabric-component-label');label.append(icon(componentKind(c).icon),el('span',componentName(c)),el('small',kindLabel(c),'muted'));row.append(label);
       function move(delta){if(i+delta<0||i+delta>=items.length)return;const a=form.components.indexOf(c),b=form.components.indexOf(items[i+delta]);[form.components[a],form.components[b]]=[form.components[b],form.components[a]];mark(true);render();}
       const action=(label,fn,glyph)=>{const b=button('',fn,'icon-button',glyph);b.title=label;b.setAttribute('aria-label',label);return b;};
       const up=action('Move component up',()=>move(-1),'arrow-up'),down=action('Move component down',()=>move(1),'arrow-down');up.disabled=i===0;down.disabled=i===items.length-1;
       row.append(up,down,action('Remove component',()=>{form.components=form.components.filter(item=>item!==c);mark(true);render();},'trash'));
-      section.append(row);
+      entry.append(row);section.append(entry);
       const thread=savedThreads(config).find(t=>t.id===form.thread),item=catalogues.weaves.find(w=>w.id===c.id);
       if(c.kind==='weave'&&thread&&connectableWeave(item)&&item.source===thread.source){
-        const label=el('label',null,'fabric-thread-check'),input=el('input');input.type='checkbox';input.checked=c.thread===true;input.setAttribute('aria-label',`Connect ${componentName(c)} to Page Thread`);
-        input.addEventListener('change',()=>{if(input.checked)c.thread=true;else delete c.thread;mark(true);});label.append(input,el('span','Use Page Thread'));section.append(label);
+        const label=el('label',null,'checkbox-label fabric-thread-check'),input=el('input');input.type='checkbox';input.checked=c.thread===true;input.setAttribute('aria-label',`Connect ${componentName(c)} to Page Thread`);
+        input.addEventListener('change',()=>{if(input.checked)c.thread=true;else delete c.thread;mark(true);});label.append(input,el('span','Use Page Thread'));entry.append(label);
       }
     }
     if(form.type==='interaction'&&items.length){detail.append(section);return;}
     const choices=[];
     for(const kind of ['weave','chain'])for(const item of catalogues[kind==='weave'?'weaves':'chains'])if(!(form.components||[]).some(c=>c.kind===kind&&c.id===item.id))choices.push({kind,id:item.id,name:item.name||item.id,type:item.type});
-    const row=el('div',null,'fabric-component-row'), picker=el('select');picker.name=`page-add-${region}`;picker.setAttribute('aria-label',`Add ${region} component`);
+    const row=el('div',null,'fabric-component-row fabric-component-add'), picker=el('select');picker.name=`page-add-${region}`;picker.setAttribute('aria-label',`Add ${region} component`);
     groupedOptions(picker,[{value:'',label:'Choose component…'},...choices.map((c,i)=>({value:String(i),label:c.name,group:c.kind==='chain'?'Chains':weaveKind(c.type).label})).sort((a,b)=>a.group.localeCompare(b.group)||a.label.localeCompare(b.label))]);picker.value='';picker.disabled=!choices.length;
     const add=button('Add',()=>{if(picker.value==='')return;const c=choices[Number(picker.value)];if(!c)return;(form.components??=[]).push({kind:c.kind,id:c.id,region});mark(true);render();},'','plus');add.disabled=true;picker.addEventListener('change',()=>{add.disabled=picker.value==='';});row.append(picker,add);section.append(row);detail.append(section);
   }
@@ -129,7 +129,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
     if(nav!==null){previewPanel.append(el('h3','Menu preview'),previewBox);detail.append(previewPanel);drawNavigationPreview();}
     if(contract?.navigation!==true)detail.append(el('p','This theme has not opted into managed navigation. Neutral Pages use this menu; existing theme menus are unchanged.','hint'));
     if(nav===null){
-      detail.append(el('p','Using the theme’s default navigation.','hint'),button('Create navigation',()=>{nav=[{label:'Home',target:{kind:'home'}}];mark(true);render();},'','plus'));
+      detail.append(el('p','Using the theme’s default navigation.','hint'));
     }else{
       const choices=[{label:'Home',target:{kind:'home'}},...pages.map(p=>({label:p.title,target:{kind:'page',id:p.id}})),...Object.entries(config.strings).filter(([id])=>stringPath(config,id)!==null).map(([id,d])=>({label:d.label||id,target:{kind:'string',id}})),{label:'External URL',target:{kind:'external',url:''}}];
       const key=t=>t.kind+(t.id?':'+t.id:'');
@@ -149,12 +149,9 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
         if(item.target.kind==='external'){const url=el('input');url.type='url';url.name=`navigation-url-${i}`;url.value=item.target.url;url.placeholder='https://example.com/';url.addEventListener('input',()=>{item.target.url=url.value;mark(true);drawNavigationPreview();});label('URL',url);}
         detail.append(group);
       }
-      detail.append(button('Add link',()=>{nav.push({label:'New link',target:{kind:'home'}});mark(true);render();},'','plus'));
       if(!nav.length)detail.append(el('p','No links. The managed menu will be empty.','hint'));
     }
     function drawNavigationPreview(){previewBox.replaceChildren();if(nav===null)return;try{const items=resolveNavigation({...config,fabric:{...config.fabric,navigation:nav}});for(const item of items){const label=el('span',item.label);label.title=item.href;previewBox.append(label);}if(!items.length)previewBox.append(el('span','No links','muted'));}catch(error){previewBox.append(el('p',error.message,'hint'));}}
-    const actions=el('div',null,'fabric-page-actions');actions.append(button('Save Navigation',saveNavigation,'primary','floppy-disk'),button('Discard',()=>{mark(false);void refresh().catch(e=>notify(e.message,'error'));},'quiet','xmark'));
-    if(nav!==null)actions.append(button('Use theme default',()=>{if(!confirm('Restore the theme’s default menu?'))return;nav=null;mark(true);render();},'quiet','undo'));detail.append(actions);
   }
   function clearPageThread(){delete form.thread;for(const c of form.components||[])delete c.thread;}
   async function saveThreads(){
@@ -175,7 +172,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
   }
   async function renderThreads(ticket){
     for(const t of threadDraft){const b=button('',()=>{threadSelected=t.id;render();},'fabric-page-row');b.append(el('span',t.name||'New Thread','fabric-row-title'),el('span',config.strings[t.source]?.label||t.source,'muted'));b.setAttribute('aria-pressed',String(t.id===threadSelected));sidebar.append(b);}
-    const t=threadDraft.find(t=>t.id===threadSelected);let remove;
+    const t=threadDraft.find(t=>t.id===threadSelected);
     detail.append(el('h2',t?'Edit Thread':'Saved Threads'));
     if(t){
       const name=el('input');name.name='thread-name';name.value=t.name;name.addEventListener('input',()=>{t.name=name.value;mark(true);});field('Name',name);
@@ -203,25 +200,32 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
         detail.append(button('Add condition',()=>{t.filters.push(initial(fields.find(f=>f.name!=='id')||fields[0]));mark(true);render();},'','plus'));
       }catch(e){if(ticket===draw)detail.append(el('p',e.message,'hint'));}
       if(ticket!==draw)return;
-      remove=button('Remove Thread',()=>{if(!confirm('Remove this Thread definition?'))return;threadDraft=threadDraft.filter(x=>x!==t);threadSelected=threadDraft[0]?.id||null;mark(true);render();},'destructive','trash');
     }else detail.append(el('p','Create a reusable filtered collection.','hint'));
     if(ticket!==draw)return;
-    const actions=el('div',null,'fabric-page-actions');actions.append(button('Save Threads',()=>persist(),'primary','floppy-disk'),button('Discard',()=>{mark(false);void refresh().catch(e=>notify(e.message,'error'));},'quiet','xmark'));if(remove)actions.append(remove);detail.append(actions);
   }
   let draw=0;
   function render(){
     const ticket=++draw;toolbar.replaceChildren();sidebar.replaceChildren();detail.replaceChildren();
     host.dataset.mode=mode;sidebar.hidden=mode==='navigation';
     const modes=el('div',null,'ui-view-switch fabric-mode-switch');modes.setAttribute('role','group');modes.setAttribute('aria-label','Fabric sections');
-    for(const [label,value,glyph] of [['Pages','pages','files'],['Navigation','navigation','menu'],['Threads','threads','spool']]){const b=button(label,()=>{if(mode===value||!canLeave())return;mode=value;open(selected);},'',glyph);b.setAttribute('aria-pressed',String(mode===value));modes.append(b);}toolbar.append(modes);
+    for(const [label,value,glyph] of [['Pages','pages','files'],['Navigation','navigation','menu'],['Threads','threads','spool']]){const b=button(label,()=>{if(mode===value||!canLeave())return;mode=value;open(selected);},'',glyph);b.replaceChildren(icon(glyph),el('span',label,'fabric-mode-label'));b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(mode===value));modes.append(b);}toolbar.append(modes);
     if(mode!=='navigation'){
       const isPage=mode==='pages',picker=el('select');picker.name=isPage?'fabric-page-picker':'fabric-thread-picker';picker.setAttribute('aria-label',isPage?'Select Page':'Select Thread');picker.className='fabric-mobile-picker';
       const entries=isPage?pages.map(p=>({value:p.id,label:p.title,group:titleCase(p.type)})):threadOptions(threadDraft,config.strings);
       const value=isPage?selected||'':threadSelected||'';
       groupedOptions(picker,[{value:'',label:isPage?(form&&!selected?'New Page':'Choose a Page'):'Choose a Thread'},...entries]);picker.value=value;
       picker.addEventListener('change',()=>{if(!picker.value||(isPage&&!canLeave())){picker.value=value;return;}if(isPage)open(picker.value);else{threadSelected=picker.value;render();}toolbar.querySelector('select')?.focus({preventScroll:true});});
-      toolbar.append(picker,button(isPage?'New Page':'New Thread',isPage?add:addThread,'primary','plus'));
+      const pickerRow=el('div',null,'fabric-picker-row');const create=button(isPage?'New Page':'New Thread',isPage?add:addThread,'primary','plus');create.className+=' fabric-create';pickerRow.append(picker,create);toolbar.append(pickerRow);
+    }else{
+      const pickerRow=el('div',null,'fabric-picker-row');const create=button(nav===null?'Create navigation':'Add link',()=>{if(nav===null)nav=[{label:'Home',target:{kind:'home'}}];else nav.push({label:'New link',target:{kind:'home'}});mark(true);render();},nav===null?'primary':'quiet','plus');create.className+=' fabric-create';pickerRow.append(create);toolbar.append(pickerRow);
     }
+    const actions=el('div',null,'fabric-toolbar-actions');
+    function action(label,fn,style,glyph,dirtyOnly=false){const b=button(label,fn,style,glyph);b.replaceChildren(icon(glyph),el('span',label,'fabric-action-label'));b.setAttribute('aria-label',label);b.title=label;if(dirtyOnly){b.dataset.fabricDirty='true';b.disabled=!dirty;}actions.append(b);return b;}
+    if(mode!=='pages'||form){action(mode==='pages'?'Save Page':mode==='threads'?'Save Threads':'Save Navigation',()=>persist(),'primary','floppy-disk',true);action('Discard',()=>{mark(false);void refresh().catch(e=>notify(e.message,'error'));},'quiet','xmark',true);}
+    if(mode==='pages'&&selected)action('Remove Page',()=>persist(true),'destructive','trash');
+    if(mode==='threads'&&threadDraft.some(t=>t.id===threadSelected))action('Remove Thread',()=>{if(!confirm('Remove this Thread definition?'))return;threadDraft=threadDraft.filter(x=>x.id!==threadSelected);threadSelected=threadDraft[0]?.id||null;mark(true);render();},'destructive','trash');
+    if(mode==='navigation'&&nav!==null)action('Use theme default',()=>{if(!confirm('Restore the theme’s default menu?'))return;nav=null;mark(true);render();},'quiet','undo');
+    toolbar.append(actions);
     if(mode==='navigation'){renderNavigation();return;}
     if(mode==='threads'){void renderThreads(ticket);return;}
     for(const p of pages){const item=button('',()=>{if(canLeave())open(p.id);},'fabric-page-row');item.append(el('span',p.title,'fabric-row-title'),el('span',`/${p.path}/`,'muted'));item.setAttribute('aria-pressed',String(selected===p.id));sidebar.append(item);}
@@ -267,9 +271,6 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
     if(!layouts.length)detail.append(el('p','This theme has no declared Page layouts. Neutral layout is available.','hint'));
     detail.append(el('h2','Components'));
     for(const region of (form.type==='interaction'?['main']:hasPageSource(form)?['before','after']:pageRegions))editComponents(region);
-    const actions=el('div',null,'fabric-page-actions');actions.append(button('Save Page',()=>persist(),'primary','floppy-disk'),button('Discard',()=>{mark(false);void refresh().catch(e=>notify(e.message,'error'));},'quiet','xmark'));
-    if(selected)actions.append(button('Remove Page',()=>persist(true),'destructive','trash'));
-    detail.append(actions);
   }
   return {refresh,save:()=>persist(),isDirty:()=>dirty,focus:()=>host.focus(),get loaded(){return loaded;}};
 }

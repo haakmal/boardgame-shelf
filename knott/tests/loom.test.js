@@ -1188,12 +1188,12 @@ await test('Loom authors relational aggregates using related schema fields and c
  await view.edit('aggregateRelationMode','coverage','change');assert.ok(view.host.querySelector('.knott-aggregate-donut'));assert.deepEqual(view.knott.changes(),[]);await view.click('Save');const item=(await view.saved()).find(w=>w.name==='Collection coverage');assert.deepEqual(item.aggregate,{operation:'count',relation:'play_records',relationMode:'coverage'});assert.equal(item.chart,'donut');view.controller.destroy();
 });
 
-await test('Grouped Weave picker retains IDs and updates selected type icon',async()=>{
+await test('Grouped Weave picker retains IDs without a redundant toolbar icon',async()=>{
   const v=await setup({items:[...initial,{id:'other-count',name:'Another count',type:'counter',source:'games'}]});
   const picker=v.byId('loom-weave');const groups=Array.from(picker.querySelectorAll('optgroup'));
   assert.deepEqual(groups.map(g=>g.label),['Counter','Randomiser']);
   assert.deepEqual(Array.from(groups[0].querySelectorAll('option')).map(o=>o.value),['other-count','game-count']);
-  assert.equal(v.host.querySelector('.loom-selected-kind').dataset.icon,'shuffle');
+  assert.equal(v.host.querySelector('.loom-selected-kind'),null);assert.equal(v.host.querySelector('.loom-weave-head')?.querySelector('h2')?.textContent,'Weaves');
   await v.edit('weave','other-count','change');assert.equal(v.byId('loom-weave').value,'other-count');
-  assert.equal(v.host.querySelector('.loom-selected-kind').dataset.icon,'hash');assert.equal(v.controller.isDirty(),false);v.controller.destroy();
+  assert.equal(v.host.querySelector('.loom-selected-kind'),null);assert.equal(v.controller.isDirty(),false);v.controller.destroy();
 });

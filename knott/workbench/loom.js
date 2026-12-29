@@ -1,5 +1,5 @@
 import {validateAggregate} from '../core/aggregate.js?v=1.2.0';
-import {weaveKinds,weaveKind,weaveOptions,groupedOptions} from './authoring-choices.js?v=1.2.1';
+import {weaveKinds,weaveOptions,groupedOptions} from './authoring-choices.js?v=1.2.1';
 import {renderAggregateEditor} from './loom-aggregate.js?v=1.2.0';
 import {createThreadRegistry} from '../core/threads.js?v=1.1.0';
 import {savedThreads} from '../core/saved-threads.js?v=1.2.0';
@@ -112,8 +112,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   selector.id = 'loom-weave'; selector.name = 'weave'; selector.setAttribute('aria-label', 'Weave');
   const selectorLabel = el('label', null, 'context-select loom-selector');
   selectorLabel.htmlFor = selector.id;
-  const selectedIcon=icon('grid-lines');selectedIcon.className+=' loom-selected-kind';
-  selectorLabel.append(el('span', 'Weave'), selectedIcon, selector);
+  selectorLabel.append(el('span', 'Weave'), selector);
   const create = button('New weave', () => chooseNew(), 'primary', 'plus'); create.id = 'loom-new';
   create.replaceChildren(icon('plus'),el('span','New weave','loom-new-label'));create.setAttribute('aria-label','New weave');create.title='New weave';
   const saveButton = button('Save', () => save(), 'primary', 'floppy-disk'); saveButton.id = 'loom-save';
@@ -254,13 +253,11 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
     selector.replaceChildren();
     if (!selected) selector.append(option('', stageEdit?`Chain stage · ${stageEdit.name}`:current?.name?.trim() || 'New weave'));
     groupedOptions(selector,weaveOptions(saved));
-    selectedIcon.dataset.icon=weaveKind(current?.type).icon;
     if (selected && !saved.some(item => item.id === selected)) selector.append(option(selected, `${current.name || selected} — missing`));
     selector.value = selected;
   }
   function updateControls() {
     if (!alive) return;
-    selectedIcon.dataset.icon=weaveKind(current?.type).icon;
     root.setAttribute('aria-busy', String(busy || chainPreviewBusy || refreshing || sourceLoading || waitingForRecords()));
     saveButton.disabled = busy || chainPreviewBusy || refreshing || sourceLoading || waitingForRecords() || !!problem() || ((!!selected||!!stageEdit) && !dirty()) || (!!stageEdit&&!stageKind(current));
     saveButton.setAttribute('aria-label',stageEdit?'Apply stage settings':'Save');saveButton.title=stageEdit?'Apply stage settings':'Save';
@@ -718,7 +715,7 @@ export async function mountLoom({ host, knott, notify = () => {}, onDirty = () =
   }
   function renderConfig() {
     selectionUI = null; inputUI = null;
-    configPane.replaceChildren();
+    const heading=el('div',null,'loom-weave-head');heading.append(el('h2','Weaves'));configPane.replaceChildren(heading);
     if (!current) return;
     const typeSelect = el('select'); typeSelect.name = 'type';
     Object.entries(types).filter(([value])=>!stageEdit||['filter','counter','randomiser','form'].includes(value)).forEach(([value, label]) => typeSelect.append(option(value, label)));

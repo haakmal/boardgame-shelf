@@ -5,7 +5,7 @@ export function processingStatus(initial){
   const node=el('div',null,'processing-status'),symbol=icon('loader-circle'),copy=el('div',null,'processing-copy');
   const title=el('p',null,'processing-title'),detail=el('p',null,'hint'),progress=el('progress'),count=el('p',null,'muted');
   progress.setAttribute('aria-label','Files checked');
-  copy.append(title,detail,progress,count);node.append(symbol,copy);
+  const message=el('div',null,'processing-message');message.append(title,detail);copy.append(message,progress,count);node.append(symbol,copy);
   function set({state='working',title:label,detail:message='',checked,total}){
     node.dataset.state=state;symbol.dataset.icon=symbols[state]||symbols.working;
     title.textContent=label;detail.textContent=message;detail.hidden=!message;

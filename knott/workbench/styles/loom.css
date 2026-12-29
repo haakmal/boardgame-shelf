@@ -44,7 +44,7 @@
 .loom [hidden] { display:none; }
 .loom-test { min-width:0; overflow:auto; padding:var(--space-6) var(--gutter); scrollbar-width:thin; }
 .loom-preview-head { max-width:820px; margin:0 auto var(--space-4); }
-.loom-preview-head h2 { font-size:14px; letter-spacing:0; }
+
 .loom-preview-values { max-width:820px; margin:0 auto var(--space-4); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-4); }
 .loom-context-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:var(--space-4); margin-top:var(--space-3); }
 .loom-context-fields textarea { min-height:72px; resize:vertical; }
@@ -82,7 +82,7 @@
 .loom-body { display:grid; grid-template-columns:var(--loom-grid,minmax(260px,3fr) 8px minmax(220px,2fr)); flex:1; min-height:0; min-width:0; overflow:hidden; }
 .loom-chain-panel { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; overflow:auto; padding:var(--space-4); scrollbar-width:thin; }
 .loom-chain-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-2); }
-.loom-chain-head h2,.loom-chain-detail h3 { font-size:13px; margin:0; }
+.loom-chain-head h2,.loom-chain-detail h3 { margin:0; }
 .loom-chain-stages { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:var(--radius); }
 .loom-chain-row { display:flex; flex-direction:column; gap:var(--space-1); padding:var(--space-1); min-width:0; }
 .loom-chain-row+.loom-chain-row { border-top:1px solid var(--border); }
@@ -194,11 +194,18 @@
 @container (max-width:270px) { .loom-chain-stage { white-space:normal; flex-wrap:wrap; gap:var(--space-1); } .loom-chain-stage>span { overflow-wrap:anywhere; } .loom-chain-stage small { max-width:100%; overflow-wrap:anywhere; } }
 
 /* Authoring hierarchy shared with Fabric: distinct sections, quiet field labels. */
-.loom-config :is(h2,h3),.loom-chain-detail h3,.loom-preview-values h3 { font-size:calc(var(--font-size) * 1.25); font-weight:650; line-height:1.35; letter-spacing:-.02em; }
+
 .loom-config .loom-conditions>h3:not(:first-child) { margin-top:var(--space-4); }
 .loom-config .loom-conditions,.loom-config .loom-selection { border-top:1px solid var(--border); padding-top:var(--space-4); }
 .loom-config .loom-field-head>label { font-size:var(--label-size); font-weight:500; }
-.loom-selected-kind { flex:none; }
 
-@media(max-width:900px) { .loom-selector>span.loom-selected-kind { display:inline-block; } }
+
+
 .loom-chain-stage>.icon { align-self:center; }
+
+/* The three authoring panes share Fabric's title and section scale. */
+.loom-weave-head,.loom-chain-head,.loom-preview-head { padding-bottom:var(--space-3); border-bottom:1px solid var(--border); }
+.loom-weave-head h2,.loom-chain-head h2,.loom-preview-head h2 { font-size:var(--authoring-heading-size); font-weight:650; line-height:1.35; letter-spacing:-.02em; }
+.loom-config h3,.loom-chain-detail h3,.loom-chain-embed h3,.loom-preview-values h3,.loom-chain-run-stage h3 { font-size:var(--authoring-section-size); font-weight:650; line-height:1.35; }
+.loom-config>*,.loom-chain-panel>* { flex-shrink:0; }
+@media(max-width:900px) { .loom-toolbar .loom-selector { flex-direction:row; align-items:center; align-self:center; } .loom-toolbar .loom-selector>span { display:none; } }
