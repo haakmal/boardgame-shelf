@@ -1,5 +1,5 @@
 // Checked, text-only core updates. Public release bytes never use destination credentials.
-import {compareReleases, catalogueURL, maxUpdateSteps} from './update-discovery.js?v=04.19.4';
+import {compareReleases, validRelease, validReleaseStep, catalogueURL, maxUpdateSteps} from './update-discovery.js?v=04.20.12';
 const hashPattern=/^[a-f0-9]{64}$/;
 const validHash=value=>typeof value==='string'&&hashPattern.test(value);
 const shaPattern=/^[a-f0-9]{40,64}$/;
@@ -10,11 +10,11 @@ export async function sha256(bytes){return [...new Uint8Array(await crypto.subtl
 // Only core-owned text. Project metadata, themes, media, saved weaves, workflows and release infrastructure are excluded.
 export function coreUpdatePath(path){
   if(typeof path!=='string'||path.length>240||!path.split('/').every(s=>/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(s)&&s!=='.'&&s!=='..'))return false;
-  return /^(?:knott\/(?:index\.html|version\.json|(?:check|dev|publish)\.mjs|(?:core|workbench|tests)\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.(?:js|mjs|css|html|svg|md)|updates\/\d{2}\.\d+(?:\.\d+)?\.md)|fabric\/(?:(?:app|bindings|regions)\.js|style\.css|weaves\/[A-Za-z0-9_-]+\.(?:js|css|md))|docs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.(?:md|js|css|html))$/.test(path);
+  return /^(?:knott\/(?:index\.html|version\.json|(?:check|dev|publish)\.mjs|(?:core|workbench|tests)\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.(?:js|mjs|css|html|svg|md)|updates\/(?:0[1-9]\.\d+(?:\.\d+)?|[1-9]\d{0,3}\.\d+\.\d+)\.md)|fabric\/(?:(?:app|bindings|regions)\.js|style\.css|weaves\/[A-Za-z0-9_-]+\.(?:js|css|md))|docs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.(?:md|js|css|html))$/.test(path);
 }
 const bytesOf=source=>{if(typeof source!=='string'||source.startsWith('\uFEFF')||source.includes('\0'))throw Error('Only UTF-8 text without a BOM or NUL is supported.');const bytes=encoder.encode(source);if(bytes.length>maxFile||decoder.decode(bytes)!==source)throw Error('Invalid or oversized UTF-8 update file.');return bytes;};
 export async function validateUpdatePackage(value,release){
-  if(!release||release.kind!=='checked'||release.dataMigration!==null||!value||value.format!==1||value.release!==release.version||value.baseRelease!==release.baseRelease||value.dataMigration!==null||compareReleases(value.release,value.baseRelease)<=0||!Array.isArray(value.files)||!value.files.length||value.files.length>150)throw Error('Invalid or incompatible update package.');
+  if(!release||release.kind!=='checked'||release.dataMigration!==null||!value||value.format!==1||value.release!==release.version||value.baseRelease!==release.baseRelease||value.dataMigration!==null||!validReleaseStep(value.release,value.baseRelease)||!Array.isArray(value.files)||!value.files.length||value.files.length>150)throw Error('Invalid or incompatible update package.');
   const paths=new Set(),files=[];let total=0;
   for(const f of value.files){
     if(!f||!coreUpdatePath(f.path)||paths.has(f.path)||!(f.before===null||validHash(f.before))||!validHash(f.after))throw Error('Unsafe, duplicate or invalid update file.');
@@ -27,7 +27,7 @@ export async function validateUpdatePackage(value,release){
   return {release:release.version,baseRelease:release.baseRelease,files};
 }
 export async function fetchUpdatePackage(release,{fetcher=globalThis.fetch,timeout=20000,onProgress=()=>{}}={}){
-  if(!release||release.kind!=='checked'||release.dataMigration!==null||!/^\d{2}\.\d+(?:\.\d+)?$/.test(release.version)||!validHash(release.browserSha256))throw Error('This release requires the manual installer.');
+  if(!release||release.kind!=='checked'||release.dataMigration!==null||!validRelease(release.version)||!validHash(release.browserSha256))throw Error('This release requires the manual installer.');
   const url=new URL(`packages/${release.version}.json`,catalogueURL).href;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
   try{
@@ -49,7 +49,7 @@ export async function fetchCumulativeUpdate(installed,releases,{fetcher=globalTh
   if(!Array.isArray(releases)||!releases.length||releases.length>maxUpdateSteps)throw Error('Invalid or oversized cumulative release path.');
   let cursor=installed;
   for(const release of releases){
-    if(!release||release.baseRelease!==cursor||compareReleases(release.version,cursor)<=0||release.kind!=='checked'||release.dataMigration!==null||!validHash(release.browserSha256))throw Error('Release path is not continuous or requires manual installation.');
+    if(!release||release.baseRelease!==cursor||!validReleaseStep(release.version,cursor)||release.kind!=='checked'||release.dataMigration!==null||!validHash(release.browserSha256))throw Error('Release path is not continuous or requires manual installation.');
     cursor=release.version;
   }
   const merged=new Map();let total=0,downloaded=0;

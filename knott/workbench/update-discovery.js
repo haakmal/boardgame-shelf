@@ -1,25 +1,35 @@
 // Read-only release discovery. Never uses the connected repository session.
-export const installedRelease = '04.20.11';
+export const installedRelease = '04.20.12';
 export const releaseRepository = 'https://github.com/haakmal/knott';
-export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue.json';
+export const catalogueURL = 'https://raw.githubusercontent.com/haakmal/knott/main/knott/releases/catalogue-v1.json';
 const limit = 256 * 1024;
-const versionPattern = /^\d{2}\.\d{1,4}(?:\.[1-9]\d{0,3})?$/;
+// Leading-zero legacy generations sort before the stable release era.
+// Stable releases use canonical numeric major.minor.patch (no prereleases).
+const legacyPattern = /^0[1-9]\.(?:0|[1-9]\d{0,3})(?:\.[1-9]\d{0,3})?$/;
+const stablePattern = /^[1-9]\d{0,3}\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})$/;
+export function validRelease(value) {
+  return typeof value === 'string' && (legacyPattern.test(value) || stablePattern.test(value));
+}
 function parts(value) {
-  if (typeof value !== 'string' || !versionPattern.test(value) || !/^(?:0|[1-9]\d*)$/.test(value.split('.')[1])) throw new Error('Invalid Knott release version.');
-  const [major,minor,patch=0] = value.split('.').map(Number);
-  return [major,minor,patch];
+  if (!validRelease(value)) throw new Error('Invalid Knott release version.');
+  const [major, minor, patch=0] = value.split('.').map(Number);
+  return [legacyPattern.test(value) ? 0 : 1, major, minor, patch];
 }
 export function compareReleases(a,b) {
   const x=parts(a), y=parts(b);
-  for(let i=0;i<3;i++) if(x[i]!==y[i]) return Math.sign(x[i]-y[i]);
+  for(let i=0;i<x.length;i++) if(x[i]!==y[i]) return Math.sign(x[i]-y[i]);
   return 0;
+}
+export function validReleaseStep(version,base) {
+  if (!validRelease(version) || !validRelease(base) || compareReleases(version,base)<=0) return false;
+  return legacyPattern.test(version) === legacyPattern.test(base) || (base==='04.20.12' && version==='1.0.0');
 }
 const assetName = value => typeof value==='string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/.test(value);
 export function validateCatalogue(value) {
   if(!value || value.format!==1 || !Array.isArray(value.releases) || value.releases.length>500) throw new Error('Unsupported release catalogue format.');
   const seen=new Set(), bases=new Set();
   return value.releases.map(r=>{
-    if(!r || typeof r!=='object' || compareReleases(r.version,r.baseRelease)<=0 || seen.has(r.version) || bases.has(r.baseRelease)) throw new Error('Invalid or ambiguous release sequence.');
+    if(!r || typeof r!=='object' || !validReleaseStep(r.version,r.baseRelease) || seen.has(r.version) || bases.has(r.baseRelease)) throw new Error('Invalid or ambiguous release sequence.');
     if(!['checked','manual'].includes(r.kind) || typeof r.notes!=='string' || r.notes.length>4000 || !assetName(r.tag) || !assetName(r.archive)) throw new Error('Invalid release metadata.');
     if(!Object.hasOwn(r,'dataMigration') || !(r.dataMigration===null || (typeof r.dataMigration==='string' && r.dataMigration.trim() && r.dataMigration.length<=500))) throw new Error('Invalid migration declaration.');
     if(r.kind==='checked' && (r.dataMigration!==null || !assetName(r.manifest))) throw new Error('Checked releases require a manifest and no migration.');

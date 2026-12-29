@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compareReleases,validRelease,validReleaseStep,validateCatalogue,planUpdates,browserUpdatePath,catalogueURL} from '../workbench/update-discovery.js';
+import {coreUpdatePath,validateUpdatePackage,sha256,fetchUpdatePackage} from '../workbench/update-installation.js';
+const release=(version,baseRelease)=>({version,baseRelease,kind:'checked',notes:'Stable release',tag:`v${version}`,archive:'update.tar',manifest:'manifest.json',dataMigration:null,browserSha256:'a'.repeat(64)});
+const hash=s=>sha256(new TextEncoder().encode(s));
+test('stable release era follows the explicit legacy bridge and sorts numerically',()=>{
+ assert.equal(compareReleases('1.0.0','04.20.12'),1);
+ assert.equal(compareReleases('1.10.0','1.9.9'),1);
+ assert.equal(compareReleases('10.0.0','2.0.0'),1);
+ for(const invalid of ['1.0','01.0.0','1.00.0','1.0.00','1.0.0-rc.1','0.1.0','1.0.0+build','../1.0.0'])assert.equal(validRelease(invalid),false,invalid);
+ assert.equal(validReleaseStep('1.0.0','04.20.11'),false);
+ assert.equal(validReleaseStep('1.0.0','04.20.12'),true);
+ assert.throws(()=>validateCatalogue({format:1,releases:[release('1.0.0','04.20.11')]}));
+ const list=validateCatalogue({format:1,releases:[release('1.0.1','1.0.0'),release('1.0.0','04.20.12')]});
+ assert.equal(browserUpdatePath(planUpdates('04.20.12',list)).target.version,'1.0.1');
+ assert.equal(planUpdates('1.0.1',list).latest,null);
+ assert.match(catalogueURL,/catalogue-v1\.json$/);
+});
+test('stable package verifies exact version and permits only core-owned release notes',async()=>{
+ const entry=release('1.0.0','04.20.12');
+ const source=JSON.stringify({version:'1.0.0'}),notes='Stable release\n';
+ const files=[{path:'knott/version.json',before:await hash(JSON.stringify({version:'04.20.12'})),after:await hash(source),source},{path:'knott/updates/1.0.0.md',before:null,after:await hash(notes),source:notes}];
+ const pkg={format:1,release:entry.version,baseRelease:entry.baseRelease,dataMigration:null,files};
+ assert.equal((await validateUpdatePackage(pkg,entry)).release,'1.0.0');
+ assert.equal(coreUpdatePath('README.md'),false);
+ assert.equal(coreUpdatePath('fabric/themes/boardgames/theme.yaml'),false);
+ assert.equal(coreUpdatePath('knott/updates/1.0.0.md'),true);
+ const raw=JSON.stringify(pkg);entry.browserSha256=await hash(raw);
+ assert.equal((await fetchUpdatePackage(entry,{fetcher:async(url,opts)=>{assert.match(url,/packages\/1\.0\.0\.json$/);assert.equal(opts.credentials,'omit');return new Response(raw);}})).release,'1.0.0');
+ await assert.rejects(validateUpdatePackage({...pkg,baseRelease:'04.20.11'},{...entry,baseRelease:'04.20.11'}));
+});
