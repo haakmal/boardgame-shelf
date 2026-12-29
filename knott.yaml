@@ -19,6 +19,22 @@ fabric:
       chrome:
         handbook:
           visible: false
+  pages:
+    - id: play-history
+      title: Play History
+      path: history
+      type: collection
+      source:
+        string: plays
+      layout: table
+  navigation:
+    - label: Shelf
+      target:
+        kind: home
+    - label: Play History
+      target:
+        kind: page
+        id: play-history
 publishing:
   enabled: true
   branch: main
