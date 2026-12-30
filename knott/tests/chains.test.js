@@ -122,3 +122,15 @@ test('Headless saved Chain sessions are isolated, read-only by default, and stag
   await assert.rejects(openSavedChainSession({knott:k,id:'direct-play',mode:'stage'}),/durable project draft writer/);
   await assert.rejects(openSavedChainSession({knott:k,id:'direct-play',mode:'stage',writer:()=>{throw Error('not called');},validate:()=>{throw Error('incompatible theme');}}),/incompatible theme/);
 });
+
+test('device saved Chain sessions explicitly commit once with provenance and never stage Git changes',async()=>{
+  const {openDeviceRecordAdapter}=await import('../core/device-record-adapter.js');const {createDeviceApplicationClient}=await import('../core/device-application.js');const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');const {openSavedChainSession}=await import('../../fabric/weaves/chain-session.js');const {stringify}=await import('../core/yaml.js');
+  const source=fixture(),config=await source.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await source.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await source.get(n)])));
+  const adapter=await openDeviceRecordAdapter({projectKey:'chain-test',config,schemas,records,indexedDB:indexedDBModel()});
+  const chain={id:'record-play',name:'Record play',stages:example.map(s=>({...s,name:s.id,connections:s.connections??{}}))};
+  await assert.rejects(createDeviceApplicationClient(adapter,{'data/strings/plays.yaml':'[]'}),/Only explicit/);
+  const client=await createDeviceApplicationClient(adapter,{'fabric/weaves/chains.yaml':stringify([chain])});await assert.rejects(client.readFile('data/strings/plays.yaml'),/cannot read/);
+  await assert.rejects(openSavedChainSession({knott:client,id:chain.id,mode:'stage',writer:client}),/Choose direct/);
+  const read=await openSavedChainSession({knott:client,id:chain.id});await assert.rejects(read.execute('save'),/read-only/);read.dispose();
+  const write=await openSavedChainSession({knott:client,id:chain.id,mode:'direct',writer:client});write.setInput('players',{value:3});write.setInput('game',{value:'azul'});write.setInput('day',{value:'2026-12-30'});assert.equal((await client.get('plays')).length,3);const {id}=await write.execute('save');assert.equal((await client.get('plays')).length,4);assert.equal((await client.provenance('plays',id)).origin,'record-play/save');await assert.rejects(write.execute('save'),/already completed/);assert.equal(source.changes().length,0);write.dispose();adapter.close();
+});

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knott device recording check</title>
+<link rel="stylesheet" href="../../fabric/weaves/style.css?v=1.2.0">
+<link rel="stylesheet" href="../../fabric/weaves/chain.css?v=04.20.7">
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}button{font:inherit;padding:.5rem 1rem;background:white;color:inherit;border:1px solid #555;border-radius:4px}button:hover{background:#eee}section{margin-block:1rem}pre{white-space:pre-wrap;border-top:1px solid #aaa;padding-top:1rem}@media(prefers-color-scheme:dark){body{color:#eee;background:#191919}button{color:#eee;background:#191919;border-color:#aaa}button:hover{background:#333}}</style>
+<h1>Device recording check</h1>
+<p>Fictional observations only. This page uses a dedicated test database, not your project's records. Reload to verify persistence; remove the test database when finished.</p>
+<button id="reset" disabled>Remove test database</button>
+<p id="status" role="status">Opening test storage…</p>
+<section class="knott-weave" data-knott-weave="record-sample"></section>
+<section class="knott-weave" data-knott-weave="count-samples"></section>
+<section data-knott-chain="sample-chain"></section>
+<h2>Last stored observation</h2><pre id="last">—</pre>
+<script type="module">
+import {openDeviceRecordAdapter} from '../core/device-record-adapter.js?v=1.4.0';
+import {createDeviceApplicationClient} from '../core/device-application.js?v=1.4.0';
+import {mountWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
+import {mountSavedChains} from '../../fabric/weaves/chain-embed.js?v=1.4.0';
+import {stringify} from '../core/yaml.js';
+const key='alpha3-disposable-recording',status=document.querySelector('#status'),reset=document.querySelector('#reset'),last=document.querySelector('#last');
+const config={strings:{samples:{label:'Samples',schema:'samples.schema.yaml',data:'samples.yaml'}}},schemas={samples:{fields:[{name:'value',label:'Sample value',type:'number',required:true}]}};
+const weaves=[{id:'record-sample',name:'Record a sample',type:'form',source:'samples',fields:['value']},{id:'count-samples',name:'Stored observations',type:'aggregate',source:'samples',aggregate:{operation:'count'},chart:'value'}];
+const chains=[{id:'sample-chain',name:'Record through a Chain',stages:[{id:'value',name:'Sample value',kind:'input',outputs:{value:{type:'number'}},connections:{}},{id:'save',name:'Save sample',kind:'action',weave:{type:'form',source:'samples',control:'button',mode:'create',values:{value:{context:'value'}}},connections:{value:{stage:'value',port:'value'}}}]}];
+let adapter,disposeWeaves,disposeChains,unsubscribe;
+try{
+ adapter=await openDeviceRecordAdapter({projectKey:key,config,schemas});
+ const client=await createDeviceApplicationClient(adapter,{'fabric/weaves/saved.yaml':stringify(weaves),'fabric/weaves/chains.yaml':stringify(chains)});
+ async function update(){const rows=await client.get('samples'),row=rows.at(-1);last.textContent=row?JSON.stringify({record:row,provenance:await client.provenance('samples',row.id)},null,2):'No observations yet.';}
+ unsubscribe=client.subscribe('samples',()=>update().catch(e=>status.textContent=e.message));
+ disposeWeaves=await mountWeaves(document,{knott:client,writer:client});
+ disposeChains=await mountSavedChains(document,{knott:client,writer:client});
+ await update();status.textContent='Ready. Save a sample; the count and origin should update immediately.';
+ reset.disabled=false;
+ reset.addEventListener('click',()=>{if(!confirm('Remove only this fictional test database?'))return;reset.disabled=true;unsubscribe?.();disposeWeaves?.();disposeChains?.();adapter.close();const req=indexedDB.deleteDatabase('knott:device:v1:'+key);req.onsuccess=()=>{status.textContent='Test database removed. Reload to start again.';last.textContent='—';};req.onerror=()=>status.textContent='Test database could not be removed.';req.onblocked=()=>status.textContent='Close other copies of the test page to finish removal.';});
+}catch(e){adapter?.close();status.textContent='Could not open device recording check: '+e.message;}
+</script></html>

@@ -1,7 +1,7 @@
 /** Developer-facing Chain adapter for existing read Weaves and explicit create Inputs.
  * Saved Chain definitions can be loaded without changing standalone Weaves. No DOM mounting or publication. */
 import {createChainContext,chainPath,chainPathAvailable,assertSavedChains} from '../../knott/core/chains.js?v=04.20.2';
-import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.2.0';
+import {validateWeave,runWeave,conditionContextKeys} from './runtime.js?v=0.6.0-rc.5&patch=1.4.0';
 import {resolveInputValues,inputContextKeys,inputControl,inputMode} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
 import {assertRecords} from '../../knott/core/validation.js?v=04.14.1';
 import {validateData,parse} from '../../knott/core/yaml.js';
@@ -51,7 +51,7 @@ export async function loadSavedChains(knott){
 }
 /** Create a page-local Chain using explicit mappings. Input stages only supply data.
  * Read stages consume collection snapshots; Action stages stage one Knot via a supplied writer. */
-export async function createWeaveChain({knott,writer,threads,stages,onError,dryRun=false,random}={}){
+export async function createWeaveChain({knott,writer,threads,stages,onError,dryRun=false,random,chainId}={}){
   if(!knott?.schema||!knott?.get)throw Error('A Chain needs a Knott read client.');
   validateData(stages);const config=structuredClone(stages);
   if(!Array.isArray(config)||!config.length||config.length>100)throw Error('A Chain needs 1–100 stages.');
@@ -65,6 +65,8 @@ export async function createWeaveChain({knott,writer,threads,stages,onError,dryR
     handlers[stage.id]=async(values,{isCurrent})=>{
       const client=action&&!dryRun?writer:knott;
       if(action&&!dryRun&&(!client?.add||!client?.schema||!client?.get||client.status?.().storageAvailable!==true))throw Error('Chain Action requires an explicit durable draft writer.');
+      if(action&&!dryRun&&(client.writeMode==='direct'||knott?.writeMode==='direct')&&client!==knott)throw Error('Direct recording requires the same read and write client.');
+      if(action&&!dryRun&&client.writeMode==='direct'&&client.kind!=='device')throw Error('Only device direct recording is supported in this checkpoint.');
       const currentSchema=await client.schema(weave.source);validateWeave(weave,currentSchema);
       if(JSON.stringify(bindingsFor(weave,currentSchema,connections,action))!==JSON.stringify(inputs))throw Error('Chain binding schema changed; reopen the Chain.');
       const context=Object.fromEntries((action?inputContextKeys(weave):conditionContextKeys(weave)).map(k=>[k,values[k]]));
@@ -73,7 +75,7 @@ export async function createWeaveChain({knott,writer,threads,stages,onError,dryR
         const existing=await client.get(weave.source);let id='chain-check';while(existing.some(r=>r.id===id))id+='-new';
         await assertRecords([...existing,{...supplied,id}],currentSchema,name=>client.get(name));
         if(!isCurrent())throw Error('Chain Action no longer current.');
-        const created=dryRun?{...supplied,id}:await client.add(weave.source,supplied);return {record:created,id:created.id};
+        const created=dryRun?{...supplied,id}:await client.add(weave.source,supplied,...(client.writeMode==='direct'?[{provenance:{source:'fabric',origin:chainId?`${chainId}/${stage.id}`:stage.id}}]:[]));return {record:created,id:created.id};
       }
       let collection;
       if(weave.fromThread){if(!threads?.open)throw Error('Provide the page Thread registry.');const view=await threads.open(weave.fromThread,weave.source).ready();if(view.status!=='ready')throw Error(view.error||'Thread is not ready.');collection=view.records;}

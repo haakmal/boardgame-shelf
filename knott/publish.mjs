@@ -190,7 +190,7 @@ async function collectFiles(root, directory, files) {
   for (const child of await fs.readdir(start, { withFileTypes: true })) {
     if (child.name.startsWith('.')) continue;
     const relative = `${directory}/${child.name}`;
-    if (directory === 'knott' && (['tests', 'migrations', 'scripts'].includes(child.name) || child.name.endsWith('.mjs'))) continue;
+    if (directory === 'knott' && (['tests', 'migrations', 'scripts', 'server'].includes(child.name) || child.name.endsWith('.mjs'))) continue;
     if (child.isSymbolicLink()) throw new Error(`Symbolic links are not published: ${relative}.`);
     if (child.isDirectory()) await collectFiles(root, relative, files);
     else if (child.isFile()) files.add(relative);

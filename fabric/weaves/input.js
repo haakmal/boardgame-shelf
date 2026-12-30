@@ -24,6 +24,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   };
   const control = inputControl(config), mode = inputMode(config), compact = control !== 'form';
   let alive = true, busy = false, completed = false, client, schema, baseline, activeId = '', loadTicket = 0, storageReady = false;
+  let direct=false;
   let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe, publisher, receipt;
   const notifications = preview ? null : siteToast(doc);
   let controls = new Map(), touched = new Set(), fieldListeners = [], groups = [];
@@ -67,6 +68,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   actions.append(submit, push, fresh, reload, refreshChoices);
   function clearPush(){receipt=null;push.hidden=true;}
   function draftSaved(start, record, mode){
+    if(direct){status.textContent='Saved on this device.';notifications?.show('Saved on this device.',{kind:'success'});return;}
     receipt=publisher?.finish(start,record,mode);
     const conn=publisher?.connection();
     push.hidden=!conn?.enabled || (!receipt && conn.available);
@@ -126,7 +128,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     // atomically and will throw again if saving still fails. Never accept a
     // memory-only client as a durable draft writer.
     storageReady ||= client?.status?.().storageAvailable === true;
-    if (!storageReady) throw new Error(`This form cannot save: ${client?.status?.().storageWarning || 'browser draft storage is unavailable. Enable storage for this site, reload and try again.'}`);
+    if (!storageReady) throw new Error(`This form cannot save: ${client?.status?.().storageWarning || (direct?'device storage is unavailable. Reload and try again.':'browser draft storage is unavailable. Enable storage for this site, reload and try again.')}`);
   }
   function dirty() { return touched.size > 0; }
   function clearFields() {
@@ -257,7 +259,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       showChoicesAction();
       reload.hidden = compact || mode !== 'update';
       status.textContent = compact && preview ? 'Preview only; no draft is saved.' : control === 'form' && schema.fields.some(field => field.required && (config.fields || schema.fields.map(item => item.name)).includes(field.name)) ? '* Required fields' : '';
-      if (!preview && !client.status?.().storageAvailable) status.textContent = 'Browser draft storage is unavailable. This form cannot save until storage is available.';
+      if (!preview && !client.status?.().storageAvailable) status.textContent = direct?'Device storage is unavailable. This form cannot save.':'Browser draft storage is unavailable. This form cannot save until storage is available.';
     } catch (error) {
       if (!current() || ticket !== loadTicket) return;
       schema = previousSchema;
@@ -319,20 +321,20 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         onResult({mode, preview: true, result: copy(candidate)});
       } else if (mode === 'create') {
         const start=await publisher?.begin(config.source);
-        const record = await client.add(config.source, values);
+        const record = await client.add(config.source, values, ...(direct?[{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}]:[]));
         if (!current()) return;
         completed = true; fresh.hidden = false;
-        workbench.hidden = false;
+        workbench.hidden = direct;
         draftSaved(start,record,'create');
         onResult({mode: 'create', preview: false, result: record});
       } else if (Object.keys(values).length) {
         const start=await publisher?.begin(config.source);
-        const record = await client.update(config.source, activeId, values, {expected});
+        const record = await client.update(config.source, activeId, values, {expected,...(direct?{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}:{})});
         if (!current()) return;
         baseline = copy(record); touched.clear(); schema = nextSchema;
         // Another editor may have changed a field this form did not submit.
         // Match visible values to the returned record before resetting its baseline.
-        syncFields(record); workbench.hidden = false;
+        syncFields(record); workbench.hidden = direct;
         reload.hidden = compact;
         draftSaved(start,record,'update');
         onResult({mode: 'update', preview: false, result: record});
@@ -396,7 +398,14 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     client = preview ? knott : typeof writer === 'function' ? await writer() : writer;
     if (!client?.get || !client?.schema || (!preview && (!client.add || !client.update))) throw new Error('This input form needs a draft writer. Use Knott’s embed loader or pass a writer explicitly.');
     storageReady = client.status?.().storageAvailable === true;
-    if(!preview)publisher=createSitePublisher({client});
+    direct=!preview&&client.writeMode==='direct';
+    if(!preview&&(direct||knott?.writeMode==='direct')&&client!==knott)throw new Error('Direct recording requires the same read and write client.');
+    if(direct){
+      if(client.kind!=='device')throw new Error('Only device direct recording is supported in this checkpoint.');
+      note.textContent='Saves directly on this device.';
+      if(!compact)Array.from(submit.children).at(-1).textContent='Save';
+      submit.title='Saves directly on this device.';workbench.hidden=true;
+    }else if(!preview)publisher=createSitePublisher({client});
     schema = await client.schema(config.source); validate(config, schema);
     if (!current()) return cleanup;
     showChoicesAction();

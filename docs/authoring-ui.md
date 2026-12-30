@@ -60,8 +60,24 @@ Update this table during each checkpoint. Record concrete findings rather than m
 
 ## Experience comparison
 
-Use two selectable native radio columns, with plain-text headings and explicit Visible/Hidden rows derived from the registry. Stack at narrow widths and preserve native keyboard selection. Do not use colour alone. Existing advanced objects remain active.
+Use two selectable native radio columns, with plain-text headings and included-tool rows with checkmarks derived from the registry. Stack at narrow widths and preserve native keyboard selection. Do not use colour alone. Existing advanced objects remain active.
 
 ## Release acceptance
 
 Before consolidation, verify Advanced -> Basic -> Advanced with a project containing advanced components, pending website settings, approved changes and unfinished editorial drafts. Check that switching does not stage a project change. Save permitted edits in Basic and compare hidden properties with their original values. Publish an isolated fixture in both levels and compare the generated output. Test mobile and desktop in a real browser; automated DOM and CSS tests do not establish visual correctness.
+
+## 1.4 development review
+
+| Checkpoint | Changes and source checks | Outstanding visual checks |
+| --- | --- | --- |
+| 1.4.0-alpha.1 | Experience lists included capabilities only, existing check icon, shorter Basic column, same native radio selection. Shared processing spinner and fill use accent; success/error use semantic tokens. No new control patterns. | Desktop and stacked mobile comparison, long labels, all accents/light/dark/high contrast, stable progress and motion off. |
+
+| 1.4.0-alpha.2 | No production interface or CSS changes. Native browser storage test page uses minimal existing editorial conventions; no new workspace controls. | Run native IndexedDB check on desktop/mobile; prior visual checks remain open. |
+
+| 1.4.0-alpha.3 | Existing Input and Chain controls reused; direct saving has concise device-specific status, no publication controls, and unchanged form layout. No production CSS additions. | Test native recording page, reload, failed storage, focus, light/dark and narrow layouts; verify no publication messaging in device mode. |
+
+| 1.4.0-alpha.4 | Standalone disposable portability page uses existing Input/Aggregate renderer, compact labeled native file control, bordered actions, distinct section headings and concise status. Backup/restore and cache removal are separate actions; restore never overwrites an initialized dataset. No production stylesheet or workspace changes. | Browser export/download, file review, restore focus and failure messaging, 320–768px, light/dark, offline activation/reload and home-screen install. |
+
+| 1.4.0-alpha.5 | Disposable server test uses the existing Input/Aggregate runtime, labeled password control, compact bordered actions and explicit sync status. Local recording and server sync are separate actions; no production UI/CSS changes. | Native two-profile pairing, conflict messaging, offline save/reconnect, token focus, mobile spacing, dark/light; final consolidated storage UI still pending. |
+
+| 1.4.0 | Consolidation: existing Settings navigation and headings; informational Storage section in both levels, no migration toggle. Device entry point reuses Input, Chain and Aggregate renderer. No new stylesheet. | Native visual review, phone installation, backup/restore and protected Vitals deployment remain acceptance checks. |

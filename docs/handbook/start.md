@@ -1,6 +1,6 @@
 # Knott handbook
 
-Knott is a Git-based authoring system for structured content and composable websites. It separates structured content from reusable interactions and authored presentation. This handbook follows one project from start to finish: a collection of boardgames, a picker for choosing what to play, and a history of recorded sessions. The same architecture works for portfolios, directories, archives and journals.
+Knott is a self-contained authoring system for structured information, composable websites and personal applications. This handbook follows its repository-backed workflow. It separates structured content from reusable interactions and authored presentation. This handbook follows one project from start to finish: a collection of boardgames, a picker for choosing what to play, and a history of recorded sessions. The same architecture works for portfolios, directories, archives and journals.
 
 ## The working model
 
@@ -46,9 +46,9 @@ Save draft keeps unfinished Knot edits locally. Mark ready validates and stages 
 
 The normal sequence is content → interaction → presentation → publication. The next chapters follow that sequence. The left navigation holds chapters and detailed references; the right outline jumps within the current page. On a narrow screen, open Contents or On this page above the reading area.
 
-## What Knott does not do
+## Storage and deployment
 
-There is no required application server, database, framework or visual page builder. YAML is authoritative, Git preserves history, and compiled data and build output are disposable. Published data, including records without pages, is public. Workbench's optional login is a convenience gate, not security for site content. GitHub separately authorizes writes.
+Repository-backed projects require no application server, database, framework or visual page builder. YAML is authoritative for those projects, Git preserves history, and compiled data and build output are disposable. Ordinary published site data, including records without pages, is public. Workbench's optional login is a convenience gate, not security for site content. GitHub separately authorizes writes.
 
 The handbook examples use starter field keys. Optional cover and duration Fields are introduced in the following chapter; they are not assumed to exist in every project. Boardgame Shelf is an optional companion theme, not a dependency of Knott.
 
@@ -56,4 +56,8 @@ The handbook examples use starter field keys. Optional cover and duration Fields
 
 ## Authoring level
 
-In Settings → Experience, select Basic for ordinary content, Pages and common Weaves, or Advanced for all authoring tools. The comparison lists what is visible and hidden. Existing advanced objects and published functionality remain active; switching does not stage a file. See [Settings](../settings.md) and the [UI contract](../authoring-ui.md).
+In Settings → Experience, select Basic for ordinary content, Pages and common Weaves, or Advanced for all authoring tools. Each column lists its included tools with checkmarks. Existing advanced objects and published functionality remain active; switching does not stage a file. See [Settings](../settings.md) and the [UI contract](../authoring-ui.md).
+
+## Standalone device applications
+
+A standalone Fabric application can use the device project entry point to save immediately in IndexedDB, back up and restore records, prepare an offline shell, and optionally synchronise with a self-hosted SQLite service. This is a separate deployment path, not a switch for the repository authoring workspace. See [Persistence architecture and application setup](../persistence.md).

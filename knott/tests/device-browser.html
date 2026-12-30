@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Knott device storage check</title>
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}button{font:inherit;padding:.5rem 1rem;background:white;border:1px solid #555;border-radius:4px}button:hover{background:#eee}pre{white-space:pre-wrap;border-top:1px solid #aaa;padding-top:1rem}@media(prefers-color-scheme:dark){body{color:#eee;background:#191919}button{color:#eee;background:#191919;border-color:#aaa}button:hover{background:#333}}</style>
+<h1>Device storage check</h1><p>Runs against native IndexedDB using a uniquely named, disposable fictional project. No application records or Git files are read or changed.</p><button id="run">Run browser check</button><pre id="result" role="status" aria-live="polite">Ready.</pre>
+<script type="module">
+import {openDeviceRecordAdapter} from '../core/device-record-adapter.js';
+import {runAggregate} from '../core/aggregate.js';
+const button=document.querySelector('#run'),result=document.querySelector('#result');
+button.addEventListener('click',async()=>{
+ button.disabled=true;result.textContent='';const connections=[];let key;
+ const log=text=>result.textContent+=text+'\n';const check=(value,label)=>{if(!value)throw new Error(label);log('PASS: '+label);};
+ try{
+  key='browser-check-'+crypto.randomUUID();const config={strings:{samples:{label:'Samples',schema:'samples.schema.yaml',data:'samples.yaml'}}},schemas={samples:{fields:[{name:'value',type:'number',required:true}]}},options={projectKey:key,config,schemas};
+  const open=async()=>{const a=await openDeviceRecordAdapter(options);connections.push(a);return a;};
+  const a=await open();let events=0;a.subscribe('samples',()=>events++);await a.add('samples',{id:'one',value:1});check(events===1,'Committed write notifies');a.close();
+  const b=await open(),c=await open();check((await b.get('samples','one')).value===1,'Close and reopen preserves records');
+  await Promise.all([b.add('samples',{id:'two',value:2}),c.add('samples',{id:'three',value:3})]);check((await b.get('samples')).length===3,'Concurrent inserts preserve both records');
+  const settled=await Promise.allSettled([b.update('samples','one',{value:4},{expected:{value:1}}),c.update('samples','one',{value:5},{expected:{value:1}})]);check(settled.filter(x=>x.status==='fulfilled').length===1&&settled.some(x=>x.reason?.code==='STALE_KNOT'),'Stale edit rejects');
+  let rejected=false;try{await b.add('samples',{id:'bad',value:'not numeric'});}catch{rejected=true;}check(rejected&&await b.get('samples','bad')===null,'Invalid record is not saved');
+  const r=await runAggregate(b,{source:'samples',operation:'count'});check(r.rows[0]?.value===3,'Aggregate reads persisted records');
+  log('Native browser checks completed.');
+ }catch(error){log('FAIL: '+error.message);}
+ finally{for(const a of connections)a.close();if(key){const request=indexedDB.deleteDatabase('knott:device:v1:'+key);request.onsuccess=()=>log('Disposable database removed.');request.onerror=()=>log('Cleanup failed: '+key);request.onblocked=()=>log('Cleanup blocked: '+key);}button.disabled=false;}
+});
+</script></html>

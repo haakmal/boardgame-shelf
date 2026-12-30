@@ -1,6 +1,6 @@
 // The publisher rebases this module's script src; its own imports stay stable.
 import { createKnott } from '../../knott/core/knott.js?v=0.6.0-rc.5&patch=04.16';
-import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.2.0';
+import { mountWeaves } from './runtime.js?v=0.6.0-rc.5&patch=1.4.0';
 import { pageKnotContext } from '../../knott/core/routes.js?v=1.1.0';
 import { applyThemeChromeSettings } from '../../knott/core/theme-chrome.js?v=04.14.3';
 
@@ -32,7 +32,7 @@ if(definition&&document.querySelector?.('[data-knott-page-collection]')){
   await mountPageThreadCollections(document,{knott,threads,definition,basePath});
 }
 if(document.querySelector?.('[data-knott-chain]')) {
-  const {mountSavedChains}=await import('./chain-embed.js?v=1.2.0');
+  const {mountSavedChains}=await import('./chain-embed.js?v=1.4.0');
   await mountSavedChains(document,{knott,writer,basePath,threads});
 }
 if(document.querySelector?.('main[data-string][data-view][data-knott-thread]')) {

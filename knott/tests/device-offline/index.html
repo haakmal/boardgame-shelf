@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff"><title>Knott device portability check</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="../../../fabric/weaves/style.css?v=1.2.0">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js?v=1.4.0"></script>
+</head><body>
+<header><h1>Device portability check</h1><p>Fictional observations only. Separate disposable storage.</p></header>
+<p id="status" role="status">Opening test storage…</p>
+<main>
+<section class="knott-weave" data-knott-weave="record-sample"></section>
+<section class="knott-weave" data-knott-weave="count-samples"></section>
+<section><h2>Backup and restore</h2><p>Backups contain unencrypted records. Keep them somewhere safe.</p>
+<button id="backup" disabled>Export backup</button>
+<label for="file">Restore a backup</label><input type="file" id="file" accept="application/json,.json" disabled>
+<p id="review" role="status">Choose a backup to inspect.</p>
+<button id="restore" disabled>Restore separate copy</button>
+<p id="restored" role="status"></p></section>
+<section><h2>Offline installation</h2><p id="offline" role="status">Offline shell not prepared.</p>
+<button id="prepare">Prepare offline access</button> <button id="persist">Request persistent storage</button>
+<p id="persistence" role="status"></p><p>Once ready, use your browser’s Install or Add to Home Screen option, if offered. Offline storage is not a backup.</p></section>
+<section><h2>Test cleanup</h2><button id="reset" disabled>Remove test databases</button> <button id="uninstall">Remove offline shell</button></section>
+</main></body></html>
