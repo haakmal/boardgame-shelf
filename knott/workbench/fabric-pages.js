@@ -1,3 +1,4 @@
+import {allowsAuthoring} from './experience.js?v=1.3.0';
 import {savedThreads,pageThread,connectableWeave,filterSavedThread} from '../core/saved-threads.js?v=1.2.0';
 import {operators} from '../core/conditions.js?v=04.14.1';
 import {el, button, display, icon} from './dom.js';
@@ -9,9 +10,18 @@ import {slugify,stringPath} from '../core/routes.js';
 import {loadThemeContract} from '../core/theme-contract.js?v=1.2.0';
 
 // Author Pages through declared layouts and ordered components, not arbitrary HTML.
-export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
+export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringLevel=()=> 'advanced'}) {
   let source,config,pages=[],selected=null,form=null,dirty=false,busy=false,loaded=false,preview=false,contract=null,catalogues={weaves:[],chains:[]};
   let mode='pages',nav=null,threadDraft=[],threadSelected=null;
+  let level=getAuthoringLevel();
+  const allows=capability=>allowsAuthoring(level,capability);
+  // A dirty session keeps its original controls until saved or discarded.
+  function applyLevel(){
+    if(dirty||busy)return false;
+    const next=getAuthoringLevel();if(next===level)return false;
+    level=next;if(!allows('fabric.threads')&&mode==='threads')mode='pages';
+    return true;
+  }
   const clone=v=>structuredClone(v);
   const sidebar=el('aside',null,'fabric-page-list'), detail=el('section',null,'fabric-page-detail');
   const toolbar=el('div',null,'fabric-toolbar');
@@ -42,7 +52,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
       siteNavigation(next,pages);
       await knott.stageConfiguration('knott.yaml',stringify(next),source);
       source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);nav=clone(siteNavigation(config,pages));mark(false);render();notify('Navigation staged. Publish to update the site.');
-    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;}
+    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;if(applyLevel())render();}
   }
   async function persist(remove=false){
     if(mode==='navigation')return saveNavigation();
@@ -61,7 +71,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
       await knott.stageConfiguration('knott.yaml',stringify(next),source);
       mark(false);source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);
       open(remove?pages[0]?.id||null:savedId);notify(remove?'Page removal staged.':'Page staged. Publish to build its URL.');
-    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;}
+    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;if(applyLevel())render();}
   }
   const titleCase=v=>v[0].toUpperCase()+v.slice(1);
   const componentKind=c=>c.kind==='chain'?{label:'Chain',icon:'waypoints'}:weaveKind(catalogues.weaves.find(w=>w.id===c.id)?.type);
@@ -82,9 +92,9 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
       row.append(up,down,action('Remove component',()=>{form.components=form.components.filter(item=>item!==c);mark(true);render();},'trash'));
       entry.append(row);section.append(entry);
       const thread=savedThreads(config).find(t=>t.id===form.thread),item=catalogues.weaves.find(w=>w.id===c.id);
-      if(c.kind==='weave'&&thread&&connectableWeave(item)&&item.source===thread.source){
-        const label=el('label',null,'checkbox-label fabric-thread-check'),input=el('input');input.type='checkbox';input.checked=c.thread===true;input.setAttribute('aria-label',`Connect ${componentName(c)} to Page Thread`);
-        input.addEventListener('change',()=>{if(input.checked)c.thread=true;else delete c.thread;mark(true);});label.append(input,el('span','Use Page Thread'));entry.append(label);
+      if(c.kind==='weave'&&thread&&connectableWeave(item)&&item.source===thread.source&&(allows('fabric.context')||c.thread===true)){
+        const label=el('label',null,'checkbox-label fabric-thread-check'),input=el('input');input.type='checkbox';input.checked=c.thread===true;input.disabled=!allows('fabric.context');input.setAttribute('aria-label',`Connect ${componentName(c)} to Page Thread`);
+        input.addEventListener('change',()=>{if(!allows('fabric.context')){input.checked=c.thread===true;return;}if(input.checked)c.thread=true;else delete c.thread;mark(true);});label.append(input,el('span','Use Page Thread'));entry.append(label);
       }
     }
     if(form.type==='interaction'&&items.length){detail.append(section);return;}
@@ -153,6 +163,10 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
     }
     function drawNavigationPreview(){previewBox.replaceChildren();if(nav===null)return;try{const items=resolveNavigation({...config,fabric:{...config.fabric,navigation:nav}});for(const item of items){const label=el('span',item.label);label.title=item.href;previewBox.append(label);}if(!items.length)previewBox.append(el('span','No links','muted'));}catch(error){previewBox.append(el('p',error.message,'hint'));}}
   }
+  function canChangeContext(){
+    if(allows('fabric.context')||(!form.thread&&!(form.components||[]).some(c=>c.thread===true)))return true;
+    notify('Switch to Advanced to change a Page type or source with an existing Thread connection.','error');return false;
+  }
   function clearPageThread(){delete form.thread;for(const c of form.components||[])delete c.thread;}
   async function saveThreads(){
     if(busy||!dirty)return;busy=true;detail.inert=true;sidebar.inert=true;toolbar.inert=true;
@@ -163,7 +177,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
       for(const t of next.fabric.threads){if(used.has(t.id))continue;let base=slugify(t.name)||'thread';if(!/^[a-z]/.test(base)||['id','constructor','prototype','__proto__'].includes(base))base=`thread-${base}`;let id=base,n=2;while(used.has(id)||next.fabric.threads.some(other=>other!==t&&other.id===id))id=`${base}-${n++}`;if(threadSelected===t.id)nextSelected=id;t.id=id;used.add(id);}
       await knott.stageConfiguration('knott.yaml',stringify(next),source);
       source=await knott.readFile('knott.yaml');config=parse(source);pages=authoredPages(config);threadSelected=nextSelected;open(selected);notify('Threads staged.');
-    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;}
+    }catch(error){notify(error.message,'error');}finally{busy=false;detail.inert=false;sidebar.inert=false;toolbar.inert=false;if(applyLevel())render();}
   }
   function addThread(){
       const source=Object.keys(config.strings)[0];if(!source){notify('Create a String first.','error');return;}
@@ -205,10 +219,10 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
   }
   let draw=0;
   function render(){
-    const ticket=++draw;toolbar.replaceChildren();sidebar.replaceChildren();detail.replaceChildren();
+    applyLevel();const ticket=++draw;toolbar.replaceChildren();sidebar.replaceChildren();detail.replaceChildren();
     host.dataset.mode=mode;sidebar.hidden=mode==='navigation';
     const modes=el('div',null,'ui-view-switch fabric-mode-switch');modes.setAttribute('role','group');modes.setAttribute('aria-label','Fabric sections');
-    for(const [label,value,glyph] of [['Pages','pages','files'],['Navigation','navigation','menu'],['Threads','threads','spool']]){const b=button(label,()=>{if(mode===value||!canLeave())return;mode=value;open(selected);},'',glyph);b.replaceChildren(icon(glyph),el('span',label,'fabric-mode-label'));b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(mode===value));modes.append(b);}toolbar.append(modes);
+    for(const [label,value,glyph] of [['Pages','pages','files'],['Navigation','navigation','menu'],['Threads','threads','spool']].filter(([,value])=>value!=='threads'||allows('fabric.threads'))){const b=button(label,()=>{if(mode===value||!canLeave())return;mode=value;open(selected);},'',glyph);b.replaceChildren(icon(glyph),el('span',label,'fabric-mode-label'));b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(mode===value));modes.append(b);}toolbar.append(modes);
     if(mode!=='navigation'){
       const isPage=mode==='pages',picker=el('select');picker.name=isPage?'fabric-page-picker':'fabric-thread-picker';picker.setAttribute('aria-label',isPage?'Select Page':'Select Thread');picker.className='fabric-mobile-picker';
       const entries=isPage?pages.map(p=>({value:p.id,label:p.title,group:titleCase(p.type)})):threadOptions(threadDraft,config.strings);
@@ -237,7 +251,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
     text('Page title','title');text('URL path','path','about');
     detail.append(el('p','Use a unique path, such as about or collection/history.','hint'));
     select('Page type',pageTypes.map(v=>[v,titleCase(v)]),form.type,v=>{
-      if(v===form.type)return false;
+      if(v===form.type||!canChangeContext())return false;
       const source=hasPageSource(form),nextSource=['collection','content'].includes(v);
       const placements=form.components||[];
       if(placements.length&&((source!==nextSource)||v==='interaction')&&!confirm('Changing Page type clears component placements. Continue?'))return false;
@@ -246,7 +260,7 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
       if(nextSource){form.source={string:form.source.string||Object.keys(config.strings)[0]};}else form.source={};
     });
     if(hasPageSource(form)){
-      select('Source String',Object.entries(config.strings).map(([k,d])=>[k,d.label||k]),form.source.string,v=>{form.source.string=v;delete form.source.knot;clearPageThread();});
+      select('Source String',Object.entries(config.strings).map(([k,d])=>[k,d.label||k]),form.source.string,v=>{if(v===form.source.string||!canChangeContext())return false;form.source.string=v;delete form.source.knot;clearPageThread();});
       if(form.type==='collection')select('Layout',pageLayouts.map(v=>[v,titleCase(v)]),form.layout||'list',v=>form.layout=v);
       else {
         const input=el('select');input.name='page-knot';input.disabled=true;field('Source Knot',input);
@@ -260,10 +274,14 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
         }).catch(error=>notify(error.message,'error'));
       }
     }
-    if(form.type!=='content'){
+    if(form.type!=='content'&&allows('fabric.context')){
       const eligible=savedThreads(config).filter(t=>form.type!=='collection'||t.source===form.source.string);
       select('Page Thread',[['','None'],...threadOptions(eligible,config.strings).map(t=>[t.value,t.label,t.group])],form.thread||'',v=>{clearPageThread();if(v)form.thread=v;});
       if(form.thread)detail.append(el('p','Connect compatible Weaves below. Chains use their existing named Thread mappings.','hint'));
+    }
+    if(!allows('fabric.context')&&form.thread){
+      const input=el('input');input.value=savedThreads(config).find(t=>t.id===form.thread)?.name||form.thread;input.readOnly=true;input.name='page-page-thread';field('Page Thread',input);
+      detail.append(el('p','Switch to Advanced in Settings > Experience to change Thread connections.','hint'));
     }
     const layouts=contract?.layouts?.page?.filter(l=>l.types.includes(form.type))||[];
     const assigned=form.themeLayout?.theme===theme()?form.themeLayout.id:'';
@@ -272,5 +290,5 @@ export function mountFabricPages({host,knott,notify,onDirty=()=>{}}) {
     detail.append(el('h2','Components'));
     for(const region of (form.type==='interaction'?['main']:hasPageSource(form)?['before','after']:pageRegions))editComponents(region);
   }
-  return {refresh,save:()=>persist(),isDirty:()=>dirty,focus:()=>host.focus(),get loaded(){return loaded;}};
+  return {refresh,applyExperience:()=>{if(loaded&&applyLevel())render();},save:()=>persist(),isDirty:()=>dirty,focus:()=>host.focus(),get loaded(){return loaded;}};
 }

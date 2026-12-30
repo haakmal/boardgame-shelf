@@ -53,3 +53,7 @@ There is no required application server, database, framework or visual page buil
 The handbook examples use starter field keys. Optional cover and duration Fields are introduced in the following chapter; they are not assumed to exist in every project. Boardgame Shelf is an optional companion theme, not a dependency of Knott.
 
 **Reference:** [Detailed installation and forking](../getting-started.md), [project structure and API](../api.md), [architecture decisions](../decisions.md).
+
+## Authoring level
+
+In Settings → Experience, select Basic for ordinary content, Pages and common Weaves, or Advanced for all authoring tools. The comparison lists what is visible and hidden. Existing advanced objects and published functionality remain active; switching does not stage a file. See [Settings](../settings.md) and the [UI contract](../authoring-ui.md).

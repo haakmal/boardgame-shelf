@@ -87,3 +87,7 @@ See [Aggregate Weaves](../aggregate.md) for configuration, calendar grouping, co
 ## Compose a Chain
 
 Open Chains in Loom. Add independent Inputs, saved Weaves and Selection stages; explicitly map each downstream input to a compatible output. A copied Weave stage is independent of its original. Use the Preview selector to test without saving or deliberately stage an Action. For the complete game-picker-to-Record-play example, see [Chains](../chains.md).
+
+## Authoring level
+
+Basic offers Counter, Filtered list, Randomiser, Input and Filter. Existing advanced Weaves remain in the saved picker with inspection and preview; use Advanced in Settings > Experience to edit their calculations or page-value bindings, author Chains or configure custom consumer connections. Named Filter connections and Copy embed remain available in Basic. Switching levels retains unfinished Loom sessions.

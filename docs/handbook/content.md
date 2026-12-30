@@ -2,6 +2,10 @@
 
 Model what you know before deciding what a website should look like. In the boardgame example, a game and a play session are different things. Keep them in separate Strings so a game can have many recorded sessions without maintaining a second, manually edited count.
 
+## Authoring level
+
+Settings > Experience controls which specialised authoring actions are offered. Basic retains ordinary content and Field editing, References, record Source and layout controls. Use Advanced for multi-selection, sequential editing, Relation configuration and schema Source. Existing Relations continue to appear in record forms. Switching levels does not discard open edits or alter project data.
+
 ## Define the Strings
 
 In Workbench, select a String or use its creation action. The starter already provides these two Strings. Open Fields to inspect and modify their schemas.

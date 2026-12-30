@@ -4,13 +4,16 @@ Workbench, Loom, Fabric and Settings share project context. Open Settings from t
 
 | Section group | Responsibility |
 | --- | --- |
-| Local | Preferences, Accessibility, Login |
+| Local | Experience, Preferences, Accessibility, Login |
 | Website | Appearance, Content, Connections, Regions, Field mappings, Advanced |
 | Project | Repository, Publishing, Configuration, Drafts, Updates |
 
 Website sections are populated by the selected theme's contract. Use named Weave and Chain selectors to connect existing configurations. A selector checks declared compatibility; a specific theme may require additional validation at runtime. Use theme value removes an override. Theme selection does not rewrite the authored homepage.
 
 ## Local preferences
+
+Experience offers two selectable comparison columns, Basic and Advanced, listing visible and hidden authoring tools. On narrow screens they stack. The preference is saved in this browser for the current project. Workbench hides new multi-selection and sequential editing entry points, Relation creation and schema Source editing in Basic. Existing Relations remain visible and their definitions are preserved. Open inspectors and selection sessions are retained until closed. Loom offers common Weaves in Basic, hides the Chain pane and advanced page-value configuration, and retains all saved Weaves in its picker. Advanced Weaves and existing page-value bindings can be inspected and previewed in Basic without editing their definitions. Named Filter connections remain available. Unfinished Loom sessions retain their controls until saved, discarded or exited. Basic offers Pages and Navigation, all saved components, and read-only existing Page Thread connections. Thread authoring and contextual configuration remain Advanced. Settings hides Connections, Field mappings, Advanced and raw Configuration in Basic; ordinary Appearance, Content, Regions, access, publishing, drafts and updates remain available. Existing pending settings and advanced values are preserved. Switching levels changes only the local preference. Advanced is the fallback if no valid preference exists. The preference never stages a file or changes the project schema, and its reset is independent of appearance and accessibility. See the [Authoring UI contract](authoring-ui.md) for the development rules and review ledger.
+
 
 The appearance shortcut cycles Automatic, Light and Dark. Preferences includes mode, density and accent. Accessibility provides system/high contrast, inverted appearance, reduced motion, text size and typeface. Restore preference defaults and Restore accessibility defaults are independent. These controls affect the authoring application, not Fabric's visual identity. They do not establish WCAG conformance on their own.
 

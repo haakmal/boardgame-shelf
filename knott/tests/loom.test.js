@@ -60,7 +60,7 @@ async function chooseKnot(view, id, checked = true) {
   node.checked = checked; await node.fire('change'); await settle();
   return node;
 }
-async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation = false } = {}) {
+async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation = false, getAuthoringLevel } = {}) {
   confirmation = true;
   const files = new Map(fixtures), manifest = parse(files.get('knott.yaml'));
   if(relation){const schema=parse(files.get('data/schemas/games.yaml'));schema.fields.push({name:'play_records',label:'Play records',type:'relation',string:'plays',reference:'game_id'});files.set('data/schemas/games.yaml',stringify(schema));}
@@ -68,7 +68,7 @@ async function setup({ items = initial, path = 'data/weaves.yaml', raw, relation
   const values = new Map(), storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const knott = createKnott({ base: new URL('https://loom.test/'), storage, fetcher: async url => { const source = files.get(new URL(url).pathname.slice(1)); return { ok: source !== undefined, status: source === undefined ? 404 : 200, text: async () => source ?? '' }; } });
   const host = new Element('main'), notices = [];
-  const controller = await mountLoom({ host, knott, notify: (message, kind) => notices.push({ message, kind }) });
+  const controller = await mountLoom({ host, knott, getAuthoringLevel, notify: (message, kind) => notices.push({ message, kind }) });
   const byId = id => host.querySelector(`#${id}`);
   const input = name => [...host.querySelectorAll('input,select,textarea')].find(node => node.name === name);
   const edit = async (name, value, event = 'input') => { const node = input(name); assert.ok(node, `Missing control ${name}`); node.value = String(value); await node.fire(event); await settle(); };
@@ -1196,4 +1196,48 @@ await test('Grouped Weave picker retains IDs without a redundant toolbar icon',a
   assert.equal(v.host.querySelector('.loom-selected-kind'),null);assert.equal(v.host.querySelector('.loom-weave-head')?.querySelector('h2')?.textContent,'Weaves');
   await v.edit('weave','other-count','change');assert.equal(v.byId('loom-weave').value,'other-count');
   assert.equal(v.host.querySelector('.loom-selected-kind'),null);assert.equal(v.controller.isDirty(),false);v.controller.destroy();
+});
+
+
+await test('Basic Loom retains advanced definitions, previews and existing known connections',async()=>{
+  let level='basic';
+  const aggregate={id:'stats',name:'Play statistics',type:'aggregate',source:'plays',aggregate:{operation:'mean',field:'players',groupBy:'game_id'},chart:'bar',custom:{keep:true}};
+  const context={id:'page-input',name:'Page input',type:'filter',source:'games',filters:[{field:'min_players',operator:'lte',context:'players'}]};
+  const items=[...initial,{id:'linked',name:'Linked counter',type:'counter',source:'games',fromThread:'shelf'},aggregate,context];
+  const v=await setup({items,getAuthoringLevel:()=>level});
+  try{
+    assert.equal(v.byId('loom-chains-toggle').hidden,true);assert.equal(v.byId('loom-chain-panel').hidden,true);assert.ok(hidden(v.byId('loom-preview-chain')));
+    assert.deepEqual(v.input('type').children.map(n=>n.value),['randomiser','filter','counter','form','filter-controls']);
+    assert.ok(hidden(v.byId('loom-code-toggle')));assert.equal(v.byId('loom-copy').disabled,false);
+    assert.equal(v.input('rule-0-source'),undefined);
+    await v.edit('weave','stats','change');assert.equal(v.input('aggregateOperation'),undefined);assert.equal(v.byId('loom-save').disabled,true);assert.equal(v.byId('loom-delete').disabled,true);assert.ok(v.host.querySelector('.knott-aggregate-bars'));assert.match(v.byId('loom-config').textContent,/Switch to Advanced/);
+    assert.equal(await v.controller.save(),false);assert.deepEqual(v.knott.changes(),[]);
+    await v.edit('weave','page-input','change');assert.equal(v.input('type'),undefined);assert.ok(v.input('preview-players'));assert.equal(await v.controller.save(),false);
+    await v.edit('weave','linked','change');assert.equal(v.input('fromThread-choice').value,'shelf');assert.equal(v.input('fromThread'),undefined);
+    await v.edit('name','Renamed counter');await v.click('Save');const saved=await v.saved();assert.deepEqual(saved.find(w=>w.id==='stats'),aggregate);assert.deepEqual(saved.find(w=>w.id==='page-input'),context);assert.equal(saved.find(w=>w.id==='linked').fromThread,'shelf');
+    await v.edit('weave','stats','change');level='advanced';await v.controller.setActive(true);await settle();assert.equal(v.input('aggregateOperation').value,'mean');assert.equal(v.byId('loom-chains-toggle').hidden,false);
+  }finally{v.controller.destroy();}
+});
+
+await test('Basic Loom keeps common Input and Filter creation usable without page-value configuration',async()=>{
+  const v=await setup({getAuthoringLevel:()=> 'basic'});
+  try{
+    await v.click('New weave');await v.edit('name','Simple Filter');await v.edit('type','filter-controls','change');assert.ok(v.input('thread'));assert.equal(v.input('thread').value,'games-view');
+    await v.edit('type','form','change');await v.edit('source','plays','change');assert.equal(v.input('targetFromPage'),undefined);
+    assert.ok(v.input('value-source-players'));assert.ok(!v.input('value-source-players').children.some(n=>n.value==='context'));
+    assert.equal(v.controller.isDirty(),true);assert.deepEqual(v.knott.changes(),[]);
+  }finally{v.controller.destroy();}
+});
+
+await test('Switching experience preserves unfinished Weaves and Chains, then restores the independent Advanced layout',async()=>{
+  let level='advanced';const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');const store=new Map();Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}});
+  const v=await setup({getAuthoringLevel:()=>level});
+  try{
+    await v.byId('loom-chains-toggle').fire('click');await settle();assert.equal(v.host.querySelector('.loom-body').dataset.panelCount,'3');
+    await v.edit('name','Unfinished weave');const name=v.input('name');await v.controller.setActive(false);level='basic';await v.controller.setActive(true);await settle();assert.equal(v.input('name'),name);assert.equal(name.value,'Unfinished weave');assert.equal(v.byId('loom-chains-toggle').hidden,false);assert.deepEqual(v.knott.changes(),[]);
+    await v.click('Discard');await settle();assert.equal(v.byId('loom-chains-toggle').hidden,true);assert.equal(v.host.querySelector('.loom-body').dataset.panelCount,'2');assert.equal(v.controller.isDirty(),false);
+    level='advanced';await v.controller.setActive(true);await settle();assert.equal(v.host.querySelector('.loom-body').dataset.panelCount,'3');
+    await v.click('New Chain');await v.edit('chain-name','Unfinished chain','change');level='basic';await v.controller.setActive(true);await settle();assert.equal(v.byId('loom-chains-toggle').hidden,false);assert.equal(v.input('chain-name').value,'Unfinished chain');assert.equal(v.controller.isDirty(),true);
+    await v.click('Discard Chain');await settle();assert.equal(v.byId('loom-chains-toggle').hidden,true);assert.deepEqual(v.knott.changes(),[]);assert.equal(v.controller.isDirty(),false);
+  }finally{v.controller.destroy();if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;}
 });

@@ -4,9 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {installedRelease,catalogueURL,compareReleases,validateCatalogue,planUpdates,fetchReleaseCatalogue,releasePage,updatePreference,createUpdateDiscovery} from '../workbench/update-discovery.js';
 const release=(version,baseRelease,extra={})=>({version,baseRelease,kind:'checked',notes:'Maintenance.',tag:`v${version}`,archive:`knott-${version}.tar`,manifest:`knott-${version}-update.json`,dataMigration:null,...extra});
 const catalogue=(...releases)=>({format:1,releases});
-test('installed release matches version metadata and visible status',async()=>{
+test('stable release matches version metadata and visible status',async()=>{
   assert.equal(JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8')).version,installedRelease);
-  assert.equal(installedRelease,'1.2.2');
+  assert.equal(installedRelease,'1.3.0');
   assert.ok((await readFile(new URL('../index.html',import.meta.url),'utf8')).includes(`Knott ${installedRelease}</span>`));
 });
 test('numeric versions and explicit prerequisites determine the sequence',()=>{
