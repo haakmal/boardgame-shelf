@@ -1,5 +1,5 @@
-import {assertRecordAdapter} from './record-adapter.js';
-import {chainPath} from './chains.js?v=04.20.2';
+import {assertRecordAdapter} from './record-adapter.js?v=1.5.0-alpha.3';
+import {chainPath} from './chains.js?v=1.5.0-alpha.4';
 
 /** Opt-in runtime client. Supply only saved definitions, never a repository reader. */
 export async function createDeviceApplicationClient(adapter,definitions={}) {

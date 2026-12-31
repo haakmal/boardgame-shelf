@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {installedRelease,catalogueURL,compareReleases,validateCatalogue,planUpdates,fetchReleaseCatalogue,releasePage,updatePreference,createUpdateDiscovery} from '../workbench/update-discovery.js';
+import {installedRelease,catalogueURL,compareReleases,validateCatalogue,planUpdates,fetchReleaseCatalogue,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from '../workbench/update-discovery.js';
 const release=(version,baseRelease,extra={})=>({version,baseRelease,kind:'checked',notes:'Maintenance.',tag:`v${version}`,archive:`knott-${version}.tar`,manifest:`knott-${version}-update.json`,dataMigration:null,...extra});
 const catalogue=(...releases)=>({format:1,releases});
-test('stable release matches version metadata and visible status',async()=>{
-  assert.equal(JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8')).version,installedRelease);
-  assert.equal(installedRelease,'1.4.1');
-  assert.ok((await readFile(new URL('../index.html',import.meta.url),'utf8')).includes(`Knott ${installedRelease}</span>`));
+test('stable version matches status and browser discovery',async()=>{
+  const version=JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8')).version;
+  assert.equal(version,'1.5.0');
+  assert.equal(installedRelease,version);
+  assert.ok((await readFile(new URL('../index.html',import.meta.url),'utf8')).includes(`Knott ${version}</span>`));
+  assert.equal(planUpdates(version,[]).latest,null);
 });
 test('numeric versions and explicit prerequisites determine the sequence',()=>{
   assert.equal(compareReleases('04.9.4','04.17'),-1);assert.equal(compareReleases('04.17.10','04.17.2'),1);
@@ -48,4 +50,9 @@ test('browser path stops at the first manual or unavailable package and never ju
   }
   const gap=planUpdates('04.19.1',validateCatalogue(catalogue(release('04.19.2','04.19.1',checked),release('04.19.4','04.19.3',checked))));assert.equal(gap.gap,true);assert.equal(browserUpdatePath(gap).target.version,'04.19.2');
   const many=Array.from({length:maxUpdateSteps+1},(_,i)=>release(`04.19.${i+2}`,`04.19.${i+1}`,checked));assert.equal(browserUpdatePath(planUpdates('04.19.1',validateCatalogue(catalogue(...many)))).steps.length,maxUpdateSteps);
+});
+
+test('1.5.0 is discoverable from 1.4.1 but is a checked terminal-only edge',()=>{
+ const releases=validateCatalogue(catalogue(release('1.5.0','1.4.1',{archive:'knott-1.5.0-responsive-applications-update.tar'})));
+ const plan=planUpdates('1.4.1',releases);assert.equal(plan.next.version,'1.5.0');assert.equal(plan.gap,false);assert.equal(browserUpdatePath(plan).target,null);assert.equal(browserUpdatePath(plan).blocked.version,'1.5.0');assert.equal(planUpdates(installedRelease,releases).latest,null);
 });

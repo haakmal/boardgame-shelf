@@ -1,7 +1,7 @@
 import { el, button, icon } from './dom.js';
-import { renderMarkdown } from '../core/content.js?v=04.14.1';
-import {mountInlineReferences,inlineSegments} from './inline-references.js?v=04.19.4';
-import {groupReferenceChoices,referenceAt} from './reference-editing.js?v=04.19.3';
+import { renderMarkdown } from '../core/content.js?v=1.5.0-alpha.2';
+import {mountInlineReferences,inlineSegments} from './inline-references.js?v=1.5.0-alpha.2';
+import {groupReferenceChoices,referenceAt} from './reference-editing.js?v=1.5.0-alpha.2';
 
 export function formatMarkdown(text,start,end,kind){
   const delimiters={bold:'**',italic:'*',strike:'~~'};

@@ -3,8 +3,8 @@
 <style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}button{font:inherit;padding:.5rem 1rem;background:white;border:1px solid #555;border-radius:4px}button:hover{background:#eee}pre{white-space:pre-wrap;border-top:1px solid #aaa;padding-top:1rem}@media(prefers-color-scheme:dark){body{color:#eee;background:#191919}button{color:#eee;background:#191919;border-color:#aaa}button:hover{background:#333}}</style>
 <h1>Device storage check</h1><p>Runs against native IndexedDB using a uniquely named, disposable fictional project. No application records or Git files are read or changed.</p><button id="run">Run browser check</button><pre id="result" role="status" aria-live="polite">Ready.</pre>
 <script type="module">
-import {openDeviceRecordAdapter} from '../core/device-record-adapter.js';
-import {runAggregate} from '../core/aggregate.js';
+import {openDeviceRecordAdapter} from '../core/device-record-adapter.js?v=1.5.0-alpha.4';
+import {runAggregate} from '../core/aggregate.js?v=1.5.0-alpha.2';
 const button=document.querySelector('#run'),result=document.querySelector('#result');
 button.addEventListener('click',async()=>{
  button.disabled=true;result.textContent='';const connections=[];let key;

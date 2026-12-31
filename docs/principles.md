@@ -31,3 +31,7 @@ Deliver checked overlays as TAR and ZIP with release notes, precise installation
 ## Current development boundary
 
 Threads and Weaves (04.12 series) precede the broader Fabric/theming cycle. No separate Thread or Widget workspace, cross-String or chained Threads, persistent visitor filter state, visual node editor, drag-and-drop builder, executable user configuration or third-party plugin system in this cycle. New Filter Weaves and connected presentation are later increments, not part of the foundation release.
+
+## Consequential activity (1.5 development)
+
+The agreed extension is that Knott responds to making rather than replacing making. Prefer derived information over redundant stored records, explicit engagement over autonomous execution, and contextual Inputs over unnecessary Chains. Consequential operations are opt-in and must have observable origins and outcomes. Definitions should retain their meaning across storage modes without silently promising execution capabilities unavailable in that environment. Continuous or scheduled activity is not a prerequisite for a useful Knott application. See [Record events](record-events.md) for the current bounded implementation and its exclusions.

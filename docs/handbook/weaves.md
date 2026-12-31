@@ -91,3 +91,5 @@ Open Chains in Loom. Add independent Inputs, saved Weaves and Selection stages; 
 ## Authoring level
 
 Basic offers Counter, Filtered list, Randomiser, Input and Filter. Existing advanced Weaves remain in the saved picker with inspection and preview; use Advanced in Settings > Experience to edit their calculations or page-value bindings, author Chains or configure custom consumer connections. Named Filter connections and Copy embed remain available in Basic. Switching levels retains unfinished Loom sessions.
+
+Development checkpoint 1.5.0-alpha.1: see [Contextual Inputs](../contextual-inputs.md) for relation-populated selection in create Forms. The existing stable play logger and statistics remain unchanged until alpha.2.

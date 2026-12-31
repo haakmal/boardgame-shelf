@@ -1,4 +1,4 @@
-import {renderMarkdown} from '../core/content.js?v=04.14.1';
+import {renderMarkdown} from '../core/content.js?v=1.5.0-alpha.2';
 import {itemId} from '../core/structured-list.js';
 
 const syntax=/\[\[([a-z][a-z0-9_-]*(?:\.id=[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)?)?)\]\]/g;

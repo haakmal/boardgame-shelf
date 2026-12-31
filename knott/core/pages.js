@@ -1,11 +1,11 @@
-import {savedThreads,pageThread,connectableWeave} from './saved-threads.js?v=1.2.0';
-import {siteNavigation} from './navigation.js?v=1.1.0';
+import {savedThreads,pageThread,connectableWeave} from './saved-threads.js?v=1.5.0-alpha.2';
+import {siteNavigation} from './navigation.js?v=1.5.0-alpha.2';
 // Authored destinations are independent of source data and existing routes.
 import { stringPath, knotSlug, isEntryOnly, normalizeBasePath } from './routes.js';
-import { isObject, validKey } from './validation.js';
+import { isObject, validKey } from './validation.js?v=1.5.0-alpha.2';
 import { parse } from './yaml.js';
-import { loadThemeContract } from './theme-contract.js?v=1.2.0';
-import { chainPath, chainPathAvailable, assertSavedChains } from './chains.js?v=04.20.2';
+import { loadThemeContract } from './theme-contract.js?v=1.5.0-alpha.2';
+import { chainPath, chainPathAvailable, assertSavedChains } from './chains.js?v=1.5.0-alpha.4';
 const reserved = new Set(['knott','data','fabric','docs','dist']);
 const segment = /^[a-z0-9][a-z0-9_-]*$/;
 const componentId = id => typeof id==='string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id) && !['constructor','prototype','__proto__'].includes(id);

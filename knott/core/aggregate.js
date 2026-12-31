@@ -1,7 +1,7 @@
 /** Read-only statistical operations. No rendering, persistence or client state. */
-import { assertRelationTarget } from './relations.js';
+import { assertRelationTarget, relationReferenceSpecs, relationOwnerIds } from './relations.js?v=1.5.0-alpha.2';
 import { select, filterKnots } from './conditions.js?v=04.14.1';
-import { assertField } from './validation.js?v=04.14.1';
+import { assertField } from './validation.js?v=1.5.0-alpha.2';
 import { fieldLabel } from './field-values.js?v=04.14.1';
 
 export const aggregateOperations = Object.freeze(['count','distinct','sum','mean','median','min','max']);
@@ -217,11 +217,13 @@ export function aggregateRelatedKnots(config,knots,{schema,relatedSchema,related
   const {relation,measure,mode,group}=validateRelatedAggregate(config,schema,relatedSchema);
   const matches=select(knots,config,{schema,context});
   const owners=new Map(matches.map(record=>[record.id,{record,recordCount:0,values:[],missingCount:0}]));
-  let relatedCount=0,missingMeasureCount=0;
+  let relatedCount=0,missingMeasureCount=0,relatedMembershipCount=0;
+  const specs=relationReferenceSpecs(relation,config.source,relatedSchema);
   for(const child of filterKnots(relatedKnots,relation.filters||[],{schema:relatedSchema})){
-    const b=owners.get(own(child,relation.reference));if(!b)continue;
-    b.recordCount++;relatedCount++;
-    if(measure){const value=readValue(child,measure);if(value===null){b.missingCount++;missingMeasureCount++;}else b.values.push(value);}
+    const ids=relationOwnerIds(specs,child).filter(id=>owners.has(id));if(!ids.length)continue;
+    relatedCount++;relatedMembershipCount+=ids.length;const value=measure?readValue(child,measure):null;
+    if(measure&&value===null)missingMeasureCount++;
+    for(const id of ids){const b=owners.get(id);b.recordCount++;if(measure){if(value===null)b.missingCount++;else b.values.push(value);}}
   }
   const display=schema.presentation?.primary||schema.fields.find(f=>f.type!=='relation')?.name||'id';
   let rows;
@@ -231,7 +233,7 @@ export function aggregateRelatedKnots(config,knots,{schema,relatedSchema,related
   }else rows=[...owners].map(([key,b])=>({key,label:fieldLabel(own(b.record,display),key),value:calculate(config.operation,b),recordCount:b.recordCount,validCount:measure?b.values.length:b.recordCount,missingCount:b.missingCount}));
   const ordering=config.order??'group-asc';
   rows.sort((a,b)=>{if(ordering.startsWith('value')){if(a.value===null||b.value===null){if(a.value!==b.value)return a.value===null?1:-1;}else if(a.value!==b.value)return cmp(a.value,b.value)*(ordering==='value-desc'?-1:1);}return cmp(a.key,b.key)*(ordering==='group-desc'?-1:1);});
-  return {operation:config.operation,groupBy:group.name,groupType:group.type,field:measure?.name??null,relation:relation.name,relatedString:relation.string,relationMode:mode,relatedCount,inputCount:knots.length,matchingCount:matches.length,excludedGroupCount:0,missingMeasureCount,membershipCount:matches.length,overlappingGroups:false,rows};
+  return {operation:config.operation,groupBy:group.name,groupType:group.type,field:measure?.name??null,relation:relation.name,relatedString:relation.string,relationMode:mode,relatedCount,relatedMembershipCount,inputCount:knots.length,matchingCount:matches.length,excludedGroupCount:0,missingMeasureCount,membershipCount:matches.length,overlappingGroups:mode==='records'&&relatedMembershipCount>relatedCount,rows};
 }
 /** Calculated values keyed by source Knot ID, suitable for read-only theme sorting. */
 export function relatedValues(result){if(result?.relationMode!=='records')throw Error('Choose a per-Knot relational result.');return new Map(result.rows.map(row=>[row.key,row.value]));}

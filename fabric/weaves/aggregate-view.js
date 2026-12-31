@@ -1,5 +1,5 @@
 /** Aggregate presentation, independent of storage and calculation. */
-import { aggregateOperations, aggregateIntervals, validateAggregate } from '../../knott/core/aggregate.js?v=1.2.0';
+import { aggregateOperations, aggregateIntervals, validateAggregate } from '../../knott/core/aggregate.js?v=1.5.0-alpha.2';
 export const aggregateCharts = Object.freeze(['value','table','bar','line','donut']);
 export const operationLabels = Object.freeze({count:'Count records',distinct:'Distinct count',sum:'Sum',mean:'Mean',median:'Median',min:'Minimum',max:'Maximum'});
 export const chartLabels = Object.freeze({value:'Value',table:'Table',bar:'Bar chart',line:'Line chart',donut:'Donut chart'});
@@ -70,5 +70,5 @@ export function renderAggregate(root,result,chart){const doc=root.ownerDocument|
   else if(kind==='table'){if(note)root.append(html(doc,'p',note,'knott-weave-note'));root.append(table(doc,result,names));}
   else{root.append(({bar:bars,line,donut})[kind](doc,result,names));}
   if(kind!=='table'&&kind!=='empty'){const details=html(doc,'details',undefined,'knott-aggregate-data');details.append(html(doc,'summary','Data table'),table(doc,result,names));root.append(details);}
-  const notes=[];if(result.relation)notes.push(`${result.matchingCount} source Knots · ${result.relatedCount} related records`);if(result.excludedGroupCount)notes.push(`${result.excludedGroupCount} without a group`);if(result.missingMeasureCount)notes.push(`${result.missingMeasureCount} missing measure`);if(result.overlappingGroups)notes.push('List groups may overlap');if(result.groupType==='date'&&kind==='line')notes.push('Periods without records are not zero-filled');if(notes.length)root.append(html(doc,'p',notes.join(' · '),'knott-weave-note'));
+  const notes=[];if(result.relation)notes.push(`${result.matchingCount} source Knots · ${result.relatedCount} related records`);if(result.excludedGroupCount)notes.push(`${result.excludedGroupCount} without a group`);if(result.missingMeasureCount)notes.push(`${result.missingMeasureCount} missing measure`);if(result.overlappingGroups)notes.push(result.relation?'Related records may participate in multiple groups':'List groups may overlap');if(result.groupType==='date'&&kind==='line')notes.push('Periods without records are not zero-filled');if(notes.length)root.append(html(doc,'p',notes.join(' · '),'knott-weave-note'));
 }

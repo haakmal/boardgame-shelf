@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vitals - consequential Chain study</title><link rel="stylesheet" href="../../fabric/weaves/style.css?v=1.2.0">
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}h1{letter-spacing:-.04em;margin-bottom:.25rem}section{margin-block:1.25rem}button{font:inherit;padding:.5rem 1rem;color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px}button:hover{background:#8882}@media(prefers-color-scheme:dark){body{color:#eee;background:#191919}}</style>
+<h1>Vitals</h1><p>Consequential Chain study. Fictional values only; the condition is not a medical threshold.</p>
+<p id="status" role="status">Opening isolated test storage...</p>
+<section class="knott-weave" data-knott-weave="record-sample"></section>
+<section class="knott-weave" data-knott-weave="sample-count"></section>
+<section class="knott-weave" data-knott-weave="review-count"></section>
+<section data-knott-chain="sample-review"></section>
+<p>Enable the Watcher, then save a Single reading with sample value 10 or more. A review entry is created only for new matching observations while enabled. Stop the Watcher to record without a follow-up.</p>
+<button id="reset" disabled>Remove fictional test dataset</button>
+<script type="module">
+import {openDeviceProject} from '../core/device-project.js?v=1.5.0-alpha.4';
+import {config,schemas,records,definitions} from './watcher-vitals-fixture.js?v=1.5.0-alpha.4';
+const key='vitals-watchers-alpha4-fixture',status=document.getElementById('status'),reset=document.getElementById('reset');
+let project;
+try{project=await openDeviceProject({scope:document,projectKey:key,config,schemas,records,definitions});status.textContent='Ready. Watcher starts disabled on every load.';reset.disabled=false;
+reset.onclick=()=>{if(!confirm('Remove only the fictional alpha.4 dataset? Stop the Watcher and wait for any in-flight Action first.'))return;reset.disabled=true;project.close();const req=indexedDB.deleteDatabase('knott:device:v1:'+key);req.onsuccess=()=>status.textContent='Fictional dataset removed. Reload to restart.';req.onerror=()=>status.textContent='Could not remove the fictional dataset.';req.onblocked=()=>status.textContent='Close other copies of the fixture.';};
+}catch(e){project?.close();status.textContent=e.message;}
+</script></html>

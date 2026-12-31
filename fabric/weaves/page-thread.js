@@ -1,5 +1,5 @@
 // Enhance the pre-rendered collection without altering the Page heading or theme.
-import {loadString,renderCollectionHTML} from '../app.js?v=1.1.0';
+import {loadString,renderCollectionHTML} from '../app.js?v=1.5.0-alpha.4';
 export function collectionSubset(model,records){
   const positions=new Map(model.records.map((r,i)=>[r.id,i]));
   const indices=records.map(r=>positions.get(r.id));

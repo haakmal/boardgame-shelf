@@ -1,7 +1,10 @@
 /** Shared Input configuration and explicit page values. No DOM or data writes. */
-import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=04.14.1';
+import { assertField, assertSchema, validKey } from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import { fieldDefaults } from '../../knott/core/field-values.js?v=04.14.1';
 import { validateData } from '../../knott/core/yaml.js';
+import { filterKnots } from '../../knott/core/conditions.js?v=04.14.1';
+import { assertRelationTarget, relationReferenceSpecs, relationOwnerIds } from '../../knott/core/relations.js?v=1.5.0-alpha.2';
+import { fieldLabel } from '../../knott/core/field-values.js?v=04.14.1';
 
 const controls = new Set(['form', 'button', 'number', 'textarea', 'toggle']);
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -45,6 +48,48 @@ export function inputField(config, schema) {
   return field;
 }
 
+// A deliberately narrow contextual input: one optional Structured list with one
+// required Reference item, populated by a saved inverse Relation on a Reference.
+// No new schema type, executable expression, write, or implicit traversal.
+export function relatedSelectionFields(schema, rule) {
+  const field = schema.fields.find(f => f.name === rule.field);
+  const via = schema.fields.find(f => f.name === rule.via);
+  const item = field?.fields?.[0];
+  if (field?.type !== 'structured-list' || field.fields.length !== 1 || item?.type !== 'reference' || item.required !== true || field.required || field.visibleWhen?.length || (field.default !== undefined && (!Array.isArray(field.default) || field.default.length))) throw Error('Related selection needs an optional Structured list with one required Reference item and no nonempty default or visibility rule.');
+  if (via?.type !== 'reference') throw Error('Related selection needs a controlling Reference Field.');
+  return {field, via, item};
+}
+export function relatedSelectionRelation(schema, rule, ownerSchema) {
+  const {via,item} = relatedSelectionFields(schema, rule);
+  const relation = ownerSchema.fields.find(f => f.name === rule.relation);
+  if (relation?.type !== 'relation' || relation.string !== item.string) throw Error('Choose a Relation on the controlling Reference that targets the list item String.');
+  return relation;
+}
+export async function loadRelatedSelection(client, schema, config) {
+  const rule = config.relatedSelection;
+  const {via,item} = relatedSelectionFields(schema,rule);
+  const ownerSchema = await client.schema(via.string);
+  const relation = relatedSelectionRelation(schema,rule,ownerSchema);
+  const [owners, targets, targetSchema] = await Promise.all([client.get(via.string),client.get(item.string),client.schema(item.string)]);
+  assertRelationTarget(relation,via.string,targetSchema);
+  const specs=relationReferenceSpecs(relation,via.string,targetSchema);
+  const eligible = filterKnots(filterKnots(targets,relation.filters || [],{schema:targetSchema}),item.filters || [],{schema:targetSchema});
+  const labelKey = item.display || relation.display || targetSchema.presentation?.primary || targetSchema.fields.find(f=>f.type!=='relation')?.name || 'id';
+  const ownerIds = new Set(filterKnots(owners,via.filters || [],{schema:ownerSchema}).map(r=>r.id));
+  return owner => {
+    if (!owner) return [];
+    if (!ownerIds.has(owner)) throw Error('The controlling Reference is unavailable. Choose an eligible record or refresh choices.');
+    const choices=eligible.filter(r=>relationOwnerIds(specs,r).includes(owner) && !(via.string===item.string && r.id===owner)).map(r=>({value:r.id,label:fieldLabel(r[labelKey],r.id)}));
+    if(relation.order!=='source')choices.sort((a,b)=>a.label.localeCompare(b.label)||a.value.localeCompare(b.value));
+    return choices;
+  };
+}
+export function relatedSelectionValue(schema, rule, ids, options) {
+  const {item}=relatedSelectionFields(schema,rule), allowed=new Set(options.map(o=>o.value));
+  if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!allowed.has(id)))throw Error('A selected related Knot is no longer eligible. Refresh choices and review the selection.');
+  return ids.map((id,index)=>({id:`item-${index+1}`,[item.name]:id}));
+}
+
 export function validateInputWeave(config, schema) {
   const control = inputControl(config), mode = inputMode(config);
   if (!controls.has(control) || (config.control !== undefined && !controls.has(config.control))) throw new Error('Choose a valid Input control.');
@@ -65,12 +110,21 @@ export function validateInputWeave(config, schema) {
       binding(value);
     }
   }
+  if (config.relatedSelection !== undefined) {
+    const rule = config.relatedSelection;
+    if (control !== 'form' || mode !== 'create' || !plain(rule) || Object.keys(rule).some(k=>!['field','via','relation','initial'].includes(k)) || ![rule.field,rule.via,rule.relation].every(validKey) || (rule.initial!==undefined&&!['none','all'].includes(rule.initial))) throw Error('Related selection requires a create Form and valid Field, Reference and Relation keys.');
+    if (Object.hasOwn(config.values || {},rule.field) || config.fields?.includes(rule.field)) throw Error('A related selection must not also be supplied or shown as an ordinary Input Field.');
+  }
   if (!schema) return config;
   assertSchema(schema);
   const fields = new Map(schema.fields.filter(field=>field.type!=='relation').map(field => [field.name, field]));
   const selected = new Set(buttonCreate ? [] : config.fields || [...fields.values()].filter(field=>field.type!=='structured-list').map(field=>field.name));
   if (!buttonCreate && !selected.size) throw new Error('This String needs at least one field for an input form.');
   for (const name of selected) {if (!fields.has(name)) throw new Error(`Input field not found: ${name}.`);if(fields.get(name).type==='structured-list')throw new Error(`${name}: edit Structured lists in Workbench or use a supplied value.`);}
+  if (config.relatedSelection) {
+    const {via}=relatedSelectionFields(schema,config.relatedSelection);
+    if(!selected.has(via.name)&&!Object.hasOwn(config.values||{},via.name)&&!via.default) throw Error('Show or supply the controlling Reference Field.');
+  }
   inputField(config, schema);
   if (mode === 'create') {
     for (const [name, value] of Object.entries(config.values || {})) {

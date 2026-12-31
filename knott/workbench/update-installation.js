@@ -1,5 +1,5 @@
 // Checked core updates; legacy text and explicit byte-aware packages. Public release bytes never use destination credentials.
-import {compareReleases, validRelease, validReleaseStep, catalogueURL, maxUpdateSteps} from './update-discovery.js?v=1.4.1';
+import {compareReleases, validRelease, validReleaseStep, catalogueURL, maxUpdateSteps} from './update-discovery.js?v=1.5.0';
 const hashPattern=/^[a-f0-9]{64}$/;
 const validHash=value=>typeof value==='string'&&hashPattern.test(value);
 const shaPattern=/^[a-f0-9]{40,64}$/;

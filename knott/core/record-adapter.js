@@ -29,5 +29,6 @@ export function createRepositoryRecordAdapter(client) {
     if (typeof client?.[method] !== 'function') throw new TypeError(`Repository client requires ${method}().`);
     adapter[method] = client[method].bind(client);
   }
+  if(typeof client.subscribeRecordEvents==='function')adapter.subscribeRecordEvents=client.subscribeRecordEvents.bind(client);
   return Object.freeze(assertRecordAdapter(adapter));
 }

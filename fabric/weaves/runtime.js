@@ -1,5 +1,5 @@
-import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.2.0';
-import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.2.0';
+import {aggregateKnots,aggregateReferenceLabels,aggregateRelatedKnots,loadAggregateRelation} from '../../knott/core/aggregate.js?v=1.5.0-alpha.2';
+import {aggregateConfig,validateAggregateWeave,renderAggregate} from './aggregate-view.js?v=1.5.0-alpha.2';
 /** Small data operations shared by the Loom and ordinary HTML pages. */
 import { FILTER_WEAVE, validateFilterControls } from '../../knott/core/filter-controls.js?v=0.6.0-rc.5&patch=04.12.1';
 import { createThreadRegistry } from '../../knott/core/threads.js?v=1.1.0';
@@ -8,8 +8,8 @@ import { mountFilterWeave } from './filter.js?v=0.6.0-rc.5&patch=1.1.0';
 import { MATCHER_WEAVE, matchModes, validateMatcher, rankReferences, referenceSelection } from '../../knott/core/reference-matcher.js?v=04.15';
 import { parse } from '../../knott/core/yaml.js';
 import { knotHref } from '../../knott/core/routes.js';
-import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=1.4.0';
-import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import { mountInputWeave, validateInputWeave } from './input.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
+import { inputMode, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 
 import { operators, validateConditions, select, conditionContextKeys } from '../../knott/core/conditions.js?v=04.14.1';
 export { operators, filterKnots, select, conditionContextKeys } from '../../knott/core/conditions.js?v=04.14.1';

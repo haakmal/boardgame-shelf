@@ -1,7 +1,7 @@
 // Regions are optional, ordered saved-Weave placements. They never own data,
 // write configuration, or replace authored content outside their empty slot.
-import {htmlTokens} from './fabric-bindings.js?v=1.1.0';
-import {escapeHTML} from './content.js?v=04.14.1';
+import {htmlTokens} from './fabric-bindings.js?v=1.5.0-alpha.2';
+import {escapeHTML} from './content.js?v=1.5.0-alpha.2';
 
 export function regionMarkup(contract,placements,id) {
   if(!contract?.regions?.some(r=>r.id===id))return null;

@@ -1,4 +1,4 @@
-import { isObject, validKey } from './validation.js?v=04.14.1';
+import { isObject, validKey } from './validation.js?v=1.5.0-alpha.2';
 
 export const DEFAULT_THEMES = Object.freeze(['index', 'editorial', 'table']);
 

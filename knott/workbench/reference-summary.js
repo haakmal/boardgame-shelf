@@ -1,4 +1,4 @@
-import { renderMarkdown } from '../core/content.js?v=04.14.1';
+import { renderMarkdown } from '../core/content.js?v=1.5.0-alpha.2';
 import { resolveInternalReference } from '../core/structured-list.js';
 
 const entities={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'"};

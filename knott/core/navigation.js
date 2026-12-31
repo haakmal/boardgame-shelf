@@ -1,6 +1,6 @@
 // Site navigation is an ordered list of stable destinations, not data storage.
 import {stringPath,normalizeBasePath} from './routes.js';
-import {isObject} from './validation.js';
+import {isObject} from './validation.js?v=1.5.0-alpha.2';
 
 export function externalNavigationURL(value){
   if(typeof value!=='string'||!/^(https?):\/\//i.test(value)||/[\\\s\x00-\x1f\x7f]/.test(value))throw new Error('Enter an absolute HTTP or HTTPS URL.');

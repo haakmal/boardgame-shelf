@@ -1,11 +1,11 @@
 import {weaveOptions,groupedOptions,weaveKind} from './authoring-choices.js?v=1.2.1';
-import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
+import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=1.5.0-alpha.4';
 import {parse} from '../core/yaml.js';
 import {el, button, icon} from './dom.js';
 import {formField,toggle} from './forms.js';
-import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
-import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=1.2.0';
-import {THEME_CHROME_OPTIONS} from '../core/theme-chrome.js?v=04.14.3';
+import {loadWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
+import {loadThemeContext, resolveThemeContext, mergeThemeSettings, roleSource, compatibleRoleFields} from '../core/theme-contract.js?v=1.5.0-alpha.2';
+import {THEME_CHROME_OPTIONS} from '../core/theme-chrome.js?v=1.5.0-alpha.2';
 
 const own=(o,k)=>Object.hasOwn(o,k);
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&a.every((v,i)=>v===b[i]):Object.is(a,b);
@@ -23,7 +23,7 @@ export function mountThemeConfiguration({host,knott,manifest,isCurrent,onChange,
     return buckets.get(key);
   }
   function subgroup(parent,label){const node=el('div',null,'settings-field-group');node.append(el('h3',label));parent.append(node);return node;}
-  function chainOptions(def,context){const target=chainTarget(def);return savedChains.filter(c=>!target||(c.stages.filter(s=>s.kind==='action').length===1&&c.stages.some(s=>s.kind==='action'&&s.weave.source===context.settings[target]))).map(c=>({value:c.id,label:c.name||c.id}));}
+  function chainOptions(def,context){const target=chainTarget(def);return savedChains.filter(c=>!target||(!c.stages.some(s=>s.kind==='watcher')&&c.stages.filter(s=>s.kind==='action').length===1&&c.stages.some(s=>s.kind==='action'&&s.weave.source===context.settings[target]))).map(c=>({value:c.id,label:c.name||c.id}));}
   const changed=()=>onChange();
   function overrides(id) { return mergeThemeSettings(manifest.fabric?.themeSettings||{},pending)[id]||{}; }
   function set(id,group,key,value) {

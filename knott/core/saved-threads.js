@@ -1,5 +1,5 @@
 // Reusable collection definitions; visitor state is never stored here.
-import {isObject,validKey} from './validation.js';
+import {isObject,validKey} from './validation.js?v=1.5.0-alpha.2';
 import {validateConditions} from './conditions.js?v=04.14.1';
 import {createThreadRegistry, filterThreadRecords} from './threads.js?v=1.1.0';
 import {normalizeBasePath} from './routes.js';

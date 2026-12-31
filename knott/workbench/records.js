@@ -1,5 +1,5 @@
 import { el, button, icon } from './dom.js';
-import {summaryText} from './reference-summary.js?v=04.14.2';
+import {summaryText} from './reference-summary.js?v=1.5.0-alpha.2';
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 export function nextSort(current, key) {

@@ -14,10 +14,10 @@
 <section data-knott-chain="sample-chain"></section>
 <h2>Last stored observation</h2><pre id="last">—</pre>
 <script type="module">
-import {openDeviceRecordAdapter} from '../core/device-record-adapter.js?v=1.4.0';
-import {createDeviceApplicationClient} from '../core/device-application.js?v=1.4.0';
-import {mountWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
-import {mountSavedChains} from '../../fabric/weaves/chain-embed.js?v=1.4.0';
+import {openDeviceRecordAdapter} from '../core/device-record-adapter.js?v=1.5.0-alpha.4';
+import {createDeviceApplicationClient} from '../core/device-application.js?v=1.5.0-alpha.4';
+import {mountWeaves} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
+import {mountSavedChains} from '../../fabric/weaves/chain-embed.js?v=1.5.0-alpha.4';
 import {stringify} from '../core/yaml.js';
 const key='alpha3-disposable-recording',status=document.querySelector('#status'),reset=document.querySelector('#reset'),last=document.querySelector('#last');
 const config={strings:{samples:{label:'Samples',schema:'samples.schema.yaml',data:'samples.yaml'}}},schemas={samples:{fields:[{name:'value',label:'Sample value',type:'number',required:true}]}};

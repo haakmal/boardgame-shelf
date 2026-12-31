@@ -1,17 +1,18 @@
-import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.2.0';
-import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.2.0';
+import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
+import {assertThreadSchemas,savedThreads} from './saved-threads.js?v=1.5.0-alpha.2';
+import {assertAuthoredPages, authoredPages, assertPageAssets} from './pages.js?v=1.5.0-alpha.4';
 // Ordinary arrays, readable YAML, explicit drafts and commits.
-import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=04.20.2';
+import {chainPath,chainPathAvailable,assertSavedChains} from './chains.js?v=1.5.0-alpha.4';
 import { parse, stringify, validateData } from './yaml.js';
-import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=04.14.1';
+import { assertSchema, assertRecords, isObject, validKey } from './validation.js?v=1.5.0-alpha.2';
 import { isEntryOnly, knotSlug, slugify, stringPath } from './routes.js';
 import { relocatePath, relocateManifest, sameData } from './layout.js';
-import { assertRelationSchemas, resolveRelations } from './relations.js';
+import { assertRelationSchemas, resolveRelations } from './relations.js?v=1.5.0-alpha.2';
 import { referenceSpecs } from './structured-list.js';
 import { fieldDefaults } from './field-values.js?v=04.14.1';
 import { isThemeSettings, themeSettingsPath, parseManagedSource, assertConfigurationLayout } from './configuration.js';
-import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.2.0';
-import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5';
+import {assertThemeSettingsShape, mergeThemeSettings, validateThemeOverrides, loadThemeContract} from './theme-contract.js?v=1.5.0-alpha.2';
+import { assertThemeList, checkTheme } from './themes.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import {pageCompiledIndex, compiledDigest, readCompiled} from './compiled.js?v=04.11';
 
 const copy = value => structuredClone(value);
@@ -25,6 +26,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
   // Explicit refreshes and publication receipts always consult YAML.
   const bypassCompiled = new Set();
   const key = storageKey || `knott:drafts:v2:${base.href}`;
+  const recordEvents=createRecordEvents('staged');
   const cache = new Map(), pending = new Map(), parsed = new Map(), listeners = new Map();
   // A bounded, per-client cache of validated YAML values. Never expose its objects.
   const parsedLimit = 64;
@@ -271,7 +273,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     for (const path of snapshots.keys()) paths.add(path);
     return paths;
   }
-  async function stageMany(entries, topic) {
+  async function stageMany(entries, topic, events=[]) {
     const next = new Map(snapshots);
     for (const { path, source } of entries) {
       safePath(path); parseManagedSource(path, source);
@@ -282,6 +284,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       next.set(path, { ...existing, path, source, base: original, origin });
     }
     persist(next);
+    if(storageAvailable)recordEvents.emit(events);
     notify(topic, { type: 'change' });
   }
   async function assertReferencesRetained(name, previous, next) {
@@ -338,24 +341,26 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       return source;
     });
   }
-  async function stageFile(path, source, {expected} = {}) {
+  async function stageFile(path, source, options = {}) {
+    const origin=recordOrigin(options,['expected','provenance']),{expected}=options;
     return locked(async () => {
       if (isThemeSettings(path)) throw new Error('Use the Configuration editor to edit theme settings.');
       if (!(await trackedPaths()).has(path)) throw new Error('This file is not managed by Knott. Create a string through the workbench first.');
       if(expected!==undefined&&expected!==await readFile(path,{optional:path===chainPath}))throw new Error('This file changed while the edit was saving. Reopen and review the newer version. Your input is retained.');
-      const value = parse(source), manifest = await config(); let topic = '*';
+      const value = parse(source), manifest = await config(); let topic = '*',events=[];
       if (path === 'knott.yaml') throw new Error('Edit project settings through the workbench or the configuration API.');
       for (const [name, def] of Object.entries(manifest.strings)) {
-        if (def.data === path) { await validateRecords(name, value); await assertReferencesRetained(name, await get(name), value); topic = name; }
+        if (def.data === path) { await validateRecords(name, value); const previous=await get(name); await assertReferencesRetained(name, previous, value); topic = name; events=recordEvents.prepare(name,previous,value,origin); }
         if (def.schema === path) { assertSchema(value); await validateRecords(name, await get(name), value); await assertRelationSchemas(Object.keys(manifest.strings),other=>other===name?value:schema(other)); topic = name; }
       }
       if ((path === 'fabric/weaves/saved.yaml' || path === manifest.weaves) && !Array.isArray(value)) throw new Error('Saved weaves must be a list.');
       if(path===chainPath&&chainPathAvailable(manifest))assertSavedChains(value);
       if(path===(manifest.weaves||'fabric/weaves/saved.yaml')||path===chainPath)await assertPageAssets(manifest,(file,options)=>file===path?source:readFile(file,options));
-      await stageMany([{ path, source }], topic); return copy(value);
+      await stageMany([{ path, source }], topic,events); return copy(value);
     });
   }
-  async function add(name, data) {
+  async function add(name, data, options={}) {
+    const origin=recordOrigin(options);
     return locked(async () => {
       if (!isObject(data)) throw new Error('A knot must be an object.');
       const structure = await schema(name);
@@ -369,7 +374,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       }
       const records = [...existing, record];
       await validateRecords(name, records, structure);
-      await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name); return copy(record);
+      await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name,recordEvents.prepare(name,[],[record],origin)); return copy(record);
     });
   }
   async function update(name, id, patch, options = {}) {
@@ -377,7 +382,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       if (!isObject(patch)) throw new Error('An update must be an object.');
       if (Object.hasOwn(patch, 'id') && patch.id !== id) throw new Error('A knot id is stable and cannot be changed.');
       const plainObject = value => isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
-      if (!plainObject(options) || Reflect.ownKeys(options).some(key => key !== 'expected')) throw new Error('Update options must be an object containing only expected.');
+      const origin=recordOrigin(options,['expected','provenance']);
       const option = Object.getOwnPropertyDescriptor(options, 'expected');
       if (option && !Object.hasOwn(option, 'value')) throw new Error('Expected fields must be supplied as a plain object.');
       const expected = option?.value, expectations = [];
@@ -403,18 +408,20 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
       }
       const updated = { ...records[index], ...copy(patch), id };
       if (sameData(updated, records[index])) return copy(records[index]);
+      const previous=records[index];
       records[index] = updated;
       await validateRecords(name, records);
-      await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name); return copy(records[index]);
+      await stageMany([{ path: (await definition(name)).data, source: stringify(records) }], name,recordEvents.prepare(name,[previous],[updated],origin)); return copy(records[index]);
     });
   }
-  async function remove(name, id) {
+  async function remove(name, id, options={}) {
+    const origin=recordOrigin(options);
     return locked(async () => {
       const records = await get(name);
       if (!records.some(record => record.id === id)) throw new Error(`Knot not found: ${id}.`);
       const next = records.filter(record => record.id !== id);
       await assertReferencesRetained(name, records, next);
-      await stageMany([{ path: (await definition(name)).data, source: stringify(next) }], name); return true;
+      await stageMany([{ path: (await definition(name)).data, source: stringify(next) }], name,recordEvents.prepare(name,[records.find(r=>r.id===id)],[],origin)); return true;
     });
   }
   async function setSchema(name, structure) {
@@ -639,7 +646,7 @@ export function createKnott({ base = new URL('../../', import.meta.url), fetcher
     catch { storageWarning = 'Another tab supplied unreadable drafts. Export current work before reloading.'; }
   });
   async function relations(name, {basePath='/'}={}) { return resolveRelations({config,get,schema},name,await schema(name),{basePath}); }
-  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, syncDrafts, status, subscribe, resetDrafts, reconcileChanges, acceptChanges, performanceStats });
+  return Object.freeze({ config, relations, get, schema, refresh, add, update, remove, setSchema, createString, removeString, setPublishing, setFabric, setStringPublishing, readFile, stageFile, configurationFiles, stageConfiguration, files, changes, syncDrafts, status, subscribe, subscribeRecordEvents:recordEvents.subscribe, resetDrafts, reconcileChanges, acceptChanges, performanceStats });
 }
 
 export const knott = createKnott({diagnostics: new URLSearchParams(globalThis.location?.search || '').get('knott-perf') === '1'});

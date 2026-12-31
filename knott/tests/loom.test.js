@@ -1241,3 +1241,21 @@ await test('Switching experience preserves unfinished Weaves and Chains, then re
     await v.click('Discard Chain');await settle();assert.equal(v.byId('loom-chains-toggle').hidden,true);assert.deepEqual(v.knott.changes(),[]);assert.equal(v.controller.isDirty(),false);
   }finally{v.controller.destroy();if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;}
 });
+
+await test('Loom authors a Watcher and simulates it without writes; placed Watcher requires explicit activation',async()=>{
+  const {mountSavedChain}=await import('../../fabric/weaves/chain-embed.js');
+  const items=[...initial,{id:'follow-up',name:'Follow up',type:'form',source:'plays',control:'button',values:{game_id:{context:'game'},date:'2026-12-31',players:2}}];
+  const v=await setup({items}),panel=()=>v.byId('loom-chain-panel'),preview=()=>v.byId('loom-chain-preview');
+  const btn=(host,label)=>[...host.querySelectorAll('button')].find(n=>n.textContent===label||n.getAttribute('aria-label')===label);
+  const click=async(host,label)=>{const b=btn(host,label);assert.ok(b,label);assert.equal(b.disabled,false,label);await b.fire('click');await settle();};
+  const choose=async(host,label,value)=>{const n=[...host.querySelectorAll('select,input')].find(n=>n.getAttribute('aria-label')===label);assert.ok(n,label);n.value=String(value);await n.fire('change');await settle();};
+  try{
+    await v.byId('loom-chains-toggle').fire('click');await click(panel(),'New Chain');await click(panel(),'Add Watcher');await choose(panel(),'Watch String','plays');await click(panel(),'Add stage');await click(panel(),'Configure Watcher');await choose(panel(),'Watch event','created');await choose(panel(),'Output value','game_id');await choose(panel(),'Condition Field','players');await choose(panel(),'Comparison','gte');await choose(panel(),'Condition value','2');await click(panel(),'Done');
+    await click(panel(),'Add saved Weave');await choose(panel(),'Add saved Weave','follow-up');await click(panel(),'Add stage');await click(panel(),'Configure Follow up');await choose(panel(),'Connect game','watcher.value');await click(panel(),'Done');assert.match(panel().textContent,/Connections valid/);await click(panel(),'Save Chain');
+    const [c]=parse(await v.knott.readFile('fabric/weaves/chains.yaml'));assert.equal(c.stages[0].kind,'watcher');assert.deepEqual(c.stages[0].weave.filters,[{field:'players',operator:'gte',value:2}]);
+    await v.byId('loom-preview-chain').fire('click');await settle();const rows=await v.knott.get('plays'),matching=rows.find(r=>r.players>=2);assert.ok(matching);await choose(preview(),'Sample Knot',matching.id);await click(preview(),'Test event');assert.match(preview().textContent,/Validated 1 Action/);assert.equal((await v.knott.get('plays')).length,3);
+    const host=new Element('section');host.setAttribute('data-knott-chain',c.id);const dispose=await mountSavedChain(host,{knott:v.knott,writer:v.knott});
+    confirmation=false;await click(host,'Enable Watcher');assert.match(host.textContent,/Not watching/);confirmation=true;await click(host,'Enable Watcher');assert.match(host.textContent,/Watching this session/);
+    await v.knott.add('plays',{id:'watcher-ui-example',game_id:'azul',date:'2026-12-31',players:3});for(let i=0;i<25&&!host.textContent.includes('created · completed');i++)await settle();assert.match(host.textContent,/created · completed/);assert.equal((await v.knott.get('plays')).length,5);await click(host,'Stop Watcher');await v.knott.add('plays',{id:'watcher-ui-disabled',game_id:'azul',date:'2026-12-31',players:3});await settle();assert.equal((await v.knott.get('plays')).length,6);dispose();
+  }finally{confirmation=true;v.controller.destroy();}
+});

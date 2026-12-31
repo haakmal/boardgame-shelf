@@ -1,6 +1,6 @@
 /** Headless saved-Chain sessions. Trusted theme code supplies the UI and invokes Actions explicitly.
  * No DOM, storage factory, global context, automatic execution or publication. */
-import {loadSavedChains,createWeaveChain} from './chain.js?v=1.4.0';
+import {loadSavedChains,createWeaveChain} from './chain.js?v=1.5.0-alpha.4';
 import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
 
 /** Read-only by default. The caller owns session lifetime and confirms writes via its UI. */

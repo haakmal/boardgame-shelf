@@ -1,8 +1,8 @@
 import {el,button} from './dom.js';
-import {suggestedItemId} from './reference-editing.js?v=04.19.3';
+import {suggestedItemId} from './reference-editing.js?v=1.5.0-alpha.2';
 import {itemId} from '../core/structured-list.js';
 import {fieldDefaults} from '../core/field-values.js?v=04.14.1';
-import {assertField,assertRecords} from '../core/validation.js?v=04.14.1';
+import {assertField,assertRecords} from '../core/validation.js?v=1.5.0-alpha.2';
 import {referenceChoices} from '../core/references.js?v=04.14.1';
 
 export function quickDefaults(schema){

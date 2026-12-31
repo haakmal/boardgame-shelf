@@ -1,11 +1,12 @@
-import {assertRecordAdapter} from './record-adapter.js';
-import {assertSchema,assertRecords,isObject} from './validation.js?v=04.14.1';
+import {createRecordEvents,recordOrigin} from './record-events.js?v=1.5.0-alpha.3';
+import {assertRecordAdapter} from './record-adapter.js?v=1.5.0-alpha.3';
+import {assertSchema,assertRecords,isObject} from './validation.js?v=1.5.0-alpha.2';
 import {validateData} from './yaml.js';
 import {fieldDefaults} from './field-values.js?v=04.14.1';
 import {referenceSpecs} from './structured-list.js';
-import {assertRelationSchemas,resolveRelations} from './relations.js';
+import {assertRelationSchemas,resolveRelations} from './relations.js?v=1.5.0-alpha.2';
 import {sameData} from './layout.js';
-import {assertAuthoredPages} from './pages.js?v=1.2.0';
+import {assertAuthoredPages} from './pages.js?v=1.5.0-alpha.4';
 import {isEntryOnly,knotSlug,slugify,stringPath} from './routes.js';
 
 const copy = structuredClone;
@@ -55,10 +56,10 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     req.onerror=()=>reject(req.error||errorWith('Could not open device storage.','DEVICE_STORAGE'));
     req.onsuccess=()=>{if(blocked)req.result.close();else resolve(req.result);};
   });
-  let closed=false,available=true,warning='';const listeners=new Map();
-  function close(){if(!closed){closed=true;available=false;db.close();listeners.clear();}}
+  let closed=false,available=true,warning='';const listeners=new Map(),recordEvents=createRecordEvents('direct');
+  function close(){if(!closed){closed=true;available=false;db.close();listeners.clear();recordEvents.close();}}
   db.onversionchange=()=>{warning='Device database changed. Reopen the adapter.';close();};
-  db.onclose=()=>{closed=true;available=false;warning='Device database connection closed.';listeners.clear();};
+  db.onclose=()=>{closed=true;available=false;warning='Device database connection closed.';listeners.clear();recordEvents.close();};
   function notify(name,type){for(const topic of new Set([name,'*']))for(const cb of listeners.get(topic)||[]){try{cb({string:name,type});}catch(error){console.warn('Knott subscriber failed:',error);}}}
   // Never await validation inside an active IDB transaction. Read a detached
   // snapshot, validate outside, then compare and put in one readwrite tx.
@@ -83,15 +84,16 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     if(existing===undefined){await validate(seed);await transaction('readwrite',(s,store)=>{if(s===undefined)store.add(seed,stateKey);else if(restoreSnapshot!==undefined)throw occupied();else assertSnapshot(s);});}
     await validate(await read());
   }catch(error){close();throw error;}
-  async function mutate(name,operation,origin,kind){
+  async function mutate(name,operation,origin,kind,removedId){
     known(name);
     for(let attempt=0;attempt<5;attempt++){
       const snapshot=await read(),before=snapshot.revision;
+      const prior=recordEvents.observed?copy(snapshot.records[name]):null;
       const result=operation(snapshot.records[name],snapshot);
       if(result.unchanged)return copy(result.value);
       snapshot.records[name]=result.records;
       const entries=snapshot.provenance;
-      const id=kind==='remove'?origin:result.value.id;
+      const id=kind==='remove'?removedId:result.value.id;
       const index=entries.findIndex(e=>e.string===name&&e.id===id);
       if(kind==='remove'){if(index>=0)entries.splice(index,1);}
       else {
@@ -105,9 +107,10 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
       await validate(snapshot,name);
       if(before===Number.MAX_SAFE_INTEGER)throw new Error('Device revision limit reached.');
       snapshot.revision=before+1;
-      try{await transaction('readwrite',(current,store)=>{if(assertSnapshot(current).revision!==before)throw conflict();store.put(snapshot,stateKey);});}
+      const events=prior?recordEvents.prepare(name,prior,result.records,origin,snapshot.revision):[];
+      try{await transaction('readwrite',(current,store)=>{if(assertSnapshot(current).revision!==before)throw conflict();if(Object.hasOwn(current,"_sync"))snapshot._sync=copy(current._sync);else delete snapshot._sync;store.put(snapshot,stateKey);});}
       catch(error){if(error.code==='DEVICE_CONFLICT'&&attempt<4)continue;throw error;}
-      notify(name,'change');return copy(result.value);
+      recordEvents.emit(events);notify(name,'change');return copy(result.value);
     }
     throw conflict();
   }
@@ -118,16 +121,7 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
     if(!plain(desc.value))throw new Error('Expected fields must be supplied as a plain object.');
     return Reflect.ownKeys(desc.value).map(k=>{const d=Object.getOwnPropertyDescriptor(desc.value,k);if(typeof k!=='string'||!Object.hasOwn(d,'value'))throw new Error('Expected fields must use text keys and ordinary values.');validateData({[k]:d.value===undefined?null:d.value});return [k,copy(d.value)];});
   }
-  function inputOrigin(options,update=false){
-    if(!plain(options)||Reflect.ownKeys(options).some(k=>k!=='provenance'&&!(update&&k==='expected')))throw new Error('Unsupported device write options.');
-    const d=Object.getOwnPropertyDescriptor(options,'provenance');
-    if(d&&!Object.hasOwn(d,'value'))throw new Error('Provenance must be ordinary data.');
-    const value=d?.value??{source:'api'};
-    validateData(value);
-    if(!plain(value)||Object.keys(value).some(k=>!['source','origin'].includes(k))||!['fabric','workbench','import','api'].includes(value.source)||
-       (value.origin!==undefined&&(typeof value.origin!=='string'||!value.origin.trim()||value.origin.length>512)))throw new Error('Invalid input provenance.');
-    return {source:value.source,origin:value.origin??null};
-  }
+  const inputOrigin=(options,update=false)=>recordOrigin(options,update?['expected','provenance']:['provenance']);
   const adapter={contractVersion:1,kind:'device',writeMode:'direct',close,
     async exportSnapshot(){const {_sync,...snapshot}=await read();return copy(snapshot);},
     // Synchronisation bookkeeping is local to this installation, never exported
@@ -151,7 +145,8 @@ export async function openDeviceRecordAdapter({projectKey,config,schemas,records
       return mutate(name,rows=>{const next=copy(record);if(manifest.strings[name].publish?.enabled&&!isEntryOnly(next)&&!next.slug){const candidate=slugify(next[structures[name].presentation?.primary||structures[name].fields.find(f=>f.type!=='relation')?.name]||next.id)||slugify(next.id);const occupied=new Set(rows.filter(r=>!isEntryOnly(r)).map(knotSlug));let slug=candidate,suffix=2;while(occupied.has(slug))slug=`${candidate}-${suffix++}`;next.slug=slug;}return {records:[...rows,next],value:next};},origin,'add');},
     async update(name,id,patch,options={}){if(!plain(patch))throw new Error('An update must be an object.');validateData(patch);patch=copy(patch);if(Object.hasOwn(patch,'id')&&patch.id!==id)throw new Error('A knot id is stable and cannot be changed.');const origin=inputOrigin(options,true),expected=expect(options);
       return mutate(name,rows=>{const i=rows.findIndex(r=>r.id===id);if(i<0)throw new Error(`Knot not found: ${id}.`);for(const [field,value] of expected)if(!sameData(Object.hasOwn(rows[i],field)?rows[i][field]:undefined,value))throw errorWith('This knot changed after the form opened. Reload before saving again.','STALE_KNOT');const next={...rows[i],...patch,id};if(sameData(rows[i],next))return {unchanged:true,value:rows[i]};rows[i]=next;return {records:rows,value:next};},origin,'update');},
-    async remove(name,id){return mutate(name,(rows,s)=>{if(!rows.some(r=>r.id===id))throw new Error(`Knot not found: ${id}.`);const next=rows.filter(r=>r.id!==id);for(const n of names){const specs=referenceSpecs(structures[n]).filter(spec=>spec.field.string===name);const found=(n===name?next:s.records[n]).find(r=>specs.some(spec=>spec.values(r).includes(id)));if(found)throw new Error(`This knot is referenced by ${n} (${found.id}). Remove or change that reference first.`);}return {records:next,value:true};},id,'remove');},
+    async remove(name,id,options={}){const origin=inputOrigin(options);return mutate(name,(rows,s)=>{if(!rows.some(r=>r.id===id))throw new Error(`Knot not found: ${id}.`);const next=rows.filter(r=>r.id!==id);for(const n of names){const specs=referenceSpecs(structures[n]).filter(spec=>spec.field.string===name);const found=(n===name?next:s.records[n]).find(r=>specs.some(spec=>spec.values(r).includes(id)));if(found)throw new Error(`This knot is referenced by ${n} (${found.id}). Remove or change that reference first.`);}return {records:next,value:true};},origin,'remove',id);},
+    subscribeRecordEvents:recordEvents.subscribe,
     subscribe(name,callback){if(typeof callback!=='function')throw new Error('Subscribe needs a callback.');if(name!=='*')known(name);if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(callback);return ()=>listeners.get(name)?.delete(callback);},
     status(){return {storageAvailable:available&&!closed,storageWarning:warning,dirtyCount:0};}
   };

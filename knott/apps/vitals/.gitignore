@@ -1,0 +1,10 @@
+# Do not store backups or personal information in the app checkout.
+*.backup.json
+vitals-*.json
+*.sqlite
+*.sqlite-*
+.env
+.DS_Store
+
+*.env
+*.token

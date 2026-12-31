@@ -1,4 +1,4 @@
-import {openDeviceProject} from '../../core/device-project.js?v=1.4.0';
+import {openDeviceProject} from '../../core/device-project.js?v=1.5.0-alpha.4';
 import {stringify} from '../../core/yaml.js';
 import {demoSeed} from './fixture.js';
 const $=id=>document.getElementById(id),projectKey=demoSeed.projectKey;

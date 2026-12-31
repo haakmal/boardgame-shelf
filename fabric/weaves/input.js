@@ -2,13 +2,13 @@
 import {createSitePublisher} from "../../knott/core/site-publisher.js?v=04.14.1";
 import {siteToast} from "../../knott/core/toast.js?v=04.9";
 import { fieldVisible } from '../../knott/core/visibility.js';
-import { assertRecords } from '../../knott/core/validation.js?v=04.14.1';
+import { assertRecords } from '../../knott/core/validation.js?v=1.5.0-alpha.2';
 import { referenceChoices as sharedReferenceChoices } from '../../knott/core/references.js?v=04.14.1';
 import { sameData } from '../../knott/core/layout.js';
 import { fieldInputValue, fieldInputText, fieldLabel, hasFieldValue as present } from '../../knott/core/field-values.js?v=04.14.1';
-import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext } from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import { inputControl, inputMode, inputField, resolveInputValues, resolveInputTarget, normaliseInputContext, loadRelatedSelection, relatedSelectionValue } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 
-export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+export { validateInputWeave } from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 
 const copy = value => structuredClone(value);
 let sequence = 0;
@@ -28,6 +28,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   let suppliedContext, fixedTarget, valueOutput, simulated, syncTicket = 0, unsubscribe, publisher, receipt;
   const notifications = preview ? null : siteToast(doc);
   let controls = new Map(), touched = new Set(), fieldListeners = [], groups = [];
+  let related = null, relatedOptions = null, relatedOwner, relatedIds = new Set(), relatedRows = [], relatedError = '';
   const listeners = [];
   const current = () => alive && isCurrent();
   function cleanup() { alive = false; loadTicket++; syncTicket++; unsubscribe?.(); fieldListeners.splice(0).forEach(dispose => dispose()); listeners.splice(0).forEach(dispose => dispose()); }
@@ -114,12 +115,14 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       node.disabled = row.hidden || busy || completed || !schema || !baseline;
     }
     for (const group of groups) group.hidden = Array.from(group.children).every(row => row.hidden);
+    updateRelated(draft);
   }
   function setBusy(value) {
     busy = value;
     for (const {node,row} of controls.values()) node.disabled = !!row.hidden || busy || completed || !schema || !baseline;
     for (const node of targetArea.querySelectorAll('select')) node.disabled = busy;
-    submit.disabled = busy || completed || !schema || !baseline;
+    for (const node of relatedRows) node.disabled = busy || completed;
+    submit.disabled = busy || completed || !schema || !baseline || !!relatedError;
     push.disabled=busy; fresh.disabled = busy; reload.disabled = busy; refreshChoices.disabled = busy || completed;
   }
   function storageCheck() {
@@ -133,7 +136,32 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   function dirty() { return touched.size > 0; }
   function clearFields() {
     fieldListeners.splice(0).forEach(dispose => dispose());
-    controls = new Map(); touched = new Set(); groups = []; valueOutput = null; fieldsArea.replaceChildren();
+    controls = new Map(); touched = new Set(); groups = []; valueOutput = null;
+    related=null;relatedOwner=undefined;relatedIds=new Set();relatedRows=[];relatedError='';fieldsArea.replaceChildren();
+  }
+  function updateRelated(draft, force=false) {
+    if (!related || !relatedOptions) return;
+    const rule=config.relatedSelection;
+    const owner=draft[rule.via] || '';
+    if (!force && owner===relatedOwner) return;
+    const changed=owner!==relatedOwner;
+    relatedOwner=owner;relatedError='';
+    let options=[];
+    try { options=relatedOptions(owner); } catch(error){relatedError=error.message;}
+    if(changed) relatedIds=new Set(rule.initial==='all'?options.map(o=>o.value):[]);
+    const allowed=new Set(options.map(o=>o.value));
+    const stale=[...relatedIds].filter(id=>!allowed.has(id));
+    const nodes=[];relatedRows=[];
+    for(const choice of [...options,...stale.map(value=>({value,label:`${value} — unavailable`}))]) {
+      const label=make('label',undefined,'knott-weave-checkbox'), check=make('input');
+      check.type='checkbox';check.name=rule.field;check.value=choice.value;check.checked=relatedIds.has(choice.value);check.disabled=busy||completed;
+      check.addEventListener('change',()=>{if(!current()||busy||completed)return;if(check.checked)relatedIds.add(choice.value);else relatedIds.delete(choice.value);touched.add(rule.field);});
+      label.append(check,make('span',choice.label));nodes.push(label);relatedRows.push(check);
+    }
+    const heading=make('span',schema.fields.find(f=>f.name===rule.field).label||rule.field,'knott-weave-note');heading.id=related.id+'-label';related.replaceChildren(heading,...nodes);
+    if(relatedError)related.append(make('p',relatedError,'knott-weave-status'));
+    related.hidden=!nodes.length&&!relatedError;
+    submit.disabled=busy||completed||!schema||!baseline||!!relatedError;
   }
   function fillChoices(node, options, value, {emptyLabel = 'Choose…', missingLabel = 'missing'} = {}) {
     const empty = make('option', emptyLabel); empty.value = ''; const items = [empty];
@@ -148,7 +176,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
   }
   function showChoicesAction() {
     const referenceFields = control === 'form' && schema?.fields.some(field => field.type === 'reference' && (!config.fields || config.fields.includes(field.name)));
-    refreshChoices.hidden = !schema || (!referenceFields && !(mode === 'update' && !fixedTarget));
+    refreshChoices.hidden = !schema || (!referenceFields && !config.relatedSelection && !(mode === 'update' && !fixedTarget));
   }
   function numericValue(field, record, required = false) {
     const value = record?.[field.name];
@@ -191,8 +219,9 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
     await Promise.all(definitions.filter(field => field.type === 'reference').map(async field => {
       referenceOptions.set(field.name, await referenceChoices(field, data.id));
     }));
+    const nextRelated = config.relatedSelection ? await loadRelatedSelection(client,schema,config) : null;
     if (!current() || ticket !== loadTicket) return;
-    clearFields();
+    clearFields(); relatedOptions=nextRelated;
     let booleans;
     for (const field of definitions) {
       const row = make('div', undefined, 'knott-weave-field'), id = `knott-input-${++sequence}`;
@@ -235,6 +264,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
       if (field.type === 'boolean') { if (!booleans) { booleans = make('div', undefined, 'knott-weave-checkboxes'); fieldsArea.append(booleans); groups.push(booleans); } booleans.append(row); }
       else { booleans = null; fieldsArea.append(row); }
     }
+    if(config.relatedSelection){related=make('div',undefined,'knott-weave-field');related.id=`knott-input-${++sequence}`;related.setAttribute('role','group');related.setAttribute('aria-labelledby',related.id+'-label');fieldsArea.append(related);updateRelated(data);}
   }
   async function loadEntry(id, {refresh = false} = {}) {
     const ticket = ++loadTicket; setBusy(true);
@@ -284,6 +314,12 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
           values[name] = value; expected[name] = copy(baseline[name]);
         }
       }
+      if(config.relatedSelection){
+        const options=await loadRelatedSelection(client,nextSchema,config);
+        const rule=config.relatedSelection;
+        if((values[rule.via]||'')!==relatedOwner)throw Error('The controlling Reference changed. Review the form before saving.');
+        values[rule.field]=relatedSelectionValue(nextSchema,rule,[...relatedIds],options(values[rule.via]));
+      }
       const records = await client.get(config.source);
       let candidate;
       if (mode === 'update') {
@@ -321,7 +357,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         onResult({mode, preview: true, result: copy(candidate)});
       } else if (mode === 'create') {
         const start=await publisher?.begin(config.source);
-        const record = await client.add(config.source, values, ...(direct?[{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}]:[]));
+        const record = await client.add(config.source, values, ...((direct||client.subscribeRecordEvents)?[{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}]:[]));
         if (!current()) return;
         completed = true; fresh.hidden = false;
         workbench.hidden = direct;
@@ -329,7 +365,7 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         onResult({mode: 'create', preview: false, result: record});
       } else if (Object.keys(values).length) {
         const start=await publisher?.begin(config.source);
-        const record = await client.update(config.source, activeId, values, {expected,...(direct?{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}:{})});
+        const record = await client.update(config.source, activeId, values, {expected,...((direct||client.subscribeRecordEvents)?{provenance:{source:'fabric',...(config.id?{origin:config.id}:{})}}:{})});
         if (!current()) return;
         baseline = copy(record); touched.clear(); schema = nextSchema;
         // Another editor may have changed a field this form did not submit.
@@ -362,7 +398,9 @@ export async function mountInputWeave(root, {knott, writer, config, context = {}
         const display = config.display || structure.presentation?.primary || structure.fields?.[0]?.name || 'id';
         choices.push({node: selector, options: select(records, config).map(record => ({value: record.id, label: fieldLabel(record[display], record.id)})), target: true});
       }
+      const nextRelated=config.relatedSelection?await loadRelatedSelection(client,schema,config):null;
       if (!current()) return;
+      if(nextRelated){relatedOptions=nextRelated;updateRelated(draftValues(),true);}
       for (const {node, options, target} of choices) fillChoices(node, options, node.value, target ? {emptyLabel: 'Choose an entry…', missingLabel: 'unavailable'} : {});
       status.textContent = 'Choices refreshed. Your input is kept.';
     } catch (error) { if (current()) status.textContent = error.message; }

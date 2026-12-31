@@ -1,13 +1,13 @@
-import {allowsAuthoring} from './experience.js?v=1.3.0';
-import {savedThreads,pageThread,connectableWeave,filterSavedThread} from '../core/saved-threads.js?v=1.2.0';
+import {allowsAuthoring} from './experience.js?v=1.5.0-alpha.1';
+import {savedThreads,pageThread,connectableWeave,filterSavedThread} from '../core/saved-threads.js?v=1.5.0-alpha.2';
 import {operators} from '../core/conditions.js?v=04.14.1';
 import {el, button, display, icon} from './dom.js';
 import {groupedOptions, weaveKind, threadOptions} from './authoring-choices.js?v=1.2.1';
 import {parse,stringify} from '../core/yaml.js';
-import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.2.0';
-import {siteNavigation,resolveNavigation} from '../core/navigation.js?v=1.1.0';
+import {authoredPages,pageLayouts,pageTypes,pageRegions,hasPageSource,pageCatalogues} from '../core/pages.js?v=1.5.0-alpha.4';
+import {siteNavigation,resolveNavigation} from '../core/navigation.js?v=1.5.0-alpha.2';
 import {slugify,stringPath} from '../core/routes.js';
-import {loadThemeContract} from '../core/theme-contract.js?v=1.2.0';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 
 // Author Pages through declared layouts and ordered components, not arbitrary HTML.
 export function mountFabricPages({host,knott,notify,onDirty=()=>{},getAuthoringLevel=()=> 'advanced'}) {

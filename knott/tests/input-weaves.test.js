@@ -280,7 +280,7 @@ test('adjustment buttons read the latest draft, guard expected values, and obey 
   const writer={...store,subscribe(){return()=>{};},update(...args){expected.push(args[3]);return store.update(...args);}};
   await mountWeave(node,{knott:store,writer,config:adjustConfig});assert.equal(value(node),'0');
   await store.update('games','azul',{count:3});assert.equal(value(node),'0');
-  await click(node);assert.equal((await store.get('games','azul')).count,4);assert.equal(value(node),'4');assert.deepEqual(expected[0],{expected:{count:3}});
+  await click(node);assert.equal((await store.get('games','azul')).count,4);assert.equal(value(node),'4');assert.deepEqual(expected[0],{expected:{count:3},provenance:{source:'fabric'}});
   await click(node);assert.equal(value(node),'5');await click(node);assert.match(message(node),/at most 5/);assert.equal((await store.get('games','azul')).count,5);
   const decrement=root();await mountWeave(decrement,{knott:store,writer:store,config:{...adjustConfig,step:-2,buttonLabel:'Remove two'}});
   await click(decrement);assert.equal(value(decrement),'3');await click(decrement);assert.equal(value(decrement),'1');await click(decrement);
@@ -487,14 +487,14 @@ test('device Input writes directly, preserves failed form values and refreshes a
   const {mountHeadlessWeave}=await import('../../fabric/weaves/runtime.js');
   const {store}=await inputProject(),config=await store.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.get(n)]))),indexedDB=indexedDBModel();
   const options={projectKey:'direct-input',config,schemas,records,indexedDB};const adapter=await openDeviceRecordAdapter(options),client=await createDeviceApplicationClient(adapter);
-  const node=root(),results=[];
+  const node=root(),results=[],events=[];client.subscribeRecordEvents(e=>events.push(e));
   const stop=await mountHeadlessWeave({knott:client,config:{type:'aggregate',source:'plays',aggregate:{operation:'count'}},onResult:r=>results.push(r),onStatus:()=>{}});
   const dispose=await mountWeave(node,{knott:client,writer:client,config:{...createConfig,id:'record-play'},basePath:'/collection/'});
   assert.ok(button(node,'Save'));assert.ok(node.querySelector('.knott-weave-workbench').hidden);assert.ok(button(node,'Push').hidden);
   await enter(node,'game_id','azul');await enter(node,'date','2026-12-30');await enter(node,'players','3');
-  indexedDB.failWrite();await submit(node);assert.doesNotMatch(message(node),/Saved on this device/);assert.equal(control(node,'players').value,'3');assert.equal((await client.get('plays')).length,3);
+  indexedDB.failWrite();await submit(node);assert.doesNotMatch(message(node),/Saved on this device/);assert.equal(control(node,'players').value,'3');assert.equal((await client.get('plays')).length,3);assert.equal(events.length,0);
   await Promise.all([submit(node),submit(node)]);assert.equal((await client.get('plays')).length,4);assert.match(message(node),/Saved on this device/);assert.ok(button(node,'Push').hidden);assert.ok(node.querySelector('.knott-weave-workbench').hidden);
-  const saved=(await client.get('plays')).at(-1);assert.equal((await client.provenance('plays',saved.id)).origin,'record-play');assert.equal(store.changes().length,0);
+  const saved=(await client.get('plays')).at(-1);assert.equal((await client.provenance('plays',saved.id)).origin,'record-play');assert.equal(events.length,1);assert.equal(events[0].origin.origin,'record-play');assert.equal(events[0].after.id,saved.id);assert.equal(store.changes().length,0);
   await until(()=>results.some(r=>r.result?.rows?.[0]?.value===4||r.rows?.[0]?.value===4));
   dispose();stop();adapter.close();const reopened=await openDeviceRecordAdapter(options);assert.equal((await reopened.get('plays',saved.id)).players,3);reopened.close();
 });
@@ -528,4 +528,61 @@ test('standalone device project mounts saved Input and Aggregate, exports and re
  assert.throws(()=>project.exportBackup(),/closed/);assert.equal(input.textContent,'');
  const reopened=await openDeviceProject({...options,records:{}});try{assert.equal((await reopened.client.get('plays')).length,4);}finally{reopened.close();}
  await assert.rejects(openDeviceProject({...options,scope:null}),/DOM scope/);
+});
+
+// Contextual Input creates one record, not one event per selected relation.
+async function contextualFixture(){
+  const p=await inputProject();const g=await p.store.schema('games'),s=await p.store.schema('plays');
+  g.fields.push({name:'base_game',type:'reference',string:'games'},{name:'expansions',type:'relation',string:'games',reference:'base_game',display:'title',filters:[{field:'available',operator:'eq',value:true}]});
+  s.fields.push({name:'expansions_used',label:'Expansions used',type:'structured-list',fields:[{name:'game',type:'reference',string:'games',required:true}]});
+  await p.store.setSchema('games',g);await p.store.setSchema('plays',s);
+  for(const [id,title,base_game,available] of [['azul-extra','Azul extra','azul',true],['azul-other','Azul other','azul',true],['azul-disabled','Azul disabled','azul',false],['root-extra','Root extra','root',true]])await p.store.add('games',{id,title,base_game,available});
+  const config={...createConfig,id:'contextual-play',fields:['game_id','date','players'],relatedSelection:{field:'expansions_used',via:'game_id',relation:'expansions'}};
+  return {...p,config};
+}
+const relatedChecks=node=>[...node.querySelectorAll('input')].filter(n=>n.name==='expansions_used');
+async function toggleRelated(node,id,checked=true){const check=relatedChecks(node).find(c=>c.value===id);assert.ok(check,id);check.checked=checked;await check.fire('change');}
+test('contextual Input derives eligible choices, resets on owner change and creates one session',async()=>{
+  const {store,config}=await contextualFixture(),node=root(),dispose=await mountWeave(node,{knott:store,writer:store,config});
+  try{
+    assert.equal(relatedChecks(node).length,0);await enter(node,'game_id','azul');assert.deepEqual(relatedChecks(node).map(n=>n.value),['azul-extra','azul-other']);
+    await toggleRelated(node,'azul-extra');await enter(node,'game_id','carcassonne');assert.equal(relatedChecks(node).length,0);await enter(node,'game_id','root');assert.deepEqual(relatedChecks(node).map(n=>n.value),['root-extra']);assert.equal(relatedChecks(node)[0].checked,false);
+    await enter(node,'game_id','azul');assert.ok(relatedChecks(node).every(c=>!c.checked));await toggleRelated(node,'azul-extra');await enter(node,'date','2026-12-30');await enter(node,'players','3');const count=(await store.get('plays')).length;await submit(node);
+    const rows=await store.get('plays');assert.equal(rows.length,count+1);assert.deepEqual(rows.at(-1).expansions_used,[{id:'item-1',game:'azul-extra'}]);assert.match(message(node),/Draft saved/);
+  }finally{dispose();}
+});
+test('contextual Input accepts supplied Page reference, preview writes nothing and an empty selection is explicit',async()=>{
+  const {store,config}=await contextualFixture();config.fields=['players'];config.values={game_id:{context:'gameId'},date:{preset:'today'}};config.relatedSelection.initial='all';const node=root();const before=JSON.stringify(store.changes());
+  let dispose=await mountWeave(node,{knott:store,writer:store,config,context:{gameId:'azul'},preview:true});assert.ok(relatedChecks(node).every(c=>c.checked));await toggleRelated(node,'azul-extra',false);await toggleRelated(node,'azul-other',false);await enter(node,'players','2');await submit(node);assert.match(message(node),/Preview only/);assert.equal(JSON.stringify(store.changes()),before);dispose();
+  dispose=await mountWeave(node,{knott:store,writer:store,config,context:{gameId:'carcassonne'}});assert.equal(relatedChecks(node).length,0);await enter(node,'players','2');await submit(node);assert.deepEqual((await store.get('plays')).at(-1).expansions_used,[]);dispose();
+});
+test('contextual Input refuses stale related selections and refresh preserves other input',async()=>{
+  const {store,config}=await contextualFixture(),node=root(),dispose=await mountWeave(node,{knott:store,writer:store,config});await enter(node,'game_id','azul');await enter(node,'date','2026-12-30');await enter(node,'players','3');await toggleRelated(node,'azul-extra');
+  const count=(await store.get('plays')).length;await store.update('games','azul-extra',{available:false});await submit(node);assert.match(message(node),/no longer eligible/);assert.equal((await store.get('plays')).length,count);assert.equal(control(node,'players').value,'3');
+  await button(node,'Refresh choices').fire('click');assert.ok(relatedChecks(node).find(n=>n.value==='azul-extra').checked);await toggleRelated(node,'azul-extra',false);await submit(node);assert.equal((await store.get('plays')).length,count+1);dispose();
+});
+test('contextual Input records directly on device and retains choices after transaction failure',async()=>{
+  const {store,config:weave}=await contextualFixture(),{openDeviceRecordAdapter}=await import('../core/device-record-adapter.js'),{indexedDBModel}=await import('./fixtures/indexeddb-model.js');
+  const config=await store.config(),names=Object.keys(config.strings),schemas=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.schema(n)]))),records=Object.fromEntries(await Promise.all(names.map(async n=>[n,await store.get(n)]))),indexedDB=indexedDBModel();
+  const opts={projectKey:'contextual-direct',config,schemas,records,indexedDB};const client=await openDeviceRecordAdapter(opts),node=root();const dispose=await mountWeave(node,{knott:client,writer:client,config:weave});
+  try{await enter(node,'game_id','azul');await enter(node,'date','2026-12-30');await enter(node,'players','3');await toggleRelated(node,'azul-other');const before=(await client.get('plays')).length;indexedDB.failWrite();await submit(node);assert.equal((await client.get('plays')).length,before);assert.ok(relatedChecks(node).find(n=>n.value==='azul-other').checked);await submit(node);const saved=(await client.get('plays')).at(-1);assert.deepEqual(saved.expansions_used,[{id:'item-1',game:'azul-other'}]);assert.match(message(node),/Saved on this device/);assert.equal((await client.provenance('plays',saved.id)).origin,'contextual-play');}finally{dispose();client.close();}
+  const restored=await openDeviceRecordAdapter(opts);try{assert.deepEqual((await restored.get('plays')).at(-1).expansions_used,[{id:'item-1',game:'azul-other'}]);}finally{restored.close();}
+});
+test('contextual configuration refuses unsupported list, mode, supplied target, missing controller and wrong relation',async()=>{
+  const {store,config}=await contextualFixture(),schema=await store.schema('plays');
+  for(const next of [{...config,mode:'update'},{...config,control:'button'},{...config,fields:['date','players']},{...config,values:{expansions_used:[]}},{...config,relatedSelection:{...config.relatedSelection,field:'players'}}])assert.throws(()=>validateWeave(next,schema));
+  const node=root(),dispose=await mountWeave(node,{knott:store,writer:store,config:{...config,relatedSelection:{...config.relatedSelection,relation:'missing'}}});assert.match(message(node),/Choose a Relation/);assert.equal(button(node,'Save draft').disabled,true);dispose();
+});
+
+test('Vitals fictional fixture uses conditional scalar Fields, contextual selection and direct device persistence',async()=>{
+ const {config,schemas,records,definitions}=await import('./contextual-vitals-fixture.js');const {openDeviceProject}=await import('../core/device-project.js');const {indexedDBModel}=await import('./fixtures/indexeddb-model.js');
+ const scope=root(),node=root(),counter=root();node.dataset.knottWeave='record-sample';counter.dataset.knottWeave='sample-count';scope.append(node,counter);
+ const options={scope,config,schemas,records,definitions,projectKey:'vitals-synthetic-test',indexedDB:indexedDBModel()};const project=await openDeviceProject(options);
+ try{
+  await enter(node,'measurement','paired');await enter(node,'value','12');await submit(node);assert.match(message(node),/Second sample value|required/);assert.equal((await project.client.get('observations')).length,0);
+  await enter(node,'second','8');const check=[...node.querySelectorAll('input')].find(n=>n.name==='contexts_used'&&n.value==='morning');assert.ok(check);check.checked=true;await check.fire('change');await submit(node);assert.match(message(node),/Saved on this device/);
+  const saved=(await project.client.get('observations')).at(-1);assert.equal(saved.second,8);assert.deepEqual(saved.contexts_used,[{id:'item-1',context:'morning'}]);await until(()=>counter.textContent.includes('1'));
+  await button(node,'New entry').fire('click');await enter(node,'measurement','single');assert.equal([...node.querySelectorAll('input')].filter(n=>n.name==='contexts_used').length,0);assert.equal(control(node,'second').disabled,true);await enter(node,'value','7');await submit(node);assert.deepEqual((await project.client.get('observations')).at(-1).contexts_used,[]);
+ }finally{project.close();}
+ const reopened=await openDeviceProject(options);try{assert.equal((await reopened.client.get('observations')).length,2);}finally{reopened.close();}
 });

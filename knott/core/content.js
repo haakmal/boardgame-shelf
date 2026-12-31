@@ -1,7 +1,7 @@
 // Small, shared presentation helpers. Values are escaped; templates stay editable HTML.
 import { formatStructuredItem, resolveInternalReference } from './structured-list.js';
 import { orderedList } from './list-order.js';
-import { showRelation } from './relations.js';
+import { showRelation } from './relations.js?v=1.5.0-alpha.2';
 import { fieldVisible } from './visibility.js';
 import { normalizeBasePath } from './routes.js';
 

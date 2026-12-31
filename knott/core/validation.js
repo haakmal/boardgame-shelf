@@ -1,7 +1,7 @@
 import { assertVisibility, fieldVisible } from './visibility.js';
 import { validateConditions } from './conditions.js?v=04.14.1';
 import { validateData } from './yaml.js';
-import { resolveContentURL, renderMarkdown } from './content.js?v=04.14.1';
+import { resolveContentURL, renderMarkdown } from './content.js?v=1.5.0-alpha.2';
 import { STRUCTURED_TYPES, itemId, assertItemFormat, referenceSpecs, resolveInternalReference } from './structured-list.js';
 import { isEntryOnly } from './routes.js';
 import { FIELD_TYPES, hasFieldValue as present } from './field-values.js?v=04.14.1';
@@ -32,8 +32,11 @@ export function assertSchema(schema) {
     }
     if (field.type === 'list' && field.order !== undefined && !['manual','alphabetical'].includes(field.order)) throw new Error(`${field.name}: choose manual or alphabetical item order.`);
     if (field.type === 'reference' && !validKey(field.string)) throw new Error(`${field.name}: choose a reference string.`);
+    if(field.additionalReferences!==undefined&&field.type!=='relation')throw Error(`${field.name}: additional Reference paths need a Relation.`);
     if (field.type === 'relation') {
-      if (!validKey(field.string) || !validKey(field.reference)) throw new Error(`${field.name}: choose a source String and reference field.`);
+      const validPath = path => typeof path==='string' && path.split('.').length<=2 && path.split('.').every(validKey);
+      if (!validKey(field.string) || !validPath(field.reference)) throw new Error(`${field.name}: choose a source String and reference field.`);
+      if(field.additionalReferences!==undefined&&(!Array.isArray(field.additionalReferences)||field.additionalReferences.length>31||!field.additionalReferences.every(validPath)||new Set([field.reference,...field.additionalReferences]).size!==1+field.additionalReferences.length))throw Error(`${field.name}: choose distinct additional Reference paths.`);
       if (field.required || Object.hasOwn(field,'default')) throw new Error(`${field.name}: a relation is computed and cannot have a required value or default.`);
       if (field.display !== undefined && typeof field.display !== 'string') throw new Error(`${field.name}: display must be a field key.`);
       if (field.order !== undefined && !['source','alphabetical'].includes(field.order)) throw new Error(`${field.name}: choose source or alphabetical order.`);

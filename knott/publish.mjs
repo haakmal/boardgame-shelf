@@ -390,7 +390,7 @@ export async function publish({ root = projectRoot, out = 'dist', baseURL, baseP
       const relative=`${page.path}/`;
       const pageValues=values(page.title,content,relative,model?.title||'',basePath,record,name);
       pageValues.head=pageHead({title:page.title,description:description(record),canonical:canonical(relative),image:imageURL(record),compiled,basePath,mediaCSS});
-      if(placements.length||definition)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css?v=1.2.0"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.2.0"></script>`;
+      if(placements.length||definition)pageValues.head+=`\n<link rel="stylesheet" href="${escapeHTML(basePath)}fabric/weaves/style.css?v=1.2.0"><script type="module" src="${escapeHTML(basePath)}fabric/weaves/embed.js?v=1.5.0-alpha.4"></script>`;
       const layout=pageThemeLayout(page,theme,contract),templatePath=layout?`${themePath}/${layout.template}`:'index.html';
       const template=layout?await loadTemplate(templatePath):`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title data-knott-title>Page</title><!--knott:head--><!--/knott:head--><link rel="stylesheet" href="/fabric/style.css"></head><body><header class="page-nav"><nav aria-label="Site"><!--knott:navigation--><a href="/">Home</a><!--/knott:navigation--></nav></header><main><h1><!--knott:title-->Page<!--/knott:title--></h1><!--knott:content--><!--/knott:content--></main></body></html>`;
       if(!layout)pageValues.navigation=navigation(relative);

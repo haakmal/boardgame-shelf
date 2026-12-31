@@ -1,4 +1,4 @@
-import {htmlTokens} from './fabric-bindings.js?v=1.1.0';
+import {htmlTokens} from './fabric-bindings.js?v=1.5.0-alpha.2';
 const themes=new Set(['index','editorial','table']);
 const values={density:['compact','comfortable'],width:['default','wide'],metadata:[true,false],numbering:[true,false]};
 export function referenceAttributes(config,id) {

@@ -1,5 +1,5 @@
-import {aggregateOperations,aggregateIntervals} from '../core/aggregate.js?v=1.2.0';
-import {aggregateCharts,operationLabels,chartLabels} from '../../fabric/weaves/aggregate-view.js?v=1.2.0';
+import {aggregateOperations,aggregateIntervals} from '../core/aggregate.js?v=1.5.0-alpha.2';
+import {aggregateCharts,operationLabels,chartLabels} from '../../fabric/weaves/aggregate-view.js?v=1.5.0-alpha.2';
 const scalar=new Set(['text','select','number','boolean','date','reference']);
 export function renderAggregateEditor(root,{config,schema,relationSchemas=new Map(),el,field,option,changed}){
   const a=config.aggregate??={operation:'count'};

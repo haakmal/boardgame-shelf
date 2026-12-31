@@ -1,7 +1,9 @@
-import {openDeviceRecordAdapter,validateDeviceSnapshot} from './device-record-adapter.js?v=1.4.0';
+import {openDeviceRecordAdapter,validateDeviceSnapshot} from './device-record-adapter.js?v=1.5.0-alpha.4';
 import {validateData,parse} from './yaml.js';
-import {assertSavedChains,chainPath} from './chains.js?v=04.20.2';
-import {loadWeaves,validateWeave} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.4.0';
+import {assertSavedChains,chainPath} from './chains.js?v=1.5.0-alpha.4';
+import {loadWeaves,validateWeave} from '../../fabric/weaves/runtime.js?v=0.6.0-rc.5&patch=1.5.0-alpha.3';
+
+import {describeWatcher} from './watcher-config.js?v=1.5.0-alpha.4';
 
 export const deviceBackupLimit=16*1024*1024;
 const plain=v=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
@@ -19,7 +21,8 @@ async function definitionsFor(snapshot,definitions){
   if(Object.hasOwn(definitions,chainPath))for(const chain of assertSavedChains(parse(definitions[chainPath])))for(const stage of chain.stages){
     if(stage.kind==='input')continue;
     if(!Object.hasOwn(snapshot.schemas,stage.weave.source))throw new Error('Backup Chain refers to an unknown String.');
-    validateWeave(stage.weave,snapshot.schemas[stage.weave.source]);
+    if(stage.kind==='watcher')describeWatcher(stage,snapshot.schemas[stage.weave.source]);
+    else validateWeave(stage.weave,snapshot.schemas[stage.weave.source]);
   }
   return structuredClone(definitions);
 }

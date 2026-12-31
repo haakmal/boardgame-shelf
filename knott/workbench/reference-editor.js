@@ -1,5 +1,6 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
 import { el, button } from './dom.js';
+import {referenceSpecs} from '../core/structured-list.js';
 import { formField, toggle } from './forms.js';
 import { operators } from '../core/conditions.js?v=04.14.1';
 export function referenceEditor(field, schema, {source, changed}) {
@@ -44,8 +45,13 @@ function conditionEditor(owner, key, fields, changed) {
 
 export function relationEditor(field, schema, owner, changed) {
   const root=el('section',null,'reference-editor');
-  const links=schema.fields.filter(item=>item.type==='reference'&&item.string===owner);
-  root.append(formField('Reference field',field.reference||'',value=>{field.reference=value;changed();},{options:[{value:'',label:'Choose a reference field'},...links.map(item=>({value:item.name,label:item.label||item.name}))],hint:'Find knots whose selected reference points to this knot.'}).wrapper);
+  const links=referenceSpecs(schema).filter(s=>s.field.string===owner).map(s=>({value:s.key,label:s.key.includes('.')?`${schema.fields.find(f=>f.name===s.key.split('.')[0])?.label||s.key.split('.')[0]} / ${s.field.label||s.field.name}`:s.field.label||s.key}));
+  const options=[...links];if(field.reference&&!options.some(o=>o.value===field.reference))options.push({value:field.reference,label:`${field.reference} — missing`});
+  const extras=el('div',null,'reference-editor');
+  function drawExtras(){extras.replaceChildren();const other=links.filter(o=>o.value!==field.reference);for(const key of field.additionalReferences||[])if(!other.some(o=>o.value===key))other.push({value:key,label:`${key} — missing`});if(!other.length)return;
+    extras.append(el('h3','Also match'),el('p','Include a related Knot once when any selected path points here.','muted'));
+    for(const option of other)extras.append(toggle(option.label,(field.additionalReferences||[]).includes(option.value),checked=>{const next=new Set(field.additionalReferences||[]);if(checked)next.add(option.value);else next.delete(option.value);if(next.size)field.additionalReferences=[...next];else delete field.additionalReferences;changed();}));}
+  root.append(formField('Reference field',field.reference||'',value=>{field.reference=value;const next=(field.additionalReferences||[]).filter(p=>p!==value);if(next.length)field.additionalReferences=next;else delete field.additionalReferences;drawExtras();changed();},{options:[{value:'',label:'Choose a reference field'},...options],hint:'Find related Knots by a Reference or a Structured List item Reference.'}).wrapper);drawExtras();root.append(extras);
   const fields=[{name:'id',label:'ID',type:'text'},...schema.fields.filter(item=>item.type!=='relation')];
   root.append(formField('Display field',field.display||'',value=>{if(value)field.display=value;else delete field.display;changed();},{options:[{value:'',label:'Primary label (automatic)'},...fields.map(item=>({value:item.name,label:item.label||item.name}))]}).wrapper);
   root.append(formField('Order',field.order||'alphabetical',value=>{field.order=value;changed();},{options:[{value:'alphabetical',label:'Alphabetical'},{value:'source',label:'Source order'}]}).wrapper);

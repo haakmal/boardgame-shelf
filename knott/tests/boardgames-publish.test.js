@@ -264,7 +264,7 @@ for (const basePath of ['/Knott/', '/renamed-fork/']) {
     assert.match(history,/<table>/);assert.match(history,/>Azul<\/span>/);assert.match(history,/2026-12-07/);assert.match(history,/>3<\/td>/);
     const selected=await read(root,'dist/selected/index.html');
     assert.match(selected,/data-knott-page-collection/);assert.match(selected,/data-knott-weave="available-games-count" data-knott-thread="abstract-games"/);assert.match(selected,/>Azul<\/a>/);assert.doesNotMatch(selected,/>Root<\/a>/);
-    const stats=await read(root,'dist/statistics/index.html');assert.match(stats,/data-knott-weave="fixture-home-counter"/);assert.match(stats,/data-knott-weave="available-games-count"/);assert.match(stats,/fabric\/weaves\/embed\.js\?v=1\.2\.0/);
+    const stats=await read(root,'dist/statistics/index.html');assert.match(stats,/data-knott-weave="fixture-home-counter"/);assert.match(stats,/data-knott-weave="available-games-count"/);assert.match(stats,/fabric\/weaves\/embed\.js\?v=\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?=["'])/);
     const picker=await read(root,'dist/picker/index.html');assert.match(picker,/data-knott-weave="available-game-picker"/);
     assert.match(await read(root,'dist/featured/index.html'),/<strong>Before play<\/strong>/);
     assert.equal(await read(root,'knott.yaml'),before);assert.equal(await read(root,'data/strings/games.yaml'),games);
@@ -318,7 +318,7 @@ test('Statistics layout publishes authored components and separates lifetime cov
   const html=await read(root,'dist/stats/activity/index.html');
   assert.match(html,/bg-authored-statistics/);assert.match(html,/data-bg-statistics-toolbar hidden/);
   assert.match(html,/href="\/renamed-statistics\/stats\/activity\/" aria-current="page">Statistics/);
-  assert.match(html,/fabric\/weaves\/embed\.js\?v=1\.2\.0/);
+  assert.match(html,/fabric\/weaves\/embed\.js\?v=\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?=["'])/);
   assert.match(html,/fabric\/themes\/boardgames\/assets\/page\.js\?v=boardgames-01\.17/);
   assert.doesNotMatch(html,/boardgames\/boot\.js|boardgames\/assets\/app\.js/);
   const placements=[...html.matchAll(/data-knott-weave="([^"]+)"(?: data-knott-thread="([^"]+)")?/g)];

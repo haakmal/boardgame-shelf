@@ -81,3 +81,23 @@ Before consolidation, verify Advanced -> Basic -> Advanced with a project contai
 | 1.4.0-alpha.5 | Disposable server test uses the existing Input/Aggregate runtime, labeled password control, compact bordered actions and explicit sync status. Local recording and server sync are separate actions; no production UI/CSS changes. | Native two-profile pairing, conflict messaging, offline save/reconnect, token focus, mobile spacing, dark/light; final consolidated storage UI still pending. |
 
 | 1.4.0 | Consolidation: existing Settings navigation and headings; informational Storage section in both levels, no migration toggle. Device entry point reuses Input, Chain and Aggregate renderer. No new stylesheet. | Native visual review, phone installation, backup/restore and protected Vitals deployment remain acceptance checks. |
+
+## 1.5.0-alpha.1 — Contextual Inputs
+
+Advanced Loom create Forms expose Related selection only where a compatible optional Structured list, controlling Reference and inverse Relation exist (or an existing configuration must be reconciled). Use the existing field labels, native selects, compact help and checkbox rows. Initially select None/All. No new workspace or stylesheet. Basic inspects contextual definitions without rewriting them; runtime stays unchanged. The recording interface hides empty groups, preserves unrelated values, labels the group, and resets selection on controlling Reference change. Native browser review of focus, long labels, narrow widths, dark/light, error feedback and the disposable Vitals page remains an acceptance task. See [Contextual Inputs](contextual-inputs.md).
+
+### 1.5.0-alpha.2 — relational operations
+
+Reference field selection reuses native controls; Also match uses existing toggles in Advanced relation editing. Basic retains existing paths read-only. Collection values appears in Chain Action editing, uses existing checkbox and connection-name controls, and connects through existing typed ports. Relational chart notes explain overlapping groups; no new visual vocabulary. Verify long path labels, keyboard navigation, preview and narrow layouts in the browser. The source and DOM checks do not establish visual acceptance.
+
+## 1.5.0-alpha.3 — Event lifecycle
+
+No new production Workbench, Loom or Fabric controls. Existing Basic/Advanced visibility remains unchanged. The disposable Vitals event study reuses existing Input and Aggregate components, with ordinary bordered buttons, text status and a wrapping diagnostic event view. Verify narrow/mobile and dark/light layout, keyboard focus, error recovery, and that the event view clears without deleting observations. The diagnostic shows fictional values only, never a production audit log. Native browser review remains outstanding.
+
+## 1.5.0-alpha.4 — Consequential Chains
+
+Advanced Loom adds Watcher to the existing Add stage menu and stage inspector; reuses the eye icon, native selects, typed connections, existing label and bordered action patterns. Basic retains the existing Chain disclosure policy. Watcher preview is a read-only sample simulation, not the manual Chain's Stage mode. A placed Watcher starts disabled and exposes Enable/Stop, a concise text status and latest outcome rows, including partial failures and discarded pending events. No new stylesheet, workspace or global automation settings. Test long String/Field labels, keyboard and dialog focus, narrow widths, dark/light, activation confirmation and status while processing in a native browser. Controller tests verify authoring, saved conditions, simulation, activation and stop, not visual layout. The Vitals fixture uses isolated fictional observations and review entries.
+
+## 1.5.0-alpha.5 — Standalone application review
+
+Vitals is a separate mobile-first, monochrome application shell with flat native controls, explicit visible labels, narrow-screen navigation, separate Record/History/Trends/Report/Storage surfaces, and text-only record notes. Workbench, Loom and Fabric styling and controls are unchanged. Browser/phone layout, native date/time controls, print pagination and offline installation require local visual acceptance.

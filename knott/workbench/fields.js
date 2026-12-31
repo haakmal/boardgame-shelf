@@ -1,13 +1,13 @@
-import {renameItemReferences} from './reference-editing.js?v=04.19.3';
+import {renameItemReferences} from './reference-editing.js?v=1.5.0-alpha.2';
 import {structuredRecordEditor} from './structured-editor.js?v=04.20.8';
 import {referenceLabels} from '../core/references.js?v=04.14.1';
 import {internalReferenceChoices,resolveInternalReference} from '../core/structured-list.js?v=04.14.3';
 import { orderedList } from '../core/list-order.js';
-import { mountMarkdownEditor } from './markdown-editor.js?v=04.20';
+import { mountMarkdownEditor } from './markdown-editor.js?v=1.5.0-alpha.2';
 import { el, button, helpHint } from './dom.js';
 import { fieldInputValue, fieldInputText, fieldLabel } from '../core/field-values.js?v=04.14.1';
 import { fieldVisible } from '../core/visibility.js';
-import { resolveRelations } from '../core/relations.js';
+import { resolveRelations } from '../core/relations.js?v=1.5.0-alpha.2';
 import { referenceChoices } from '../core/references.js?v=04.14.1';
 let controlSequence = 0;
 const fieldHelp = {

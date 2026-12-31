@@ -1,13 +1,16 @@
 /** Shared Fabric and Loom Chain renderer. Explicit Actions only; no automatic publishing. */
-import {createWeaveChain} from './chain.js?v=1.4.0';
+import {createWeaveChain,resolveChainActionValues} from './chain.js?v=1.5.0-alpha.4';
 import {createThreadRegistry} from '../../knott/core/threads.js?v=1.1.0';
-import {resolveInputValues,inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=04.14.1';
+import {inputContextKeys} from './input-config.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import {referenceChoices} from '../../knott/core/references.js?v=04.14.1';
-const display=v=>Array.isArray(v)?v.join(' · '):typeof v==='boolean'?(v?'Yes':'No'):v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
+import {isWatcherChain} from '../../knott/core/watcher-config.js?v=1.5.0-alpha.4';
+import {mountWatcherView} from './watcher-view.js?v=1.5.0-alpha.4';
+const display=v=>Array.isArray(v)?v.map(i=>typeof i==='object'?JSON.stringify(i):String(i)).join(' · '):typeof v==='boolean'?(v?'Yes':'No'):v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
 const kindLabel=stage=>stage.kind==='input'?'Input':stage.kind==='selection'?'Selection':stage.kind==='action'?'Action':stage.weave.type==='randomiser'?'Randomiser':stage.weave.type==='counter'?'Counter':'Filtered list';
 
 export function mountChainView({host,knott,chain,onClose,onBusy=()=>{},notify=()=>{},writer,threads:pageThreads,definitions=[],initialMode,basePath="/",presentation="preview",showBack=true}){
   if(!["preview","standard"].includes(presentation))throw Error("Unknown Chain presentation.");
+  if(isWatcherChain(chain))return mountWatcherView({host,knott,chain,writer,presentation,onClose,onBusy,showBack,initialMode});
   const preview=presentation==="preview";
   const direct=knott?.kind==='device'&&knott.writeMode==='direct';
   const canWrite=!!writer&&(preview||initialMode!=="test");
@@ -37,7 +40,7 @@ const field=(label,control)=>{const n=el('label',null,'loom-field');n.append(el(
       if(row.input)row.input.disabled=snapshot.busy;
       if(row.selection){const conn=stage.connections.collection,collection=state.get(conn.stage)?.outputs?.[conn.port]||[],key=JSON.stringify(collection);if(row.collectionKey!==key){row.collectionKey=key;row.selection.replaceChildren(option('','Choose a record…'),...collection.map(r=>option(r.id,labelFor(r,row.schema))));}row.selection.value=s.outputs?.id||'';row.selection.disabled=snapshot.busy||!s.canChoose||!collection.length;if(!collection.length&&s.canChoose){row.status.textContent='No eligible records';row.status.hidden=false;}}
       if(row.run){row.run.disabled=!s.canRun||(!preview&&stage.kind==='action'&&!canWrite);row.run.textContent=stage.kind==='action'?(preview&&dryRun?'Test Action':stage.weave.buttonLabel||'Record'):stage.weave.type==='randomiser'?(s.status==='ready'?'Draw again':'Draw'):(s.status==='ready'?'Run again':'Run');}
-      if(stage.kind==='action'&&preview){const desc=context.graph.stages.find(g=>g.id===id),mapped=el('dl',null,'loom-chain-mapped-values');try{const supplied=Object.fromEntries(Object.entries(desc.connections).map(([key,c])=>[key,state.get(c.stage)?.outputs?.[c.port]]));if(Object.values(supplied).every(v=>v!==undefined)){const values=resolveInputValues(stage.weave,row.schema,Object.fromEntries(inputContextKeys(stage.weave).map(k=>[k,supplied[k]])));for(const [key,v] of Object.entries(values)){const f=row.schema.fields.find(f=>f.name===key);const refLabel=f?.type==='reference'?row.references?.[key]?.find(choice=>choice.value===v)?.label:undefined;mapped.append(el('dt',f?.label||key),el('dd',display(refLabel??v)));}}else mapped.append(el('dt','Inputs'),el('dd','Awaiting connected values'));}catch(e){mapped.append(el('dt','Values'),el('dd',e.message));}row.mapped.replaceChildren(mapped);}
+      if(stage.kind==='action'&&preview){const desc=context.graph.stages.find(g=>g.id===id),mapped=el('dl',null,'loom-chain-mapped-values');try{const supplied=Object.fromEntries(Object.entries(desc.connections).map(([key,c])=>[key,state.get(c.stage)?.outputs?.[c.port]]));if(Object.values(supplied).every(v=>v!==undefined)){const values=resolveChainActionValues(stage.weave,row.schema,Object.fromEntries(inputContextKeys(stage.weave).map(k=>[k,supplied[k]])));for(const [key,v] of Object.entries(values)){const f=row.schema.fields.find(f=>f.name===key);const refLabel=f?.type==='reference'?row.references?.[key]?.find(choice=>choice.value===v)?.label:undefined;mapped.append(el('dt',f?.label||key),el('dd',display(refLabel??v)));}}else mapped.append(el('dt','Inputs'),el('dd','Awaiting connected values'));}catch(e){mapped.append(el('dt','Values'),el('dd',e.message));}row.mapped.replaceChildren(mapped);}
       if(stage.kind!=='input'&&stage.kind!=='selection'&&(preview||stage.kind!=='action'))outputRows(row.result,s.outputs,row.schema);
     }lock(snapshot.busy);}
   async function execute(stage){if(!context||starting||busy)return;notice.textContent='';try{if(stage.kind==='action'){if(!preview&&!canWrite)return;if(!dryRun&&!globalThis.confirm(direct?`Save one Knot in ${stage.weave.source} on this device?`:`Stage one Knot in ${stage.weave.source}? It will enter the publication queue, not publish automatically.`))return;await context.execute(stage.id);}else await context.run(stage.id);}catch(e){fail(e);}}

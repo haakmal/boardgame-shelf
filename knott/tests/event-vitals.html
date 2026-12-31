@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vitals — record event study</title>
+<link rel="stylesheet" href="../../fabric/weaves/style.css?v=1.2.0">
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}h1{letter-spacing:-.04em;margin-bottom:.25rem}section{margin-block:1.25rem}button{font:inherit;padding:.5rem 1rem;color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px}button:hover{background:#8882}pre{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #aaa;padding-top:1rem}@media(prefers-color-scheme:dark){body{color:#eee;background:#191919}}</style>
+<h1>Vitals</h1><p>Record event study · fictional values only</p>
+<p id="status" role="status">Opening isolated test storage…</p>
+<section class="knott-weave" data-knott-weave="record-sample"></section>
+<section class="knott-weave" data-knott-weave="sample-count"></section>
+<section class="knott-weave" data-knott-weave="context-counts"></section>
+<h2>Record events</h2><p>Events in this open page only. Reloading does not replay saved observations. No Watcher executes.</p>
+<button id="correct" disabled>Increase last sample by 1</button>
+<button id="remove" disabled>Remove last sample</button>
+<button id="refresh" disabled>Refresh records</button>
+<button id="clear" disabled>Clear event view</button>
+<p id="events-count" role="status">0 events</p><pre id="events">No events yet.</pre>
+<h2>Last observation</h2><pre id="last">—</pre>
+<button id="reset" disabled>Remove fictional test dataset</button>
+<script type="module">
+import {openDeviceProject} from '../core/device-project.js?v=1.5.0-alpha.4';
+import {config,schemas,records,definitions} from './relational-vitals-fixture.js?v=1.5.0-alpha.2';
+const key='vitals-events-alpha3-fixture';
+const $=id=>document.getElementById(id), status=$('status'),last=$('last'),reset=$('reset');
+let project,stop,stopEvents,busy=false;const events=[];let total=0;
+function renderEvents(){$('events-count').textContent=`${total} events`;$('events').textContent=events.length?JSON.stringify(events,null,2):'No events yet.';}
+try{
+ project=await openDeviceProject({scope:document,projectKey:key,config,schemas,records,definitions});
+ async function refresh(){const rows=await project.client.get('observations'),row=rows.at(-1);last.textContent=row?JSON.stringify({record:row,provenance:await project.client.provenance('observations',row.id)},null,2):'No observations yet.';for(const id of ['correct','remove'])$(id).disabled=busy||!row;}
+ stopEvents=project.client.subscribeRecordEvents(event=>{total++;events.unshift(event);events.splice(20);renderEvents();});
+ stop=project.client.subscribe('observations',()=>refresh().catch(e=>status.textContent=e.message));await refresh();status.textContent='Ready. Choose paired or single, enter fictional numbers, then save. Reload to verify persistence.';reset.disabled=false;$('refresh').disabled=$('clear').disabled=false;
+ async function perform(action){if(busy)return;busy=true;for(const id of ['correct','remove','refresh','reset'])$(id).disabled=true;try{const row=(await project.client.get('observations')).at(-1);await action(row);status.textContent='Completed.';}catch(e){status.textContent=e.message;}finally{busy=false;reset.disabled=$('refresh').disabled=false;await refresh().catch(e=>status.textContent=e.message);}}
+ $('correct').onclick=()=>perform(row=>row&&project.client.update('observations',row.id,{value:row.value+1},{expected:{value:row.value},provenance:{source:'api',origin:'fixture-correction'}}));
+ $('remove').onclick=()=>{if(confirm('Remove the last fictional observation?'))perform(row=>row&&project.client.remove('observations',row.id,{provenance:{source:'api',origin:'fixture-removal'}}));};
+ $('refresh').onclick=()=>perform(()=>project.client.refresh('observations'));
+ $('clear').onclick=()=>{events.length=0;total=0;renderEvents();};
+ reset.addEventListener('click',()=>{if(!confirm('Remove only the fictional Vitals test dataset?'))return;reset.disabled=true;stop?.();stopEvents?.();project.close();for(const id of ['correct','remove','refresh','clear'])$(id).disabled=true;events.length=0;total=0;renderEvents();const req=indexedDB.deleteDatabase('knott:device:v1:'+key);req.onsuccess=()=>{last.textContent='—';status.textContent='Fictional dataset removed. Reload to restart.';};req.onerror=()=>status.textContent='Could not remove the fictional dataset.';req.onblocked=()=>status.textContent='Close other copies of the test page to remove the dataset.';});
+}catch(error){project?.close();status.textContent=error.message;}
+</script>
+</html>

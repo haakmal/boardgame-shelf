@@ -1,5 +1,5 @@
-import {htmlTokens} from './fabric-bindings.js';
-import {escapeHTML} from './content.js?v=04.14.1';
+import {htmlTokens} from './fabric-bindings.js?v=1.5.0-alpha.2';
+import {escapeHTML} from './content.js?v=1.5.0-alpha.2';
 
 /** Common controls available to every theme; a theme opts in with data-knott-chrome markers. */
 export const THEME_CHROME_OPTIONS = Object.freeze([

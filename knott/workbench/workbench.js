@@ -1,46 +1,46 @@
-import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.3.0';
-import {mountFabricPages} from './fabric-pages.js?v=1.3.0';
-import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=04.20.2';
-import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=04.19.3';
+import {createExperience, authoringLevels, allowsAuthoring, experienceComparison} from './experience.js?v=1.5.0-alpha.1';
+import {mountFabricPages} from './fabric-pages.js?v=1.5.0-alpha.4';
+import {chainPath,chainPathAvailable,assertSavedChains} from '../core/chains.js?v=1.5.0-alpha.4';
+import {openQuickAdd,validateQuickAdd} from './quick-add.js?v=1.5.0-alpha.2';
 import {queueItems,focusedChanges,queueProgress} from './sequential-edit.js?v=04.18.4';
-import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=04.18.3';
+import {fieldKey,fieldProperties,planFieldChange,reviewFieldRemoval} from './bulk-fields.js?v=1.5.0-alpha.2';
 import {editableFields,draftData,sharedValue,planBulk,bulkOperations,bulkOperandReady} from './bulk-edit.js?v=04.18.2';
 import {processingStatus} from './processing.js?v=1.2.2';
-import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.4.1';
-import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.4.1';
+import {fetchCumulativeUpdate,reviewUpdate,installReviewedUpdate} from './update-installation.js?v=1.5.0';
+import {installedRelease,releaseRepository,catalogueURL,releasePage,updatePreference,createUpdateDiscovery,browserUpdatePath} from './update-discovery.js?v=1.5.0';
 import {encodeDraftBackup,decodeDraftBackup,recoveryFingerprint,backupLimit} from './draft-recovery.js?v=04.16.1';
 import {createKnotDraftStore,draftScope} from './knot-drafts.js?v=04.18.1';
 import {recordKey,draftKey,changeSelection,planKnotDeletion} from './selection.js?v=04.18';
 import {mountHelpPopups} from './help-popups.js?v=04.16';
 import {sameData} from '../core/layout.js';
-import {createReferenceSummaries,summaryText} from './reference-summary.js?v=04.14.2';
+import {createReferenceSummaries,summaryText} from './reference-summary.js?v=1.5.0-alpha.2';
 import {structuredSchemaEditor} from './structured-editor.js?v=04.20.8';
 import {referenceSpecs,structuredText} from '../core/structured-list.js';
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {loadThemeContract} from '../core/theme-contract.js?v=1.2.0';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
 import {directPublishingPreference} from '../core/site-publisher.js?v=04.14.1';
 import {createProjectAccess,makeAuthentication,projectAuthentication} from './local-lock.js?v=04.14';
-import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.2.0';
+import { knott } from '../core/knott.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4';
 import { parse, stringify } from '../core/yaml.js';
 import { GitHubRepository } from '../core/github.js?v=0.6.0-rc.5&patch=04.14.1';
 import { createRepositorySession } from '../core/repository-session.js';
 import { monitorPublication } from '../core/publishing.js';
-import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=04.14.1';
-import { resolveRelations } from '../core/relations.js';
+import { referenceEditor, visibilityEditor, relationEditor } from './reference-editor.js?v=1.5.0-alpha.2';
+import { resolveRelations } from '../core/relations.js?v=1.5.0-alpha.2';
 import { referenceLabels as buildReferenceLabels } from '../core/references.js?v=04.14.1';
 import { validateConditions } from '../core/conditions.js?v=04.14.1';
-import { assertSchema, assertRecords } from '../core/validation.js?v=04.14.1';
+import { assertSchema, assertRecords } from '../core/validation.js?v=1.5.0-alpha.2';
 import { el, button, display, download, icon, helpHint } from './dom.js';
 import { formField, toggle } from './forms.js';
-import { mountConfiguration } from './configuration.js?v=04.9.4';
+import { mountConfiguration } from './configuration.js?v=1.5.0-alpha.2';
 import { createAppearance, accentOptions } from './appearance.js?v=04.20.10';
-import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.4.0';
-import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=04.18.5';
+import { mountSiteAppearance } from './site-appearance.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4';
+import { recordView, fieldsTable, observeTableValues, recordColumns, nextSort, createRecordIndex, updateRecordSelection } from './records.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import { mountGettingStarted } from './getting-started.js?v=0.6.0-rc.5&patch=04.16';
 import { tarFiles } from '../core/archive.js';
 import { fieldDefaults } from '../core/field-values.js?v=04.14.1';
 import { orderedList } from '../core/list-order.js';
-import { recordFields, fieldTypes } from './fields.js?v=04.20.8';
+import { recordFields, fieldTypes } from './fields.js?v=1.5.0-alpha.2';
 import { createToast } from '../core/toast.js?v=04.9';
 import { anchorMenu } from './menus.js';
 import { issueUrl } from '../project.js';
@@ -234,7 +234,7 @@ function updateStatus() {
 function workspacesDirty() { return !!editor?.dirty || !!loom?.isDirty() || !!fabricPages?.isDirty(); }
 function loadLoomModule() {
   // Importing the module does not mount a workspace or read project data.
-  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.4.0').catch(error=>{loomModule=null;throw error;});
+  return loomModule ||= import('./loom.js?v=0.6.0-rc.5&patch=1.5.0-alpha.4').catch(error=>{loomModule=null;throw error;});
 }
 function preloadLoom() {
   const preload=()=>{ if(workspaceStarted && document.body.dataset.access==='ready') void loadLoomModule().catch(()=>{}); };
@@ -684,7 +684,7 @@ async function saveSequence(current,ready){
     if(ready){
       const targets=new Map([[current.string,Promise.resolve(plan.records)]]),getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
       await assertRecords(plan.affected,liveSchema,getTarget);
-      await knott.stageFile(path,stringify(plan.records),{expected});
+      await knott.stageFile(path,stringify(plan.records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
       try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Marked ready, but draft cleanup failed. Do not mark the same draft ready again: ${error.message}`;}
       const record=plan.affected[0];replacement={key:recordKey(record.id),kind:'record',record};
     }else{
@@ -770,7 +770,7 @@ async function applyBulkSelection(current,ready){
       const targets=new Map([[current.string,Promise.resolve(plan.records)]]);
       const getTarget=name=>{if(!targets.has(name))targets.set(name,knott.get(name));return targets.get(name);};
       for(const row of plan.affected){try{await assertRecords([row],liveSchema,getTarget);}catch(error){throw new Error(`${titleOf(row)} (${row.id}): ${error.message}`);}}
-      await knott.stageFile(path,stringify(plan.records),{expected});
+      await knott.stageFile(path,stringify(plan.records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
       try{store.removeMany(plan.entries.filter(x=>x.expected!==null).map(x=>({id:x.entry.id,revision:x.expected})));}catch(error){warning=`Changes marked ready, but draft cleanup failed. Do not mark the same drafts ready again: ${error.message}`;}
       completedKeys=plan.affected.map(record=>record.id);
       if(editorialFilter==='drafts'||editorialFilter==='published')editorialFilter='all';
@@ -794,7 +794,7 @@ async function deleteSelected(current){
     const path=manifest.strings[current.string].data, expected=await knott.readFile(path,{fresh:true});
     const drafts=editorialDrafts();if(editorialWarning)throw new Error(editorialWarning);
     const next=planKnotDeletion(parse(expected),records.map(item=>item.record),drafts.filter(d=>d.string===current.string));
-    await knott.stageFile(path,stringify(next),{expected});
+    await knott.stageFile(path,stringify(next),{expected,provenance:{source:'workbench',origin:'bulk-remove'}});
     for(const item of records)selectionKeys.delete(item.key);
     editor=null;$('inspector').hidden=true;await reloadCollection();
   });
@@ -962,7 +962,7 @@ async function quickAddToRecord(current, field, reference, trigger) {
           if(!sameData(liveParent,originalSchema)||!sameData(liveParent.fields.find(f=>f.name===field.name),field)||!sameData(liveTarget,targetSchema))throw new Error('A String schema changed. Cancel and reopen the parent Knot.');
           const rows=structured&&Array.isArray(current.data[field.name])?current.data[field.name]:[];
           const entry=await validateQuickAdd({client:knott,source,parentId:current.data.id,field,reference,targetSchema:liveTarget,target,item,rows});
-          const record=await knott.add(reference.string,target);
+          const record=await knott.add(reference.string,target,{provenance:{source:'workbench',origin:'quick-add'}});
           current.data[field.name]=structured?[...rows,{...entry,[reference.name]:record.id}]:record.id;
           modified();return record;
         });
@@ -1022,7 +1022,7 @@ async function renderEditor() {
     $('record-menu').hidden = false;
     $('record-actions').append(button('Delete',safe(async()=>{
       if (!confirm(`Delete “${titleOf(current.data)}”? This change will be a local draft until committed.`)) return;
-      await operation(async()=>{await knott.remove(stringName,current.originalId); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
+      await operation(async()=>{await knott.remove(stringName,current.originalId,{provenance:{source:'workbench',origin:'remove'}}); editor = null; dismiss(true); await reloadCollection();}); notify(draftNotice('Knot removal saved'),'success');
     }),'quiet','trash'));
     $('record-actions').append(button('Duplicate',safe(async()=>{
       if (!canLeave()) return;
@@ -1065,8 +1065,8 @@ async function saveEditor() {
         if (index<0) throw new Error('This knot no longer exists. Close the inspector and reload the string.');
         if(!sameData(current.base,records[index]))throw new Error('The underlying knot changed since this draft was created. Your draft is preserved. Review the current version before copying or merging your edits.');
         record = structuredClone(current.data); records[index] = record;
-        await knott.stageFile(dataPath,stringify(records),{expected});
-      } else record=await knott.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data);
+        await knott.stageFile(dataPath,stringify(records),{expected,provenance:{source:'workbench',origin:'mark-ready'}});
+      } else record=await knott.add(stringName,current.draftId&&!current.data.id?{...current.data,id:current.draftId}:current.data,{provenance:{source:'workbench',origin:'mark-ready'}});
       current.data=record; completedKeys=[record.id]; current.originalId=record.id; selected=record.id;current.base=structuredClone(record);current.ready=true;
       if(current.draftId){
         try{editorialStore(current.scope).remove(current.draftId,current.draftRevision);}catch(error){cleanupWarning=`Knot marked ready, but the unfinished draft could not be removed. Do not mark the same draft ready again: ${error.message}`;}
@@ -1194,7 +1194,7 @@ async function renderStructure(current,ticket) {
     // record forms. Basic inspects their definition without rewriting it.
     const canConfigureRelation=experiencePreferences.allows('workbench.relations');
     if(field.type==='relation'&&!canConfigureRelation){
-      for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type','Relation'],['Source string',manifest.strings[field.string]?.label||field.string],['Reference field',field.reference]]){
+      for(const [name,value] of [['Label',field.label||field.name],['Field key',field.name],['Type','Relation'],['Source string',manifest.strings[field.string]?.label||field.string],['Reference field',[field.reference,...(field.additionalReferences||[])].join(' / ')]]){
         body.append(formField(name,value||'',()=>{},{readOnly:true}).wrapper);
       }
       body.append(el('p','Switch to Advanced in Settings > Experience to configure this Relation.','hint'));
@@ -1204,7 +1204,7 @@ async function renderStructure(current,ticket) {
     const isExisting=current.originalKeys.has(field.name);
     const key=formField('Field key',field.name,value=>{field.name=value.trim();modified();},{readOnly:isExisting,hint:isExisting?'Saved field keys stay stable. Change the label instead.':'Use a key such as title or player_count.'});
     if(isExisting){key.wrapper.append(el('p','Saved key — change its label instead.','muted'));key.input.addEventListener('keydown',event=>{if((event.key.length===1||['Backspace','Delete'].includes(event.key))&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();notify('Field key cannot be changed. Change its label instead.','error');}});}
-    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
+    const type=formField('Type',field.type,value=>{field.type=value;delete field.default;delete field.order;if(value!=='structured-list'){delete field.fields;delete field.itemFormat;}if(value!=='markdown')delete field.internalReferences;if(!['reference','relation'].includes(value)){delete field.string;delete field.display;delete field.filters;} if(value!=='reference')delete field.excludeSelf;if(value!=='relation'){delete field.reference;delete field.additionalReferences;delete field.perKnot;delete field.order;delete field.hideEmpty;}else{delete field.required;delete field.default;}modified();safe(renderEditor)();},{options:fieldTypes.filter(value=>value!=='relation'||canConfigureRelation).map(value=>({value,label:value==='structured-list'?'structured list':value})),hint:'Controls the stored value and the editing control. Existing knots must remain valid.'});
     const flags=el('div',null,'checkbox-grid');flags.setAttribute('role','group');flags.setAttribute('aria-label','Field options');
     if(field.type!=='relation')flags.append(toggle('Required',field.required===true,value=>{field.required=value;modified();}));
     if(field.type==='number')flags.append(toggle('Whole numbers only',field.integer===true,value=>{field.integer=value;modified();}));
@@ -1228,7 +1228,7 @@ async function renderStructure(current,ticket) {
     }
     if(field.type==='relation'){
       if(!field.string)field.string=stringName;
-      body.append(formField('Source string',field.string,value=>{field.string=value;delete field.reference;delete field.display;delete field.filters;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label||value}))}).wrapper);
+      body.append(formField('Source string',field.string,value=>{field.string=value;delete field.reference;delete field.additionalReferences;delete field.display;delete field.filters;modified();safe(renderEditor)();},{options:Object.entries(manifest.strings).map(([value,def])=>({value,label:def.label||value}))}).wrapper);
       const target=field.string===stringName?structure:await knott.schema(field.string);
       if(editor!==current || ticket!==renderTicket)return;
       body.append(relationEditor(field,target,stringName,modified));
@@ -1634,7 +1634,8 @@ function openStorage(){
   if(!projectPanel('Storage','storage'))return;
   const root=$('project-detail');
   root.append(el('h3','Repository','section-heading'),el('p','Active for this authoring project. Records are staged and published through Git.','hint'),el('h3','Device applications','section-heading'),el('p','Standalone Fabric applications can save directly on the device, with optional self-hosted synchronisation. Their records are separate from this repository.','hint'),el('p','Configure device storage in the application entry point. Existing projects are not migrated by changing a preference.','hint'));
-  const guide=el('a','Device application setup');guide.href='../docs/index.html?guide=persistence';guide.target='_blank';guide.rel='noopener noreferrer';root.append(guide);
+  const guide=el('a','Device application setup');guide.href='../docs/index.html?guide=standalone-applications';guide.target='_blank';guide.rel='noopener noreferrer';root.append(guide);
+  const local=el('a','Inspect application backup');local.href='apps/inspect/';local.target='_blank';local.rel='noopener noreferrer';root.append(el('p','hint','Read an exported application snapshot locally. No connection to the live database or Git. Open in the local Knott development server.'),local);
 }
 async function openRepository() {
   const current=projectPanel('Repository','repository');if(!current)return;

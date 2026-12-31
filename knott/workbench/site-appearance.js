@@ -1,7 +1,7 @@
 import {disclosure} from './disclosure.js?v=04.13.2';
-import {mountThemeConfiguration} from './theme-configuration.js?v=1.4.0';
-import {loadThemeContract} from '../core/theme-contract.js?v=1.2.0';
-import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5';
+import {mountThemeConfiguration} from './theme-configuration.js?v=1.5.0-alpha.4';
+import {loadThemeContract} from '../core/theme-contract.js?v=1.5.0-alpha.2';
+import { themeIds, checkTheme } from '../core/themes.js?v=0.6.0-rc.5&patch=1.5.0-alpha.2';
 import { el, button, icon, helpHint } from './dom.js';
 import { formField } from './forms.js';
 

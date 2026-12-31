@@ -12,6 +12,14 @@ export const GUIDES = Object.freeze([
   ['settings', 'Settings and workspaces', 'settings.md'],
   ['authoring-ui', 'Authoring UI contract', 'authoring-ui.md'],
   ['persistence', 'Persistence architecture', 'persistence.md'],
+  ['record-events', 'Record events', 'record-events.md'],
+  ['standalone-applications', 'Standalone applications', 'standalone-applications.md'],
+  ['knott-1-5-0', 'Knott 1.5.0', '../knott/updates/1.5.0.md'],
+  ['knott-1-5-0-rc-1', 'Knott 1.5.0-rc.1', '../knott/updates/1.5.0-rc.1.md'],
+  ['knott-1-5-0-alpha-7', 'Knott 1.5.0-alpha.7', '../knott/updates/1.5.0-alpha.7.md'],
+  ['knott-1-5-0-alpha-6', 'Knott 1.5.0-alpha.6', '../knott/updates/1.5.0-alpha.6.md'],
+  ['knott-1-5-0-alpha-5', 'Knott 1.5.0-alpha.5', '../knott/updates/1.5.0-alpha.5.md'],
+  ['knott-1-5-0-alpha-3', 'Knott 1.5.0-alpha.3', '../knott/updates/1.5.0-alpha.3.md'],
   ['knott-1-4-0', 'Knott 1.4.0', '../knott/updates/1.4.0.md'],
   ['knott-1-3-0', 'Knott 1.3.0', '../knott/updates/1.3.0.md'],
   ['update-discovery', 'Browser update distribution', 'update-discovery.md'],
@@ -182,9 +190,9 @@ export const CHAPTERS = Object.freeze(['handbook','handbook-content','handbook-w
 export const GUIDE_GROUPS = Object.freeze([
   ['Handbook', CHAPTERS],
   ['Content and interactions', ['aggregate','chains','structured-content','getting-started','workbench','loom','weave-recipes','weave-patterns','threads','filter-weaves','connected-weaves','weave-presentation','reference-matcher']],
-  ['Design and development', ['persistence','authoring-ui','fabric','theme-contracts','fabric-composition','regions','api','weave-runtime','brand']],
+  ['Design and development', ['persistence','record-events','standalone-applications','authoring-ui','fabric','theme-contracts','fabric-composition','regions','api','weave-runtime','brand']],
   ['Project and maintenance', ['settings','stable-releases','update-discovery','publishing','updating-knott','principles','terminology','capability-baseline','decisions','verification','contributing','notices','readme','overview']],
-  ['Release history', ['knott-1-4-0','knott-1-3-0','knott-1-2-2','knott-1-2-1','knott-1-2-0','knott-1-1-0','knott-1-0-0','knott-04-20-11','knott-04-20-10','knott-04-20-9','knott-04-20-8','knott-04-20-7','knott-04-20-3','knott-04-20-2','knott-04-20-1','knott-04-20','knott-04-19-5','knott-04-19-4','knott-04-19-3','knott-04-19-2','knott-04-19-1','knott-04-19','knott-04-18-7','knott-04-18-6','knott-04-18-5','knott-04-18-4','knott-04-17-3','knott-04-17-2','knott-04-17-1','knott-04-17','knott-04-16-1','knott-04-16','knott-04-15','knott-04-14-3','knott-04-14-2','knott-04-14-1','knott-04-14','knott-04-13-2','knott-04-13-1','knott-04-13','knott-04-12-3','knott-04-12-2','knott-04-12-1','knott-04-12','knott-04-3-1','updates','changelog']]
+  ['Release history', ['knott-1-5-0','knott-1-5-0-rc-1','knott-1-5-0-alpha-7','knott-1-5-0-alpha-6','knott-1-5-0-alpha-5','knott-1-5-0-alpha-3','knott-1-4-0','knott-1-3-0','knott-1-2-2','knott-1-2-1','knott-1-2-0','knott-1-1-0','knott-1-0-0','knott-04-20-11','knott-04-20-10','knott-04-20-9','knott-04-20-8','knott-04-20-7','knott-04-20-3','knott-04-20-2','knott-04-20-1','knott-04-20','knott-04-19-5','knott-04-19-4','knott-04-19-3','knott-04-19-2','knott-04-19-1','knott-04-19','knott-04-18-7','knott-04-18-6','knott-04-18-5','knott-04-18-4','knott-04-17-3','knott-04-17-2','knott-04-17-1','knott-04-17','knott-04-16-1','knott-04-16','knott-04-15','knott-04-14-3','knott-04-14-2','knott-04-14-1','knott-04-14','knott-04-13-2','knott-04-13-1','knott-04-13','knott-04-12-3','knott-04-12-2','knott-04-12-1','knott-04-12','knott-04-3-1','updates','changelog']]
 ]);
 function element(doc,tag,text){const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
 function guideLink(doc,id,baseURL,label){const guide=guideFor(id),link=element(doc,'a',label||guide.label);link.href=new URL(`?guide=${id}`,baseURL).href;return link;}

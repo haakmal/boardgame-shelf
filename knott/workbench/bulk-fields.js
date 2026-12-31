@@ -1,5 +1,5 @@
 import {sameData} from '../core/layout.js';
-import {assertSchema} from '../core/validation.js';
+import {assertSchema} from '../core/validation.js?v=1.5.0-alpha.2';
 import {referenceSpecs} from '../core/structured-list.js';
 import {draftData} from './bulk-edit.js?v=04.18.2';
 
@@ -51,7 +51,7 @@ export function reviewFieldRemoval({source,schema,selected,schemas,records,draft
     const remaining=structure.fields.filter(f=>owner!==source||!names.has(f.name));
     for(const f of remaining){
       if(owner===source&&(tokenMatches(f.lessThanOrEqualTo,names)||containsToken(f.visibleWhen,names)))add(`Field ${owner}/${f.name} uses a selected field in visibility or comparison.`);
-      if(f.type==='relation'&&f.string===source&&(tokenMatches(f.reference,names)||tokenMatches(f.display,names)||containsToken(f.filters,names)))add(`Relation ${owner}/${f.name} uses a selected field.`);
+      if(f.type==='relation'&&f.string===source&&([f.reference,...(f.additionalReferences||[])].some(path=>tokenMatches(path?.split('.')[0],names))||tokenMatches(f.display,names)||containsToken(f.filters,names)))add(`Relation ${owner}/${f.name} uses a selected field.`);
     }
     for(const spec of referenceSpecs({fields:remaining}))if(spec.field.string===source&&(tokenMatches(spec.field.display,names)||containsToken(spec.field.filters,names)))add(`Reference ${owner}/${spec.key} uses a selected field.`);
   }

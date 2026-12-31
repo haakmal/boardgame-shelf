@@ -1,5 +1,5 @@
 import {el,icon} from './dom.js';
-import {referenceOccurrences,groupReferenceChoices} from './reference-editing.js?v=04.19.3';
+import {referenceOccurrences,groupReferenceChoices} from './reference-editing.js?v=1.5.0-alpha.2';
 
 // Markdown offsets are UTF-16 offsets, just like textarea.selectionStart.
 // The visual projection never becomes the persisted document.

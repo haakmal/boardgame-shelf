@@ -2,7 +2,7 @@
 // HTML parser: scopes require explicit, balanced tags and contain no executable
 // or interactive components. Everything outside a scope is left byte-for-byte.
 import {referenceSpecs, structuredText, resolveInternalReference} from './structured-list.js';
-import {escapeHTML, resolveContentURL, renderMarkdown, renderStructuredList} from './content.js?v=04.14.1';
+import {escapeHTML, resolveContentURL, renderMarkdown, renderStructuredList} from './content.js?v=1.5.0-alpha.2';
 import {knotHref} from './routes.js';
 import {fieldLabel} from './field-values.js?v=04.14.1';
 import {createThreadRegistry} from './threads.js?v=1.1.0';
