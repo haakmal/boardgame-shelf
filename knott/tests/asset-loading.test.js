@@ -67,6 +67,9 @@ async function verifyFreshGraph(root, basePath) {
   oldCache.set(new URL('knott/workbench/styles/icons.css?v=04.18.2',base).href,'OLD_SELECTION_ICONS');
   oldCache.set(new URL(`knott/workbench/workbench.js?v=${version}&patch=04.18.6`,base).href,'OLD_UPDATE_UI');
   oldCache.set(new URL(`knott/workbench/styles/workbench.css?v=${version}&patch=04.18.5`,base).href,'OLD_UPDATE_STYLE');
+  oldCache.set(new URL(`knott/workbench/workbench.js?v=${version}&patch=1.4.0`,base).href,'OLD_1_4_0');
+  oldCache.set(new URL('knott/workbench/update-installation.js?v=1.2.1',base).href,'OLD_TEXT_UPDATER');
+  oldCache.set(new URL('knott/workbench/update-discovery.js?v=1.4.0',base).href,'OLD_DISCOVERY');
   const responses = new Map();
   const modules = new Set();
   const styles = new Set();
@@ -120,16 +123,16 @@ async function verifyFreshGraph(root, basePath) {
     const matches = [...responses.values()].filter(response => response.relative === file);
     assert.equal(matches.length, 1, `${file}: expected one current asset identity`);
     assert.equal(matches[0].url.searchParams.get('v'), version, `${file}: release version is missing or stale`);
-    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), file==='knott/workbench/workbench.js'?'1.4.0':file==='knott/workbench/loom.js'?'1.4.0':file==='knott/workbench/styles/loom.css'?'1.2.2':file==='knott/workbench/styles/workbench.css'?'1.4.0':file==='knott/workbench/site-appearance.js'?'1.4.0':file==='knott/core/knott.js'?'1.2.0':['knott/workbench/styles/workbench.css','knott/workbench/styles/loom.css','knott/workbench/site-appearance.js','knott/workbench/getting-started.js','knott/core/knott.js'].includes(file)?'04.16':file==='knott/workbench/records.js'?'04.18.5':['fabric/weaves/runtime.js','fabric/weaves/input.js'].includes(file)?'1.4.0':file==='fabric/weaves/style.css'?'1.2.0':['knott/core/github.js','fabric/weaves/input.js','fabric/weaves/input-config.js'].includes(file)?'04.14.1':['knott/workbench/site-appearance.js','knott/workbench/loom.js','knott/core/knott.js','fabric/weaves/style.css'].includes(file)?'04.15':'04.9.4', `${file}: maintenance patch is missing`);
+    if (patchedAssets.has(file)) assert.equal(matches[0].url.searchParams.get('patch'), file==='knott/workbench/workbench.js'?'1.4.1':file==='knott/workbench/loom.js'?'1.4.0':file==='knott/workbench/styles/loom.css'?'1.2.2':file==='knott/workbench/styles/workbench.css'?'1.4.0':file==='knott/workbench/site-appearance.js'?'1.4.0':file==='knott/core/knott.js'?'1.2.0':['knott/workbench/styles/workbench.css','knott/workbench/styles/loom.css','knott/workbench/site-appearance.js','knott/workbench/getting-started.js','knott/core/knott.js'].includes(file)?'04.16':file==='knott/workbench/records.js'?'04.18.5':['fabric/weaves/runtime.js','fabric/weaves/input.js'].includes(file)?'1.4.0':file==='fabric/weaves/style.css'?'1.2.0':['knott/core/github.js','fabric/weaves/input.js','fabric/weaves/input-config.js'].includes(file)?'04.14.1':['knott/workbench/site-appearance.js','knott/workbench/loom.js','knott/core/knott.js','fabric/weaves/style.css'].includes(file)?'04.15':'04.9.4', `${file}: maintenance patch is missing`);
     assert.equal(matches[0].fromOldCache, false);
   }
-  assert.ok(modules.has(new URL('knott/workbench/update-discovery.js?v=1.4.0',base).href));
+  assert.ok(modules.has(new URL('knott/workbench/update-discovery.js?v=1.4.1',base).href));
+  assert.ok(modules.has(new URL('knott/workbench/update-installation.js?v=1.4.1',base).href));
   assert.ok(modules.has(new URL('knott/workbench/experience.js?v=1.3.0',base).href));
   assert.ok(modules.has(new URL('knott/workbench/knot-drafts.js?v=04.18.1',base).href));
   assert.ok(modules.has(new URL('knott/workbench/sequential-edit.js?v=04.18.4',base).href));
   assert.ok(modules.has(new URL('knott/workbench/selection.js?v=04.18',base).href));
   assert.ok(modules.has(new URL('knott/workbench/bulk-edit.js?v=04.18.2',base).href));
-  assert.ok(modules.has(new URL('knott/workbench/update-installation.js?v=1.2.1',base).href));
   assert.ok(modules.has(new URL('knott/workbench/processing.js?v=1.2.2',base).href));
   assert.ok(styles.has(new URL('knott/workbench/styles/ui.css?v=1.4.0',base).href));
   assert.ok(styles.has(new URL('knott/workbench/themes/default.css?v=04.20.9',base).href));

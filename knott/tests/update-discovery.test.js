@@ -6,7 +6,7 @@ const release=(version,baseRelease,extra={})=>({version,baseRelease,kind:'checke
 const catalogue=(...releases)=>({format:1,releases});
 test('stable release matches version metadata and visible status',async()=>{
   assert.equal(JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8')).version,installedRelease);
-  assert.equal(installedRelease,'1.4.0');
+  assert.equal(installedRelease,'1.4.1');
   assert.ok((await readFile(new URL('../index.html',import.meta.url),'utf8')).includes(`Knott ${installedRelease}</span>`));
 });
 test('numeric versions and explicit prerequisites determine the sequence',()=>{

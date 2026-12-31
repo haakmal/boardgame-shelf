@@ -30,3 +30,7 @@ Repository connection authorizes GitHub writes. Local login is only an interface
 ## Storage
 
 Storage identifies the active repository authoring workflow and links to the [device application setup](persistence.md). Device applications are initialized explicitly by their entry point, not by changing an authoring preference. Server synchronisation is optional for a device project. Both authoring levels retain access to Storage.
+
+### Core updates
+
+Knott 1.4.1 restores browser installation from 1.4.0. The new updater can also review byte-verified PNG application icons, web manifests and server modules in explicitly permitted core paths. These files are committed, not executed, by the browser. Ordinary text packages still work. Older installations must first reach 1.4.0 using its checked terminal installer. Install 1.4.1 as the next release before attempting a later byte-aware package. Project content, themes, credentials, workflows and storage remain outside core updates. See the [1.4.1 release note](../knott/updates/1.4.1.md).
